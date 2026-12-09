@@ -1,0 +1,25 @@
+# Cloned FinOS reference backend repo
+FinOS/
+
+# Gradle & Android build artifacts
+.gradle/
+build/
+*/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Keystores & secrets
+*.jks
+*.keystore
+keystore.properties
