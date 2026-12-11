@@ -3,6 +3,7 @@ package com.finsure.mobile.feature.dashboard
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DarkMode
@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,7 +74,7 @@ import com.finsure.mobile.data.repository.DashboardSnapshot
 
 @Composable
 fun DashboardScreen(
-    onLoggedOut: () -> Unit,
+    onOpenSettings: () -> Unit,
     onNavigateToTab: (Int) -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
@@ -120,6 +119,7 @@ fun DashboardScreen(
                         syncedAt = state.snapshot?.summary?.netWorthSyncedAt,
                         isPrivacyMasked = state.isPrivacyMasked,
                         isDarkTheme = colors.isDark,
+                        onOpenSettings = onOpenSettings,
                         onToggleTheme = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             viewModel.setDarkTheme(!colors.isDark)
@@ -128,7 +128,6 @@ fun DashboardScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             viewModel.togglePrivacyMask()
                         },
-                        onLogout = { viewModel.logout(onLoggedOut) },
                     )
                 }
 
@@ -185,7 +184,7 @@ fun DashboardScreen(
                                             color = colors.textPrimary,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(999.dp))
-                                                .clickable { onNavigateToTab(1) }
+                                                .clickable { onNavigateToTab(0) }
                                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                                         )
                                     }
@@ -224,7 +223,7 @@ fun DashboardScreen(
                                         color = colors.textPrimary,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
-                                            .clickable { onNavigateToTab(2) }
+                                            .clickable { onNavigateToTab(1) }
                                             .padding(horizontal = 8.dp, vertical = 4.dp),
                                     )
                                 }
@@ -253,7 +252,7 @@ fun DashboardScreen(
                                 RecentActivityBento(
                                     snapshot = snap,
                                     isMasked = state.isPrivacyMasked,
-                                    onSeeAll = { onNavigateToTab(2) },
+                                    onSeeAll = { onNavigateToTab(1) },
                                 )
                             }
                         }
@@ -272,9 +271,9 @@ private fun DashboardHeader(
     syncedAt: String?,
     isPrivacyMasked: Boolean,
     isDarkTheme: Boolean,
+    onOpenSettings: () -> Unit,
     onToggleTheme: () -> Unit,
     onTogglePrivacy: () -> Unit,
-    onLogout: () -> Unit,
 ) {
     val colors = FinTheme.colors
     val (holdingsLabel, isStale) = CurrencyFormatter.formatRelativeSync(syncedAt)
@@ -285,20 +284,24 @@ private fun DashboardHeader(
         else -> holdingsLabel
     }
     val initial = userName.firstOrNull()?.uppercaseChar()?.toString() ?: "F"
-    val greeting = if (userName.isNotBlank()) "Hi, ${userName.substringBefore(" ")}" else "Overview"
+    val greeting = if (userName.isNotBlank()) "Hi, ${userName.substringBefore(" ")}" else "Dashboard"
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
+        Surface(
+            color = colors.surfacePrimary,
+            shape = CircleShape,
+            border = BorderStroke(1.dp, colors.borderSubtle),
             modifier = Modifier
-                .size(40.dp)
+                .size(38.dp)
                 .clip(CircleShape)
-                .background(colors.surfacePrimary),
+                .clickable(onClick = onOpenSettings),
         ) {
-            Text(text = initial, style = FinTitleMedium, color = colors.textPrimary)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Text(text = initial, style = FinTitleMedium, color = colors.textPrimary)
+            }
         }
         Spacer(modifier = Modifier.width(FinSpacing.md))
         Column(modifier = Modifier.weight(1f)) {
@@ -313,25 +316,46 @@ private fun DashboardHeader(
                 },
             )
         }
-        IconButton(onClick = onToggleTheme) {
-            Icon(
-                imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SubtleHeaderIcon(
+                icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                 contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
-                tint = colors.textPrimary,
+                tint = colors.textSecondary,
+                onClick = onToggleTheme,
             )
-        }
-        IconButton(onClick = onTogglePrivacy) {
-            Icon(
-                imageVector = if (isPrivacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+            SubtleHeaderIcon(
+                icon = if (isPrivacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                 contentDescription = if (isPrivacyMasked) "Show balances" else "Hide balances",
                 tint = colors.textSecondary,
+                onClick = onTogglePrivacy,
             )
         }
-        IconButton(onClick = onLogout) {
+    }
+}
+
+@Composable
+private fun SubtleHeaderIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    Surface(
+        color = colors.surfacePrimary.copy(alpha = 0.72f),
+        shape = CircleShape,
+        border = BorderStroke(1.dp, colors.borderSubtle),
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Logout,
-                contentDescription = "Sign out",
-                tint = colors.textSecondary,
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(16.dp),
             )
         }
     }

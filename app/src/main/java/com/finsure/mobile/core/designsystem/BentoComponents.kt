@@ -23,15 +23,23 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CurrencyRupee
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -127,9 +136,69 @@ fun GradientHeroCard(
                     ),
                 )
             }
-            .padding(20.dp),
-        content = content,
-    )
+    ) {
+        // Subtle editorial finance watermarks at varied low opacities
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CurrencyRupee,
+                contentDescription = null,
+                tint = colors.heroInk.copy(alpha = 0.065f),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-10).dp, y = 10.dp)
+                    .size(72.dp)
+                    .rotate(-14f),
+            )
+            Icon(
+                imageVector = Icons.Rounded.AccountBalance,
+                contentDescription = null,
+                tint = colors.heroInk.copy(alpha = 0.045f),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(x = (-84).dp, y = (-14).dp)
+                    .size(44.dp)
+                    .rotate(12f),
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                contentDescription = null,
+                tint = colors.heroInk.copy(alpha = 0.055f),
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = 18.dp, y = 26.dp)
+                    .size(54.dp)
+                    .rotate(-8f),
+            )
+            Icon(
+                imageVector = Icons.Rounded.Savings,
+                contentDescription = null,
+                tint = colors.heroInk.copy(alpha = 0.045f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-32).dp, y = (-34).dp)
+                    .size(40.dp)
+                    .rotate(16f),
+            )
+            Icon(
+                imageVector = Icons.Rounded.AccountBalanceWallet,
+                contentDescription = null,
+                tint = colors.heroInk.copy(alpha = 0.04f),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(x = 12.dp, y = 2.dp)
+                    .size(34.dp)
+                    .rotate(18f),
+            )
+        }
+        Box(
+            modifier = Modifier.padding(20.dp),
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -431,7 +500,7 @@ fun FloatingBottomNav(
                         label = "navTint",
                     )
                     val horizPadding by animateDpAsState(
-                        targetValue = if (selected) 16.dp else 14.dp,
+                        targetValue = if (selected) 12.dp else 10.dp,
                         animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
                         label = "navPad",
                     )
@@ -440,7 +509,7 @@ fun FloatingBottomNav(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
-                            .height(44.dp)
+                            .height(40.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(pillBg)
                             .clickable(
@@ -458,7 +527,7 @@ fun FloatingBottomNav(
                             imageVector = item.icon,
                             contentDescription = item.label,
                             tint = contentTint,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                         AnimatedVisibility(
                             visible = selected,

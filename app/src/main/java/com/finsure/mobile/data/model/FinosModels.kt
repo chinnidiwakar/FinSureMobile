@@ -164,3 +164,34 @@ data class PortfolioSummaryDto(
     @SerialName("last_synced_at") val lastSyncedAt: String? = null,
     @SerialName("by_type") val byType: List<TypeSummaryDto> = emptyList(),
 )
+
+@Serializable
+data class BillDto(
+    val id: String,
+    val kind: String = "utility",
+    val biller: String,
+    @SerialName("amount_due")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amountDue: Double = 0.0,
+    @SerialName("due_date") val dueDate: String = "",
+    @SerialName("display_status") val displayStatus: String = "upcoming",
+    @SerialName("days_until_due") val daysUntilDue: Int = 0,
+)
+
+@Serializable
+data class RecurringSeriesDto(
+    val id: String,
+    @SerialName("merchant_label") val merchantLabel: String,
+    val kind: String = "subscription",
+    val cadence: String = "monthly",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    @SerialName("typical_amount")
+    val typicalAmount: Double = 0.0,
+    @SerialName("next_expected") val nextExpected: String? = null,
+)
+
+@Serializable
+data class RecurringListDto(
+    val active: List<RecurringSeriesDto> = emptyList(),
+    val candidates: List<RecurringSeriesDto> = emptyList(),
+)

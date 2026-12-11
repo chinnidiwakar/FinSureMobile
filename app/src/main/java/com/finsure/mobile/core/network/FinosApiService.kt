@@ -1,10 +1,12 @@
 package com.finsure.mobile.core.network
 
+import com.finsure.mobile.data.model.BillDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
 import com.finsure.mobile.data.model.LoginRequest
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PersonInfo
 import com.finsure.mobile.data.model.PortfolioSummaryDto
+import com.finsure.mobile.data.model.RecurringListDto
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -28,4 +30,10 @@ interface FinosApiService {
 
     @GET("/v1/investments/portfolio")
     suspend fun getPortfolio(): PortfolioSummaryDto
+
+    @GET("/v1/bills")
+    suspend fun getBills(): List<BillDto>
+
+    @GET("/v1/recurring")
+    suspend fun getRecurring(): RecurringListDto
 }
