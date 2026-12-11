@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,12 +31,26 @@ fun FinScreenHeader(
     subtitle: String? = null,
     userName: String,
     onOpenSettings: () -> Unit,
+    onBack: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = FinTheme.colors
     val initial = userName.firstOrNull()?.uppercaseChar()?.toString() ?: "F"
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        if (onBack != null) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = colors.textPrimary,
+                )
+            }
+            Spacer(modifier = Modifier.width(FinSpacing.xs))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = FinTitleLarge, color = colors.textPrimary)
             if (!subtitle.isNullOrBlank()) {

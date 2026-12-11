@@ -9,7 +9,9 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 /**
@@ -95,34 +97,6 @@ data class DashboardSummaryDto(
 // ── Holdings / accounts ──────────────────────────────────────────────────────
 
 @Serializable
-data class HoldingMetadataDto(
-    val last4: String? = null,
-    @SerialName("account_number") val accountNumber: String? = null,
-    @SerialName("ifsc_code") val ifscCode: String? = null,
-    @SerialName("credit_limit")
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    val creditLimit: Double? = null,
-    @SerialName("statement_day") val statementDay: Int? = null,
-    @SerialName("due_days_after_statement") val dueDaysAfterStatement: Int? = null,
-    @SerialName("invested_value")
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    val investedValue: Double? = null,
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    val quantity: Double? = null,
-    @SerialName("average_price")
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    val averagePrice: Double? = null,
-    @SerialName("trading_symbol") val tradingSymbol: String? = null,
-    val isin: String? = null,
-    val broker: String? = null,
-    val subtype: String? = null,
-    @SerialName("scheme_code") val schemeCode: String? = null,
-    @SerialName("quantity_grams")
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    val quantityGrams: Double? = null,
-)
-
-@Serializable
 data class HoldingDto(
     val id: String,
     val nickname: String,
@@ -131,14 +105,18 @@ data class HoldingDto(
     val currency: String = "INR",
     @SerialName("is_asset") val isAsset: Boolean = true,
     @SerialName("is_active") val isActive: Boolean = true,
-    val metadata: HoldingMetadataDto? = null,
+    /**
+     * Kept as the raw JSON object so edits can round-trip unknown keys (gold
+     * purchase lots, scheme asset_class, ingest hints) instead of dropping them.
+     */
+    val metadata: JsonObject? = null,
     @SerialName("current_balance")
     @Serializable(with = FlexibleDoubleSerializer::class)
     val currentBalance: Double? = null,
     @SerialName("balance_as_of") val balanceAsOf: String? = null,
     val reconciled: Int? = null,
 ) {
-    val mask: String? get() = metadata?.last4?.takeIf { it.isNotBlank() }?.let { "••$it" }
+    val mask: String? get() = last4?.takeIf { it.isNotBlank() }?.let { "••$it" }
     val balance: Double get() = currentBalance ?: 0.0
     val displayType: String get() = holdingType.replace("_", " ")
     val accountGroup: String
@@ -147,9 +125,79 @@ data class HoldingDto(
             "credit_card" -> "Cards"
             "wallet" -> "Wallets"
             "fd" -> "Fixed Deposits"
+            "ppf", "nps", "epf", "gold" -> "Retirement & Gold"
+            "stock", "etf", "mutual_fund", "us_stock" -> "Investments"
             else -> "Other"
         }
+
+    val isInvestment: Boolean
+        get() = holdingType in setOf("stock", "etf", "mutual_fund", "us_stock", "ppf", "nps", "epf", "gold", "fd")
+
+    // Metadata accessors — all keys are optional on the wire.
+    val last4: String? get() = metadata?.text("last4")
+    val accountNumber: String? get() = metadata?.text("account_number")
+    val ifscCode: String? get() = metadata?.text("ifsc_code")
+    val creditLimit: Double? get() = metadata?.number("credit_limit")
+    val statementDay: Int? get() = metadata?.number("statement_day")?.toInt()
+    val dueDaysAfterStatement: Int? get() = metadata?.number("due_days_after_statement")?.toInt()
+    val investedValue: Double? get() = metadata?.number("invested_value")
+    val quantity: Double? get() = metadata?.number("quantity")
+    val averagePrice: Double? get() = metadata?.number("average_price")
+    val tradingSymbol: String? get() = metadata?.text("trading_symbol")
+    val isin: String? get() = metadata?.text("isin")
+    val broker: String? get() = metadata?.text("broker")
+    val subtype: String? get() = metadata?.text("subtype")
+    val schemeCode: String? get() = metadata?.text("scheme_code")
+    val tier: String? get() = metadata?.text("tier")
+    val units: Double? get() = metadata?.number("units")
+    val pranLast4: String? get() = metadata?.text("pran_last4")
+    val principalAmount: Double? get() = metadata?.number("principal_amount")
+    val interestRate: Double? get() = metadata?.number("interest_rate")
+    val startDate: String? get() = metadata?.text("start_date")
+    val maturityDate: String? get() = metadata?.text("maturity_date")
+    val openingDate: String? get() = metadata?.text("opening_date")
+    val metal: String? get() = metadata?.text("metal")
+    val platform: String? get() = metadata?.text("platform")
+    val quantityGrams: Double? get() = metadata?.number("quantity_grams")
+    val purity: String? get() = metadata?.text("purity")
+    val goldForm: String? get() = metadata?.text("form")
+    val purchaseDate: String? get() = metadata?.text("purchase_date")
 }
+
+private fun JsonObject.text(key: String): String? {
+    val primitive = this[key] as? JsonPrimitive ?: return null
+    return primitive.contentOrNull?.takeIf { it.isNotBlank() }
+}
+
+private fun JsonObject.number(key: String): Double? {
+    val primitive = this[key] as? JsonPrimitive ?: return null
+    return primitive.doubleOrNull ?: primitive.contentOrNull?.toDoubleOrNull()
+}
+
+@Serializable
+data class HoldingCreateRequest(
+    @SerialName("holding_type") val holdingType: String,
+    val nickname: String,
+    val institution: String? = null,
+    val currency: String = "INR",
+    @SerialName("is_asset") val isAsset: Boolean = true,
+    val metadata: JsonObject = JsonObject(emptyMap()),
+)
+
+@Serializable
+data class HoldingUpdateRequest(
+    val nickname: String? = null,
+    val institution: String? = null,
+    @SerialName("is_active") val isActive: Boolean? = null,
+    val metadata: JsonObject? = null,
+)
+
+@Serializable
+data class HoldingValuationRequest(
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val value: Double,
+    @SerialName("as_of_date") val asOfDate: String? = null,
+)
 
 // ── Transactions ─────────────────────────────────────────────────────────────
 

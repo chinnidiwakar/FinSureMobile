@@ -16,8 +16,10 @@ private fun messageFor(error: ApiError): String = when (error) {
     ApiError.Unauthorized -> "Your session expired. Please sign in again."
     ApiError.Network -> "Can't reach the server. Check your connection."
     is ApiError.Http -> when (error.code) {
+        400 -> "Check the details and try again."
         403 -> "You don't have access to this."
         404 -> "Not found."
+        409 -> "This item is still in use — deactivate or detach it instead."
         429 -> "Too many requests. Wait a moment and retry."
         in 500..599 -> "The server had a problem (${error.code})."
         else -> "Request failed (${error.code})."

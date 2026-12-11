@@ -62,7 +62,7 @@ fun InvestmentHoldingSheet(
                     holding.nickname,
                     holding.subtype,
                     holding.broker,
-                ).distinct().joinToString(" · "),
+                ).filter { it.isNotBlank() }.distinct().joinToString(" · "),
                 onDismiss = onDismiss,
             )
 
@@ -113,7 +113,6 @@ fun AccountDetailSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = FinTheme.colors
-    val metadata = holding.metadata
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.surfacePrimary,
@@ -131,6 +130,7 @@ fun AccountDetailSheet(
             SheetHeader(
                 title = holding.nickname,
                 subtitle = listOfNotNull(holding.institution, holding.displayType.uppercase())
+                    .filter { it.isNotBlank() }
                     .joinToString(" · "),
                 onDismiss = onDismiss,
             )
@@ -153,13 +153,13 @@ fun AccountDetailSheet(
             DetailRow("Type", holding.displayType.replaceFirstChar { it.uppercase() })
             holding.institution?.let { DetailRow("Institution", it) }
             holding.mask?.let { DetailRow("Account", it) }
-            metadata?.ifscCode?.takeIf { it.isNotBlank() }?.let { DetailRow("IFSC", it) }
-            metadata?.creditLimit?.let {
+            holding.ifscCode?.takeIf { it.isNotBlank() }?.let { DetailRow("IFSC", it) }
+            holding.creditLimit?.let {
                 DetailRow("Credit limit", CurrencyFormatter.formatInr(it))
             }
-            metadata?.statementDay?.let { DetailRow("Statement day", "$it") }
-            metadata?.dueDaysAfterStatement?.let { DetailRow("Due after statement", "$it days") }
-            metadata?.investedValue?.let {
+            holding.statementDay?.let { DetailRow("Statement day", "$it") }
+            holding.dueDaysAfterStatement?.let { DetailRow("Due after statement", "$it days") }
+            holding.investedValue?.let {
                 DetailRow("Invested", CurrencyFormatter.formatInr(it, showDecimals = true))
             }
             holding.currency.takeIf { it != "INR" }?.let { DetailRow("Currency", it) }

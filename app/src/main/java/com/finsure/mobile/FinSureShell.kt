@@ -27,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FloatingBottomNav
 import com.finsure.mobile.core.designsystem.FloatingNavItem
+import com.finsure.mobile.feature.accounts.AccountsScreen
 import com.finsure.mobile.feature.bills.BillsScreen
 import com.finsure.mobile.feature.dashboard.DashboardScreen
 import com.finsure.mobile.feature.settings.HubSheet
@@ -113,19 +114,29 @@ fun FinSureShell(
                 WealthScreen(
                     userName = userName,
                     onOpenSettings = { showHubSheet = true },
+                    onOpenAccounts = { navController.navigate(Routes.ACCOUNTS) },
+                )
+            }
+            composable(Routes.ACCOUNTS) {
+                AccountsScreen(
+                    userName = userName,
+                    onOpenSettings = { showHubSheet = true },
+                    onBack = { navController.popBackStack() },
                 )
             }
         }
 
-        FloatingBottomNav(
-            items = BENTO_NAV_ITEMS,
-            selectedIndex = selectedIndex,
-            onSelect = { index ->
-                val route = Routes.tabRoutes.getOrNull(index) ?: return@FloatingBottomNav
-                if (route != currentRoute) navigateToRoute(route)
-            },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        if (currentRoute in Routes.tabRoutes) {
+            FloatingBottomNav(
+                items = BENTO_NAV_ITEMS,
+                selectedIndex = selectedIndex,
+                onSelect = { index ->
+                    val route = Routes.tabRoutes.getOrNull(index) ?: return@FloatingBottomNav
+                    if (route != currentRoute) navigateToRoute(route)
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
 
     if (showHubSheet) {

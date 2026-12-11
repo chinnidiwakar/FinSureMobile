@@ -7,7 +7,10 @@ import com.finsure.mobile.data.model.BillsSummaryDto
 import com.finsure.mobile.data.model.CashflowSummaryDto
 import com.finsure.mobile.data.model.ConnectionsResponseDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
+import com.finsure.mobile.data.model.HoldingCreateRequest
 import com.finsure.mobile.data.model.HoldingDto
+import com.finsure.mobile.data.model.HoldingUpdateRequest
+import com.finsure.mobile.data.model.HoldingValuationRequest
 import com.finsure.mobile.data.model.LoginRequest
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
@@ -21,7 +24,9 @@ import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.model.UpdateCategoryRequest
 import com.finsure.mobile.data.model.UpdateNotesRequest
 import kotlinx.serialization.json.JsonElement
+import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -129,6 +134,27 @@ interface FinosApiService {
 
     @GET("/v1/holdings")
     suspend fun getHoldings(@Query("accounts_only") accountsOnly: Boolean = false): List<HoldingDto>
+
+    @POST("/v1/holdings")
+    suspend fun createHolding(@Body request: HoldingCreateRequest): HoldingDto
+
+    @PATCH("/v1/holdings/{id}")
+    suspend fun updateHolding(
+        @Path("id") id: String,
+        @Body request: HoldingUpdateRequest,
+    ): HoldingDto
+
+    @DELETE("/v1/holdings/{id}")
+    suspend fun deleteHolding(@Path("id") id: String): Response<Unit>
+
+    @POST("/v1/holdings/{id}/valuations")
+    suspend fun addHoldingValuation(
+        @Path("id") id: String,
+        @Body request: HoldingValuationRequest,
+    ): HoldingDto
+
+    @POST("/v1/holdings/{id}/valuations/auto")
+    suspend fun autoValueHolding(@Path("id") id: String): HoldingDto
 
     // ── Categories ──────────────────────────────────────────────────────────
 

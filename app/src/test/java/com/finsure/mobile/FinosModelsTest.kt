@@ -77,9 +77,27 @@ class FinosModelsTest {
         val holding = json.decodeFromString<HoldingDto>(payload)
         assertEquals(142500.5, holding.balance, 0.01)
         assertEquals("••7733", holding.mask)
-        assertEquals("HDFC0001", holding.metadata?.ifscCode)
-        assertEquals(18, holding.metadata?.statementDay)
+        assertEquals("HDFC0001", holding.ifscCode)
+        assertEquals(18, holding.statementDay)
         assertEquals("Bank", holding.accountGroup)
+    }
+
+    @Test
+    fun keepsUnknownMetadataKeys() {
+        val payload = """
+            {
+              "id": "3",
+              "holding_type": "nps",
+              "nickname": "NPS Scheme E",
+              "is_asset": true,
+              "metadata": {"scheme_code": "SM008018", "asset_class": "E", "purchases": [{"grams": 1}], "last4": "1111"},
+              "current_balance": "50000.00"
+            }
+        """.trimIndent()
+        val holding = json.decodeFromString<HoldingDto>(payload)
+        assertEquals("E", holding.metadata?.get("asset_class")?.let { (it as kotlinx.serialization.json.JsonPrimitive).content })
+        assertEquals(true, holding.metadata?.containsKey("purchases"))
+        assertEquals("1111", holding.last4)
     }
 
     @Test

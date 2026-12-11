@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ import com.finsure.mobile.feature.dashboard.ProportionalSplitBar
 fun WealthScreen(
     userName: String,
     onOpenSettings: () -> Unit,
+    onOpenAccounts: () -> Unit,
     viewModel: WealthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -106,6 +108,11 @@ fun WealthScreen(
                         subtitle = "Net worth, investments & accounts",
                         userName = userName,
                         onOpenSettings = onOpenSettings,
+                        trailing = {
+                            TextButton(onClick = onOpenAccounts) {
+                                Text("Accounts", style = FinLabelSmall, color = colors.brandPrimary)
+                            }
+                        },
                     )
                 }
 
@@ -168,6 +175,7 @@ fun WealthScreen(
                                 accounts = state.accounts,
                                 isMasked = isMasked,
                                 onSelectAccount = { selectedAccountId = it.id },
+                                onManage = onOpenAccounts,
                             )
                         }
                     } else {
@@ -176,8 +184,14 @@ fun WealthScreen(
                                 FinEmptyState(
                                     icon = Icons.Rounded.Inbox,
                                     title = "No balances yet",
-                                    body = "Add an account on the FinOS web app and it will appear here.",
+                                    body = "Add an account or holding to track its balance.",
                                 )
+                                TextButton(
+                                    onClick = onOpenAccounts,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Manage accounts", color = colors.brandPrimary)
+                                }
                             }
                         }
                     }
@@ -536,10 +550,21 @@ private fun AccountsCard(
     accounts: List<HoldingDto>,
     isMasked: Boolean,
     onSelectAccount: (HoldingDto) -> Unit,
+    onManage: () -> Unit,
 ) {
     val colors = FinTheme.colors
     BentoCard(modifier = Modifier.fillMaxWidth()) {
-        Text("ACCOUNTS & CARDS", style = FinLabelSmall, color = colors.textSecondary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "ACCOUNTS & CARDS",
+                style = FinLabelSmall,
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onManage) {
+                Text("Manage", style = FinLabelSmall, color = colors.brandPrimary)
+            }
+        }
         Spacer(modifier = Modifier.height(FinSpacing.sm))
         accounts.forEachIndexed { index, account ->
             Row(
@@ -563,7 +588,7 @@ private fun AccountsCard(
                             account.institution,
                             account.mask,
                             account.displayType.uppercase(),
-                        ).joinToString(" · "),
+                        ).filter { it.isNotBlank() }.joinToString(" · "),
                         style = FinBodyMedium,
                         color = colors.textSecondary,
                         maxLines = 1,
