@@ -1,6 +1,7 @@
 package com.finsure.mobile.core.network
 
 import com.finsure.mobile.data.model.BillDto
+import com.finsure.mobile.data.model.ConnectionsResponseDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
 import com.finsure.mobile.data.model.LoginRequest
 import com.finsure.mobile.data.model.NetWorthPointDto
@@ -36,4 +37,10 @@ interface FinosApiService {
 
     @GET("/v1/recurring")
     suspend fun getRecurring(): RecurringListDto
+
+    @GET("/v1/connections")
+    suspend fun getConnections(): ConnectionsResponseDto
+
+    @GET("/v1/categories/used")
+    suspend fun getUsedCategories(): List<String>
 }

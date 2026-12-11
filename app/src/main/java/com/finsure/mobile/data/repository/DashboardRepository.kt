@@ -3,6 +3,7 @@ package com.finsure.mobile.data.repository
 import com.finsure.mobile.core.network.FinosApiService
 import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.data.model.BillDto
+import com.finsure.mobile.data.model.ConnectionsResponseDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PortfolioSummaryDto
@@ -19,6 +20,8 @@ data class DashboardSnapshot(
     val portfolio: PortfolioSummaryDto,
     val bills: List<BillDto> = emptyList(),
     val recurring: RecurringListDto = RecurringListDto(),
+    val connections: ConnectionsResponseDto = ConnectionsResponseDto(),
+    val usedCategories: List<String> = emptyList(),
 ) {
     val latestAssets: Double
         get() = netWorthHistory.lastOrNull()?.totalAssets
@@ -60,12 +63,20 @@ class DashboardRepository @Inject constructor(
             val recurringDeferred = async {
                 runCatching { api.getRecurring() }.getOrDefault(RecurringListDto())
             }
+            val connectionsDeferred = async {
+                runCatching { api.getConnections() }.getOrDefault(ConnectionsResponseDto())
+            }
+            val categoriesDeferred = async {
+                runCatching { api.getUsedCategories() }.getOrDefault(emptyList())
+            }
             DashboardSnapshot(
                 summary = summaryDeferred.await(),
                 netWorthHistory = historyDeferred.await(),
                 portfolio = portfolioDeferred.await(),
                 bills = billsDeferred.await(),
                 recurring = recurringDeferred.await(),
+                connections = connectionsDeferred.await(),
+                usedCategories = categoriesDeferred.await(),
             )
         }
     }

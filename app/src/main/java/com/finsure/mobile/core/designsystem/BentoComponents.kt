@@ -469,33 +469,50 @@ fun FloatingBottomNav(
     val colors = FinTheme.colors
     val haptics = LocalHapticFeedback.current
 
+    val glassBrush = if (colors.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xB3282330), Color(0x8C18151D)),
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xC2FFFFFF), Color(0x94F7F6F9)),
+        )
+    }
+    val glassBorder = if (colors.isDark) Color(0x38FFFFFF) else Color(0x8AFFFFFF)
+    val activePillColor = if (colors.isDark) Color(0xFFF7F6F9) else Color(0xFF0B0605)
+    val activeContentColor = if (colors.isDark) Color(0xFF0B0605) else Color(0xFFFFFFFF)
+    val inactiveContentColor = if (colors.isDark) Color(0xFFB8B0AC) else Color(0xFF66534F)
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
     ) {
         Surface(
-            color = colors.floatingNavBg,
+            color = Color.Transparent,
             shape = RoundedCornerShape(999.dp),
-            border = if (colors.isDark) BorderStroke(1.dp, colors.borderSubtle) else null,
-            modifier = Modifier.widthIn(max = 420.dp),
+            border = BorderStroke(1.dp, glassBorder),
+            modifier = Modifier
+                .widthIn(max = 440.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(glassBrush),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             ) {
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
                     val pillBg by animateColorAsState(
-                        targetValue = if (selected) colors.floatingNavActive else Color.Transparent,
+                        targetValue = if (selected) activePillColor else Color.Transparent,
                         animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
                         label = "navPillBg",
                     )
                     val contentTint by animateColorAsState(
-                        targetValue = if (selected) Color(0xFF0B0605) else colors.floatingNavInactive,
+                        targetValue = if (selected) activeContentColor else inactiveContentColor,
                         animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
                         label = "navTint",
                     )

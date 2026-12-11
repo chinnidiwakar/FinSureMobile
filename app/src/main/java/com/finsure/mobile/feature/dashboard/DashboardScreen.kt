@@ -179,12 +179,12 @@ fun DashboardScreen(
                                             color = colors.textSecondary,
                                         )
                                         Text(
-                                            text = "See all",
+                                            text = "Wealth",
                                             style = FinLabelSmall,
                                             color = colors.textPrimary,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(999.dp))
-                                                .clickable { onNavigateToTab(0) }
+                                                .clickable { onNavigateToTab(4) }
                                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                                         )
                                     }
@@ -242,7 +242,7 @@ fun DashboardScreen(
                                 snapshot = snap,
                                 isMasked = state.isPrivacyMasked,
                                 animateOnMount = animateEntrance,
-                                onOpenAssets = { onNavigateToTab(3) },
+                                onOpenAssets = { onNavigateToTab(4) },
                             )
                         }
 
@@ -252,7 +252,7 @@ fun DashboardScreen(
                                 RecentActivityBento(
                                     snapshot = snap,
                                     isMasked = state.isPrivacyMasked,
-                                    onSeeAll = { onNavigateToTab(1) },
+                                    onSeeAll = { onNavigateToTab(0) },
                                 )
                             }
                         }

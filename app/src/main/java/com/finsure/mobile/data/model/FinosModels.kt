@@ -195,3 +195,28 @@ data class RecurringListDto(
     val active: List<RecurringSeriesDto> = emptyList(),
     val candidates: List<RecurringSeriesDto> = emptyList(),
 )
+
+@Serializable
+data class ConnectionReadDto(
+    val id: String,
+    val provider: String,
+    @SerialName("external_account") val externalAccount: String? = null,
+    val status: String = "active",
+    @SerialName("auto_sync") val autoSync: Boolean = true,
+    @SerialName("last_synced_at") val lastSyncedAt: String? = null,
+    @SerialName("last_error") val lastError: String? = null,
+)
+
+@Serializable
+data class ProviderCardDto(
+    val key: String,
+    @SerialName("display_name") val displayName: String,
+    val description: String = "",
+    val configured: Boolean = false,
+    val connections: List<ConnectionReadDto> = emptyList(),
+)
+
+@Serializable
+data class ConnectionsResponseDto(
+    val providers: List<ProviderCardDto> = emptyList(),
+)
