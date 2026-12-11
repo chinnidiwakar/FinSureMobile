@@ -31,9 +31,14 @@ class DashboardRepository @Inject constructor(
     private val prefs: SessionPreferences,
 ) {
     val isPrivacyMaskedFlow: Flow<Boolean> = prefs.isPrivacyMaskedFlow
+    val isDarkThemeFlow: Flow<Boolean?> = prefs.isDarkThemeFlow
 
     suspend fun setPrivacyMasked(masked: Boolean) {
         prefs.setPrivacyMasked(masked)
+    }
+
+    suspend fun setDarkTheme(isDark: Boolean) {
+        prefs.setDarkTheme(isDark)
     }
 
     suspend fun fetchDashboardSnapshot(): Result<DashboardSnapshot> = runCatching {

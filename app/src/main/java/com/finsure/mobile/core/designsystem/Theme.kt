@@ -1,5 +1,8 @@
 package com.finsure.mobile.core.designsystem
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +12,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 
 object FinSpacing {
@@ -22,9 +26,9 @@ object FinSpacing {
 
 val FinShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
@@ -40,7 +44,25 @@ fun FinSureTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val finColors = if (darkTheme) DarkFinColors else LightFinColors
+    val target = if (darkTheme) DarkFinColors else LightFinColors
+    val animSpec = spring<androidx.compose.ui.graphics.Color>(
+        dampingRatio = 0.85f,
+        stiffness = Spring.StiffnessMediumLow,
+    )
+    val bgCanvas by animateColorAsState(target.bgCanvas, animSpec, label = "bgCanvas")
+    val surfacePrimary by animateColorAsState(target.surfacePrimary, animSpec, label = "surfacePrimary")
+    val surfaceSecondary by animateColorAsState(target.surfaceSecondary, animSpec, label = "surfaceSecondary")
+    val textPrimary by animateColorAsState(target.textPrimary, animSpec, label = "textPrimary")
+    val textSecondary by animateColorAsState(target.textSecondary, animSpec, label = "textSecondary")
+
+    val finColors = target.copy(
+        bgCanvas = bgCanvas,
+        surfacePrimary = surfacePrimary,
+        surfaceSecondary = surfaceSecondary,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+    )
+
     val m3Scheme = if (darkTheme) {
         darkColorScheme(
             primary = finColors.brandPrimary,

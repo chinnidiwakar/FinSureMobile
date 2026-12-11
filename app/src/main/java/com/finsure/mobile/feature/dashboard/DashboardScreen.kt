@@ -1,6 +1,8 @@
 package com.finsure.mobile.feature.dashboard
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,22 +17,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,11 +52,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.finsure.mobile.core.designsystem.DeltaPill
+import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinAmountText
 import com.finsure.mobile.core.designsystem.FinBodyLarge
 import com.finsure.mobile.core.designsystem.FinBodyMedium
-import com.finsure.mobile.core.designsystem.FinColors
 import com.finsure.mobile.core.designsystem.FinDisplayHero
 import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinShimmerBox
@@ -57,7 +63,11 @@ import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.core.designsystem.GradientHeroCard
+import com.finsure.mobile.core.designsystem.ProgressRing
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
+import com.finsure.mobile.core.designsystem.TwelveMonthBarChart
+import com.finsure.mobile.core.designsystem.WalletSourceCard
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.repository.DashboardSnapshot
@@ -77,82 +87,163 @@ fun DashboardScreen(
         onRefresh = { viewModel.refresh(initial = false) },
         modifier = Modifier.background(colors.bgCanvas),
     ) {
-        LazyColumn(
-            contentPadding = PaddingValues(
-                start = FinSpacing.lg,
-                end = FinSpacing.lg,
-                top = FinSpacing.md,
-                bottom = 96.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+        Box(
+            contentAlignment = Alignment.TopCenter,
             modifier = Modifier.fillMaxSize(),
         ) {
-            item {
-                DashboardHeader(
-                    userName = state.userName,
-                    syncedAt = state.snapshot?.summary?.netWorthSyncedAt,
-                    isPrivacyMasked = state.isPrivacyMasked,
-                    onTogglePrivacy = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        viewModel.togglePrivacyMask()
-                    },
-                    onLogout = { viewModel.logout(onLoggedOut) },
-                )
-            }
-
-            if (state.errorMessage != null) {
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = FinSpacing.lg,
+                    end = FinSpacing.lg,
+                    top = FinSpacing.md,
+                    bottom = 112.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 600.dp),
+            ) {
                 item {
-                    ErrorBanner(
-                        message = state.errorMessage!!,
-                        onRetry = { viewModel.refresh(initial = false) },
+                    DashboardHeader(
+                        userName = state.userName,
+                        isRefreshing = state.isRefreshing,
+                        lastFetchedAtMillis = state.lastFetchedAtMillis,
+                        syncedAt = state.snapshot?.summary?.netWorthSyncedAt,
+                        isPrivacyMasked = state.isPrivacyMasked,
+                        isDarkTheme = colors.isDark,
+                        onToggleTheme = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.setDarkTheme(!colors.isDark)
+                        },
+                        onTogglePrivacy = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.togglePrivacyMask()
+                        },
+                        onLogout = { viewModel.logout(onLoggedOut) },
                     )
                 }
-            }
 
-            when {
-                state.isInitialLoading && state.snapshot == null -> {
-                    item { DashboardSkeleton() }
+                if (state.errorMessage != null) {
+                    item {
+                        ErrorBanner(
+                            message = state.errorMessage!!,
+                            onRetry = { viewModel.refresh(initial = false) },
+                        )
+                    }
                 }
-                state.snapshot != null -> {
-                    val snap = state.snapshot!!
-                    item {
-                        NetWorthHeroSection(
-                            state = state,
-                            snapshot = snap,
-                            onToggleGross = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.toggleGrossNetWorth()
-                            },
-                            onSelectTimeframe = { tf ->
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.selectTimeframe(tf)
-                            },
-                        )
-                    }
 
-                    item {
-                        AssetsLiabilitiesSection(
-                            assets = snap.latestAssets,
-                            liabilities = snap.latestLiabilities,
-                            isMasked = state.isPrivacyMasked,
-                        )
+                when {
+                    state.isInitialLoading && state.snapshot == null -> {
+                        item { DashboardSkeleton() }
                     }
+                    state.snapshot != null -> {
+                        val snap = state.snapshot!!
 
-                    item {
-                        InvestmentsSnapshotSection(
-                            snapshot = snap,
-                            isMasked = state.isPrivacyMasked,
-                            onSeeAll = { onNavigateToTab(2) },
-                        )
-                    }
+                        // 1. Primary Liquidity Hero Card (Pastel Mesh Gradient)
+                        item {
+                            NetWorthBentoHero(
+                                state = state,
+                                snapshot = snap,
+                                onToggleGross = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.toggleGrossNetWorth()
+                                },
+                                onSelectTimeframe = { tf ->
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.selectTimeframe(tf)
+                                },
+                            )
+                        }
 
-                    item {
-                        CashAndPulseSection(
-                            snapshot = snap,
-                            isMasked = state.isPrivacyMasked,
-                            onSeeAccounts = { onNavigateToTab(1) },
-                            onSeeActivity = { onNavigateToTab(3) },
-                        )
+                        // 2. Horizontal Multi-Card Wallet Strip
+                        if (snap.summary.accounts.isNotEmpty()) {
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            text = "CARDS & ACCOUNTS",
+                                            style = FinLabelSmall,
+                                            color = colors.textSecondary,
+                                        )
+                                        Text(
+                                            text = "See all",
+                                            style = FinLabelSmall,
+                                            color = colors.textPrimary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable { onNavigateToTab(1) }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        items(snap.summary.accounts, key = { it.id }) { acct ->
+                                            WalletSourceCard(
+                                                account = acct,
+                                                totalAssets = snap.latestAssets,
+                                                isMasked = state.isPrivacyMasked,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 3. 12-Month Visual Spending Picture
+                        item {
+                            BentoCard(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = "12-MONTH SPENDING",
+                                        style = FinLabelSmall,
+                                        color = colors.textSecondary,
+                                    )
+                                    Text(
+                                        text = "Analytics",
+                                        style = FinLabelSmall,
+                                        color = colors.textPrimary,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable { onNavigateToTab(2) }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(FinSpacing.md))
+                                TwelveMonthBarChart(
+                                    months = snap.summary.monthlySpend,
+                                    isMasked = state.isPrivacyMasked,
+                                )
+                            }
+                        }
+
+                        // 4. 2-Column Bento Summary Grid (Assets & Liabilities + Investments)
+                        item {
+                            BentoSummaryGrid(
+                                snapshot = snap,
+                                isMasked = state.isPrivacyMasked,
+                                onOpenAssets = { onNavigateToTab(3) },
+                            )
+                        }
+
+                        // 5. Recent Activity Preview (Lightweight, borderless list)
+                        if (snap.summary.recentTransactions.isNotEmpty()) {
+                            item {
+                                RecentActivityBento(
+                                    snapshot = snap,
+                                    isMasked = state.isPrivacyMasked,
+                                    onSeeAll = { onNavigateToTab(2) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -163,14 +254,25 @@ fun DashboardScreen(
 @Composable
 private fun DashboardHeader(
     userName: String,
+    isRefreshing: Boolean,
+    lastFetchedAtMillis: Long?,
     syncedAt: String?,
     isPrivacyMasked: Boolean,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     onTogglePrivacy: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val colors = FinTheme.colors
-    val (syncLabel, isStale) = CurrencyFormatter.formatRelativeSync(syncedAt)
+    val (holdingsLabel, isStale) = CurrencyFormatter.formatRelativeSync(syncedAt)
+    val statusText = when {
+        isRefreshing -> "Refreshing\u2026"
+        lastFetchedAtMillis != null && isStale ->
+            "Updated just now \u00B7 Holdings ${holdingsLabel.removePrefix("Synced ").removePrefix("Updated ")}"
+        else -> holdingsLabel
+    }
     val initial = userName.firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+    val greeting = if (userName.isNotBlank()) "Hi, ${userName.substringBefore(" ")}" else "Overview"
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -179,19 +281,30 @@ private fun DashboardHeader(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(38.dp)
+                .size(40.dp)
                 .clip(CircleShape)
-                .background(colors.surfaceSecondary),
+                .background(colors.surfacePrimary),
         ) {
-            Text(text = initial, style = FinTitleMedium, color = colors.brandPrimary)
+            Text(text = initial, style = FinTitleMedium, color = colors.textPrimary)
         }
         Spacer(modifier = Modifier.width(FinSpacing.md))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = "Wealth", style = FinTitleLarge, color = colors.textPrimary)
+            Text(text = greeting, style = FinTitleLarge, color = colors.textPrimary)
             Text(
-                text = syncLabel,
+                text = statusText,
                 style = FinLabelSmall,
-                color = if (isStale) colors.warning else colors.textSecondary,
+                color = when {
+                    isRefreshing -> colors.brandPrimary
+                    isStale -> colors.warning
+                    else -> colors.textSecondary
+                },
+            )
+        }
+        IconButton(onClick = onToggleTheme) {
+            Icon(
+                imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
+                tint = colors.textPrimary,
             )
         }
         IconButton(onClick = onTogglePrivacy) {
@@ -212,7 +325,7 @@ private fun DashboardHeader(
 }
 
 @Composable
-private fun NetWorthHeroSection(
+private fun NetWorthBentoHero(
     state: DashboardUiState,
     snapshot: DashboardSnapshot,
     onToggleGross: () -> Unit,
@@ -228,94 +341,124 @@ private fun NetWorthHeroSection(
     } else {
         summary.netWorthOwn ?: summary.netWorth
     }
-    val displayedValue = scrubbedPoint?.let {
+    val targetValue = scrubbedPoint?.let {
         if (state.showGrossNetWorth) it.netWorth else (it.netWorthOwn ?: it.netWorth)
     } ?: baseNetWorth
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FinSpacing.sm),
-        ) {
-            Text(
-                text = scrubbedPoint?.let { "NET WORTH \u00B7 ${CurrencyFormatter.formatShortDate(it.date)}" }
-                    ?: "NET WORTH",
-                style = FinLabelSmall,
-                color = colors.textSecondary,
-            )
-            if (hasCounterparty) {
-                Surface(
-                    color = colors.surfaceSecondary,
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .clickable(onClick = onToggleGross),
+    var mounted by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { mounted = true }
+
+    val animatedHeroValue by animateFloatAsState(
+        targetValue = if (mounted) targetValue.toFloat() else 0f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
+        label = "heroCountUp",
+    )
+
+    GradientHeroCard {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FinSpacing.sm),
                 ) {
                     Text(
-                        text = if (state.showGrossNetWorth) "Gross" else "Own",
+                        text = scrubbedPoint?.let { "NET WORTH \u00B7 ${CurrencyFormatter.formatShortDate(it.date)}" }
+                            ?: "TOTAL LIQUIDITY",
                         style = FinLabelSmall,
-                        color = colors.brandPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        color = colors.heroInk.copy(alpha = 0.72f),
                     )
+                    if (hasCounterparty) {
+                        Surface(
+                            color = colors.heroInk.copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(onClick = onToggleGross),
+                        ) {
+                            Text(
+                                text = if (state.showGrossNetWorth) "Gross" else "Own",
+                                style = FinLabelSmall,
+                                color = colors.heroInk,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+
+                if (state.periodDeltaPercent != null) {
+                    Surface(
+                        color = colors.heroInk.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            text = if (state.isPrivacyMasked) "\u2022\u2022%" else CurrencyFormatter.formatPercent(state.periodDeltaPercent!!),
+                            style = FinLabelSmall,
+                            color = colors.heroInk,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(FinSpacing.xs))
+            Spacer(modifier = Modifier.height(6.dp))
 
-        FinAmountText(
-            amount = displayedValue,
-            isMasked = state.isPrivacyMasked,
-            style = FinDisplayHero,
-            color = colors.textPrimary,
-        )
-
-        Spacer(modifier = Modifier.height(FinSpacing.sm))
-
-        if (state.periodDeltaAmount != null || state.periodDeltaPercent != null) {
-            DeltaPill(
-                deltaAmount = state.periodDeltaAmount,
-                deltaPercent = state.periodDeltaPercent,
+            FinAmountText(
+                amount = animatedHeroValue.toDouble(),
                 isMasked = state.isPrivacyMasked,
+                style = FinDisplayHero,
+                color = colors.heroInk,
             )
-        }
 
-        Spacer(modifier = Modifier.height(FinSpacing.md))
+            if (state.periodDeltaAmount != null && !state.isPrivacyMasked) {
+                Text(
+                    text = "${CurrencyFormatter.formatInr(state.periodDeltaAmount!!, showPlusSign = true)} (${state.selectedTimeframe.label})",
+                    style = FinBodyMedium,
+                    color = colors.heroInk.copy(alpha = 0.75f),
+                )
+            }
 
-        NetWorthSparkline(
-            points = state.filteredHistory,
-            useGross = state.showGrossNetWorth,
-            isPositive = (state.periodDeltaAmount ?: 0.0) >= 0.0,
-            isMasked = state.isPrivacyMasked,
-            onScrubPoint = { scrubbedPoint = it },
-        )
+            Spacer(modifier = Modifier.height(FinSpacing.md))
 
-        Spacer(modifier = Modifier.height(FinSpacing.sm))
+            NetWorthSparkline(
+                points = state.filteredHistory,
+                useGross = state.showGrossNetWorth,
+                isPositive = (state.periodDeltaAmount ?: 0.0) >= 0.0,
+                isMasked = state.isPrivacyMasked,
+                onScrubPoint = { scrubbedPoint = it },
+                strokeColorOverride = colors.heroInk,
+            )
 
-        Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(999.dp))
-                .background(colors.surfacePrimary)
-                .padding(4.dp),
-        ) {
-            NetWorthTimeframe.entries.forEach { tf ->
-                val selected = tf == state.selectedTimeframe
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) colors.surfaceTertiary else Color.Transparent)
-                        .clickable { onSelectTimeframe(tf) },
-                ) {
-                    Text(
-                        text = tf.label,
-                        style = FinLabelSmall,
-                        color = if (selected) colors.textPrimary else colors.textSecondary,
-                    )
+            Spacer(modifier = Modifier.height(FinSpacing.sm))
+
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colors.heroInk.copy(alpha = 0.08f))
+                    .padding(4.dp),
+            ) {
+                NetWorthTimeframe.entries.forEach { tf ->
+                    val selected = tf == state.selectedTimeframe
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(30.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (selected) colors.heroInk else Color.Transparent)
+                            .clickable { onSelectTimeframe(tf) },
+                    ) {
+                        Text(
+                            text = tf.label,
+                            style = FinLabelSmall,
+                            color = if (selected) Color.White else colors.heroInk.copy(alpha = 0.78f),
+                        )
+                    }
                 }
             }
         }
@@ -323,294 +466,196 @@ private fun NetWorthHeroSection(
 }
 
 @Composable
-private fun AssetsLiabilitiesSection(
-    assets: Double,
-    liabilities: Double,
+private fun BentoSummaryGrid(
+    snapshot: DashboardSnapshot,
     isMasked: Boolean,
+    onOpenAssets: () -> Unit,
 ) {
     val colors = FinTheme.colors
-    Surface(
-        color = colors.surfacePrimary,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, colors.borderSubtle),
+    val assets = snapshot.latestAssets
+    val liabilities = snapshot.latestLiabilities
+    val assetRatio = if (assets + liabilities > 0.0) {
+        (assets / (assets + liabilities)).toFloat()
+    } else {
+        1f
+    }
+    val portfolio = snapshot.portfolio
+    val investShare = if (assets > 0.0) (portfolio.totalCurrent / assets).toFloat() else 0f
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(FinSpacing.lg)) {
-            Text(
-                text = "ASSETS & LIABILITIES",
-                style = FinLabelSmall,
-                color = colors.textSecondary,
-            )
-            Spacer(modifier = Modifier.height(FinSpacing.md))
-            ProportionalSplitBar(
-                segments = listOf(
-                    colors.gain to assets,
-                    colors.loss to liabilities,
-                ),
-            )
-            Spacer(modifier = Modifier.height(FinSpacing.md))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Total Assets", style = FinBodyMedium, color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    FinAmountText(
-                        amount = assets,
-                        isMasked = isMasked,
-                        style = FinTitleMedium,
-                        color = colors.textPrimary,
-                    )
-                }
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Total Liabilities", style = FinBodyMedium, color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    FinAmountText(
-                        amount = liabilities,
-                        isMasked = isMasked,
-                        style = FinTitleMedium,
-                        color = if (liabilities > 0.0 && !isMasked) colors.loss else colors.textPrimary,
-                    )
-                }
+        // Left Bento: Assets vs Liabilities
+        BentoCard(
+            cornerRadius = 22.dp,
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(onClick = onOpenAssets),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("ASSETS", style = FinLabelSmall, color = colors.textSecondary)
+                ProgressRing(
+                    progress = assetRatio,
+                    color = colors.gain,
+                    trackColor = colors.loss.copy(alpha = 0.35f),
+                    size = 34.dp,
+                    strokeWidth = 4.dp,
+                )
             }
+            Spacer(modifier = Modifier.height(FinSpacing.md))
+            FinAmountText(
+                amount = assets,
+                isMasked = isMasked,
+                style = FinTitleMedium,
+                color = colors.textPrimary,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (isMasked) "Debt: \u2022\u2022\u2022\u2022" else "Debt: ${CurrencyFormatter.formatInr(liabilities)}",
+                style = FinBodyMedium,
+                color = if (liabilities > 0.0 && !isMasked) colors.loss else colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        // Right Bento: Investments
+        BentoCard(
+            cornerRadius = 22.dp,
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(onClick = onOpenAssets),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("INVESTMENTS", style = FinLabelSmall, color = colors.textSecondary)
+                ProgressRing(
+                    progress = investShare,
+                    color = colors.heroLilac,
+                    trackColor = colors.chartMutedBar,
+                    size = 34.dp,
+                    strokeWidth = 4.dp,
+                )
+            }
+            Spacer(modifier = Modifier.height(FinSpacing.md))
+            FinAmountText(
+                amount = portfolio.totalCurrent,
+                isMasked = isMasked,
+                style = FinTitleMedium,
+                color = colors.textPrimary,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            val pnlText = when {
+                isMasked -> "P&L: \u2022\u2022%"
+                portfolio.totalInvested > 0.0 -> "P&L: ${CurrencyFormatter.formatPercent(portfolio.totalPnlPct)}"
+                else -> "${portfolio.byType.size} asset classes"
+            }
+            Text(
+                text = pnlText,
+                style = FinBodyMedium,
+                color = when {
+                    isMasked || portfolio.totalInvested <= 0.0 -> colors.textSecondary
+                    portfolio.totalPnl >= 0.0 -> colors.gain
+                    else -> colors.loss
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
 @Composable
-private fun InvestmentsSnapshotSection(
+private fun RecentActivityBento(
     snapshot: DashboardSnapshot,
     isMasked: Boolean,
     onSeeAll: () -> Unit,
 ) {
     val colors = FinTheme.colors
-    val portfolio = snapshot.portfolio
+    val recent = snapshot.summary.recentTransactions.take(4)
 
-    Surface(
-        color = colors.surfacePrimary,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, colors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(FinSpacing.lg)) {
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("RECENT ACTIVITY", style = FinLabelSmall, color = colors.textSecondary)
+            Text(
+                text = "See all",
+                style = FinLabelSmall,
+                color = colors.textPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onSeeAll)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(FinSpacing.sm))
+
+        recent.forEach { txn ->
+            val isCredit = txn.amount > 0.0
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
             ) {
-                Text("INVESTMENTS", style = FinLabelSmall, color = colors.textSecondary)
-                TextButton(
-                    onClick = onSeeAll,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (isCredit) colors.gainSubtle else colors.surfaceSecondary),
                 ) {
-                    Text("Details", style = FinLabelSmall, color = colors.brandPrimary)
+                    Icon(
+                        imageVector = if (isCredit) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
+                        contentDescription = null,
+                        tint = if (isCredit) colors.gain else colors.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+                Spacer(modifier = Modifier.width(FinSpacing.md))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = txn.merchant?.takeIf { it.isNotBlank() } ?: txn.description,
+                        style = FinBodyLarge,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = listOfNotNull(
+                            CurrencyFormatter.formatShortDate(txn.txnDate),
+                            txn.category,
+                        ).joinToString(" \u00B7 "),
+                        style = FinBodyMedium,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 FinAmountText(
-                    amount = portfolio.totalCurrent,
+                    amount = txn.amount,
                     isMasked = isMasked,
-                    style = FinTitleLarge,
-                    color = colors.textPrimary,
+                    style = FinBodyLarge,
+                    showPlusSign = isCredit,
+                    color = when {
+                        isMasked -> colors.textPrimary
+                        isCredit -> colors.gain
+                        else -> colors.textPrimary
+                    },
                 )
-                if (portfolio.totalInvested > 0.0) {
-                    DeltaPill(
-                        deltaAmount = portfolio.totalPnl,
-                        deltaPercent = portfolio.totalPnlPct,
-                        isMasked = isMasked,
-                    )
-                }
-            }
-
-            if (portfolio.byType.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(FinSpacing.md))
-                ProportionalSplitBar(
-                    segments = portfolio.byType.map { assetColor(it.holdingType, colors) to it.current },
-                )
-                Spacer(modifier = Modifier.height(FinSpacing.md))
-
-                val topBuckets = portfolio.byType.sortedByDescending { it.current }.take(4)
-                topBuckets.forEachIndexed { idx, bucket ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(assetColor(bucket.holdingType, colors)),
-                        )
-                        Spacer(modifier = Modifier.width(FinSpacing.md))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(bucket.label, style = FinBodyLarge, color = colors.textPrimary)
-                            Text(
-                                text = "${bucket.count} holdings",
-                                style = FinBodyMedium,
-                                color = colors.textSecondary,
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            FinAmountText(
-                                amount = bucket.current,
-                                isMasked = isMasked,
-                                style = FinBodyLarge,
-                                color = colors.textPrimary,
-                            )
-                            val subText = when {
-                                isMasked -> "\u2022\u2022\u2022%"
-                                !bucket.tracksReturns -> "Balance only"
-                                bucket.pnlPct != null -> CurrencyFormatter.formatPercent(bucket.pnlPct)
-                                else -> ""
-                            }
-                            val subColor = when {
-                                isMasked || !bucket.tracksReturns -> colors.textMuted
-                                (bucket.pnlPct ?: 0.0) >= 0.0 -> colors.gain
-                                else -> colors.loss
-                            }
-                            if (subText.isNotEmpty()) {
-                                Text(subText, style = FinLabelSmall, color = subColor)
-                            }
-                        }
-                    }
-                    if (idx < topBuckets.lastIndex) {
-                        HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
-                    }
-                }
-            } else {
-                Spacer(modifier = Modifier.height(FinSpacing.sm))
-                Text(
-                    text = "No investment holdings tracked yet.",
-                    style = FinBodyMedium,
-                    color = colors.textSecondary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CashAndPulseSection(
-    snapshot: DashboardSnapshot,
-    isMasked: Boolean,
-    onSeeAccounts: () -> Unit,
-    onSeeActivity: () -> Unit,
-) {
-    val colors = FinTheme.colors
-    val accounts = snapshot.summary.accounts.take(4)
-    val currentMonth = snapshot.summary.monthlySpend.lastOrNull()
-
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        if (currentMonth != null) {
-            Surface(
-                color = colors.surfacePrimary,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, colors.borderSubtle),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(FinSpacing.lg)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("MONTHLY CASH FLOW", style = FinLabelSmall, color = colors.textSecondary)
-                        TextButton(
-                            onClick = onSeeActivity,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        ) {
-                            Text("Activity", style = FinLabelSmall, color = colors.brandPrimary)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(FinSpacing.sm))
-                    MonthlyCashFlowBar(
-                        income = currentMonth.income,
-                        spend = currentMonth.total,
-                        isMasked = isMasked,
-                    )
-                }
-            }
-        }
-
-        if (accounts.isNotEmpty()) {
-            Surface(
-                color = colors.surfacePrimary,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, colors.borderSubtle),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(FinSpacing.lg)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("CASH & CARDS", style = FinLabelSmall, color = colors.textSecondary)
-                        TextButton(
-                            onClick = onSeeAccounts,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        ) {
-                            Text("All accounts", style = FinLabelSmall, color = colors.brandPrimary)
-                        }
-                    }
-
-                    accounts.forEachIndexed { idx, acct ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(colors.surfaceSecondary),
-                            ) {
-                                Icon(
-                                    imageVector = if (acct.isAsset) Icons.Rounded.AccountBalance else Icons.Rounded.CreditCard,
-                                    contentDescription = null,
-                                    tint = if (acct.isAsset) colors.textPrimary else colors.loss,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(FinSpacing.md))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = acct.nickname,
-                                    style = FinBodyLarge,
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = acct.institution ?: acct.holdingType.replace("_", " ").uppercase(),
-                                    style = FinBodyMedium,
-                                    color = colors.textSecondary,
-                                    maxLines = 1,
-                                )
-                            }
-                            FinAmountText(
-                                amount = if (acct.isAsset) acct.latestBalance else -kotlin.math.abs(acct.latestBalance),
-                                isMasked = isMasked,
-                                style = FinBodyLarge,
-                                color = if (acct.isAsset || isMasked) colors.textPrimary else colors.loss,
-                            )
-                        }
-                        if (idx < accounts.lastIndex) {
-                            HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
-                        }
-                    }
-                }
             }
         }
     }
@@ -624,7 +669,7 @@ private fun ErrorBanner(
     val colors = FinTheme.colors
     Surface(
         color = colors.lossSubtle,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -646,25 +691,12 @@ private fun ErrorBanner(
 
 @Composable
 private fun DashboardSkeleton() {
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column {
-            FinShimmerBox(modifier = Modifier.width(96.dp).height(14.dp), cornerRadius = 6.dp)
-            Spacer(modifier = Modifier.height(10.dp))
-            FinShimmerBox(modifier = Modifier.width(220.dp).height(40.dp), cornerRadius = 10.dp)
-            Spacer(modifier = Modifier.height(14.dp))
-            FinShimmerBox(modifier = Modifier.fillMaxWidth().height(84.dp), cornerRadius = 12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        FinShimmerBox(modifier = Modifier.fillMaxWidth().height(230.dp), cornerRadius = 26.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FinShimmerBox(modifier = Modifier.weight(1f).height(126.dp), cornerRadius = 22.dp)
+            FinShimmerBox(modifier = Modifier.weight(1f).height(126.dp), cornerRadius = 22.dp)
         }
-        FinShimmerBox(modifier = Modifier.fillMaxWidth().height(118.dp), cornerRadius = 16.dp)
-        FinShimmerBox(modifier = Modifier.fillMaxWidth().height(210.dp), cornerRadius = 16.dp)
-        FinShimmerBox(modifier = Modifier.fillMaxWidth().height(160.dp), cornerRadius = 16.dp)
+        FinShimmerBox(modifier = Modifier.fillMaxWidth().height(200.dp), cornerRadius = 24.dp)
     }
-}
-
-private fun assetColor(holdingType: String, colors: FinColors): Color = when (holdingType) {
-    "stock", "etf" -> colors.assetStocks
-    "mutual_fund" -> colors.assetMutualFunds
-    "us_stock" -> colors.assetUsStocks
-    "nps", "ppf", "epf" -> colors.assetRetirement
-    "gold" -> colors.assetGold
-    else -> colors.assetFixedDeposit
 }

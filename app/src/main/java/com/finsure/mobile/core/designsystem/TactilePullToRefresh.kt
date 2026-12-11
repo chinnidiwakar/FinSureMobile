@@ -62,7 +62,18 @@ fun TactilePullToRefreshBox(
     var thresholdReached by remember { mutableStateOf(false) }
 
     LaunchedEffect(isRefreshing) {
-        if (!isRefreshing && pullOffset.value > 0f) {
+        if (isRefreshing) {
+            if (pullOffset.value < triggerPx * 0.42f) {
+                pullOffset.animateTo(
+                    targetValue = triggerPx * 0.42f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                )
+            }
+        } else if (pullOffset.value > 0f) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             pullOffset.animateTo(
                 targetValue = 0f,
                 animationSpec = spring(
@@ -122,13 +133,15 @@ fun TactilePullToRefreshBox(
                     if (shouldRefresh) {
                         onRefresh()
                     }
-                    pullOffset.animateTo(
-                        targetValue = if (shouldRefresh) triggerPx * 0.42f else 0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                    )
+                    scope.launch {
+                        pullOffset.animateTo(
+                            targetValue = if (shouldRefresh) triggerPx * 0.42f else 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        )
+                    }
                 }
                 return Velocity.Zero
             }

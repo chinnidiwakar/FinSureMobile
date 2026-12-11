@@ -15,8 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finsure.mobile.core.designsystem.FinSureTheme
 import com.finsure.mobile.core.designsystem.FinTheme
+import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.data.repository.AuthRepository
 import com.finsure.mobile.feature.auth.LoginScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -34,11 +37,17 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var authRepository: AuthRepository
 
+    @Inject
+    lateinit var sessionPreferences: SessionPreferences
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            FinSureTheme {
+            val darkPref by sessionPreferences.isDarkThemeFlow
+                .collectAsStateWithLifecycle(initialValue = null)
+            val isDark = darkPref ?: isSystemInDarkTheme()
+            FinSureTheme(darkTheme = isDark) {
                 var gateState by remember { mutableStateOf(AuthGateState.Checking) }
 
                 LaunchedEffect(Unit) {

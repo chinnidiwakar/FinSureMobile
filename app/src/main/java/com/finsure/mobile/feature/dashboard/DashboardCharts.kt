@@ -48,10 +48,11 @@ fun NetWorthSparkline(
     isMasked: Boolean,
     onScrubPoint: (NetWorthPointDto?) -> Unit,
     modifier: Modifier = Modifier,
+    strokeColorOverride: Color? = null,
 ) {
     val colors = FinTheme.colors
     val haptics = LocalHapticFeedback.current
-    val strokeColor = if (isPositive) colors.gain else colors.loss
+    val strokeColor = strokeColorOverride ?: if (isPositive) colors.gain else colors.loss
 
     var activeIndex by remember(points) { mutableStateOf<Int?>(null) }
 

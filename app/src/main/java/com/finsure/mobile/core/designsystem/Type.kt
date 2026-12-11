@@ -8,10 +8,10 @@ import androidx.compose.ui.unit.sp
 
 val FinDisplayHero = TextStyle(
     fontFamily = FontFamily.SansSerif,
-    fontWeight = FontWeight.Bold,
-    fontSize = 36.sp,
-    lineHeight = 42.sp,
-    letterSpacing = (-0.8).sp,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 38.sp,
+    lineHeight = 44.sp,
+    letterSpacing = (-1.1).sp,
     fontFeatureSettings = "tnum",
 )
 
@@ -20,7 +20,7 @@ val FinTitleLarge = TextStyle(
     fontWeight = FontWeight.SemiBold,
     fontSize = 22.sp,
     lineHeight = 28.sp,
-    letterSpacing = (-0.4).sp,
+    letterSpacing = (-0.5).sp,
     fontFeatureSettings = "tnum",
 )
 

@@ -25,6 +25,7 @@ class SessionPreferences @Inject constructor(
         private val KEY_COOKIE_HEADER = stringPreferencesKey("cookie_header")
         private val KEY_PRIVACY_MASKED = booleanPreferencesKey("privacy_masked")
         private val KEY_HAS_SIGNED_IN = booleanPreferencesKey("has_signed_in")
+        private val KEY_DARK_THEME = booleanPreferencesKey("dark_theme")
     }
 
     val serverUrlFlow: Flow<String> = context.dataStore.data.map { prefs ->
@@ -37,6 +38,10 @@ class SessionPreferences @Inject constructor(
 
     val hasSignedInFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_HAS_SIGNED_IN] ?: false
+    }
+
+    val isDarkThemeFlow: Flow<Boolean?> = context.dataStore.data.map { prefs ->
+        prefs[KEY_DARK_THEME]
     }
 
     fun getServerUrlBlocking(): String = runBlocking {
@@ -73,6 +78,12 @@ class SessionPreferences @Inject constructor(
     suspend fun setHasSignedIn(signedIn: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_HAS_SIGNED_IN] = signedIn
+        }
+    }
+
+    suspend fun setDarkTheme(isDark: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_DARK_THEME] = isDark
         }
     }
 

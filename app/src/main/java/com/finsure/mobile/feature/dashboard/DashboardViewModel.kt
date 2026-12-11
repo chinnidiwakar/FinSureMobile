@@ -32,6 +32,7 @@ data class DashboardUiState(
     val showGrossNetWorth: Boolean = false,
     val selectedTimeframe: NetWorthTimeframe = NetWorthTimeframe.THREE_MONTHS,
     val userName: String = "",
+    val lastFetchedAtMillis: Long? = null,
 ) {
     val filteredHistory: List<NetWorthPointDto>
         get() {
@@ -103,6 +104,7 @@ class DashboardViewModel @Inject constructor(
                             isRefreshing = false,
                             snapshot = snap,
                             errorMessage = null,
+                            lastFetchedAtMillis = System.currentTimeMillis(),
                         )
                     }
                 },
@@ -123,6 +125,12 @@ class DashboardViewModel @Inject constructor(
         val next = !_uiState.value.isPrivacyMasked
         viewModelScope.launch {
             dashboardRepository.setPrivacyMasked(next)
+        }
+    }
+
+    fun setDarkTheme(isDark: Boolean) {
+        viewModelScope.launch {
+            dashboardRepository.setDarkTheme(isDark)
         }
     }
 
