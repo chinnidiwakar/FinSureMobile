@@ -18,11 +18,11 @@ data class DashboardSnapshot(
 ) {
     val latestAssets: Double
         get() = netWorthHistory.lastOrNull()?.totalAssets
-            ?: summary.accounts.filter { it.isAsset }.sumOf { it.latestBalance } + summary.totalInvestments
+            ?: (summary.accounts.filter { it.isAsset }.sumOf { it.currentBalance } + summary.totalInvestments)
 
     val latestLiabilities: Double
         get() = netWorthHistory.lastOrNull()?.totalLiabilities
-            ?: summary.accounts.filter { !it.isAsset }.sumOf { kotlin.math.abs(it.latestBalance) }
+            ?: summary.accounts.filter { !it.isAsset }.sumOf { kotlin.math.abs(it.currentBalance) }
 }
 
 @Singleton

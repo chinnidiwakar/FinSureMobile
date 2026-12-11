@@ -63,9 +63,9 @@ data class HoldingDto(
     val institution: String? = null,
     @SerialName("holding_type") val holdingType: String = "savings",
     @SerialName("is_asset") val isAsset: Boolean = true,
-    @SerialName("latest_balance")
+    @SerialName("current_balance")
     @Serializable(with = FlexibleDoubleSerializer::class)
-    val latestBalance: Double = 0.0,
+    val currentBalance: Double = 0.0,
     @SerialName("balance_as_of") val balanceAsOf: String? = null,
     @SerialName("account_mask") val accountMask: String? = null,
 )

@@ -33,6 +33,7 @@ data class DashboardUiState(
     val selectedTimeframe: NetWorthTimeframe = NetWorthTimeframe.THREE_MONTHS,
     val userName: String = "",
     val lastFetchedAtMillis: Long? = null,
+    val hasPlayedEntrance: Boolean = false,
 ) {
     val filteredHistory: List<NetWorthPointDto>
         get() {
@@ -140,6 +141,12 @@ class DashboardViewModel @Inject constructor(
 
     fun selectTimeframe(timeframe: NetWorthTimeframe) {
         _uiState.update { it.copy(selectedTimeframe = timeframe) }
+    }
+
+    fun markEntrancePlayed() {
+        if (!_uiState.value.hasPlayedEntrance) {
+            _uiState.update { it.copy(hasPlayedEntrance = true) }
+        }
     }
 
     fun logout(onLoggedOut: () -> Unit) {

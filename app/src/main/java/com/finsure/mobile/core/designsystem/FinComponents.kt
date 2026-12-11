@@ -1,10 +1,14 @@
 package com.finsure.mobile.core.designsystem
 
+import android.os.Build
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -34,6 +43,40 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.util.CurrencyFormatter
 
+/**
+ * Applies a smooth pro blur over sensitive numbers without changing layout bounds,
+ * preventing any UI shifting when toggling privacy mode.
+ */
+fun Modifier.privacyBlur(
+    isMasked: Boolean,
+    blurRadius: Dp = 10.dp,
+): Modifier = composed {
+    val animatedRadius by animateDpAsState(
+        targetValue = if (isMasked) blurRadius else 0.dp,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        label = "privacyBlur",
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (animatedRadius > 0.2.dp) {
+            this.blur(radius = animatedRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+        } else {
+            this
+        }
+    } else {
+        val fallbackAlpha = if (isMasked) 0.92f else 0f
+        val maskColor = FinTheme.colors.surfaceTertiary
+        this.drawWithContent {
+            drawContent()
+            if (fallbackAlpha > 0f) {
+                drawRoundRect(
+                    color = maskColor.copy(alpha = fallbackAlpha),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun FinAmountText(
     amount: Double,
@@ -44,15 +87,11 @@ fun FinAmountText(
     showDecimals: Boolean = false,
     showPlusSign: Boolean = false,
 ) {
-    val displayText = if (isMasked) {
-        "\u20B9\u2022\u2022\u2022\u2022\u2022\u2022"
-    } else {
-        CurrencyFormatter.formatInr(
-            amount = amount,
-            showDecimals = showDecimals,
-            showPlusSign = showPlusSign,
-        )
-    }
+    val displayText = CurrencyFormatter.formatInr(
+        amount = amount,
+        showDecimals = showDecimals,
+        showPlusSign = showPlusSign,
+    )
     val spokenText = if (isMasked) "Balance hidden" else displayText
     Text(
         text = displayText,
@@ -60,7 +99,9 @@ fun FinAmountText(
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.semantics { contentDescription = spokenText },
+        modifier = modifier
+            .privacyBlur(isMasked)
+            .semantics { contentDescription = spokenText },
     )
 }
 
@@ -73,29 +114,17 @@ fun DeltaPill(
 ) {
     val colors = FinTheme.colors
     val isPositive = (deltaAmount ?: deltaPercent ?: 0.0) >= 0.0
-    val fg = when {
-        isMasked -> colors.textSecondary
-        isPositive -> colors.gain
-        else -> colors.loss
-    }
-    val bg = when {
-        isMasked -> colors.surfaceSecondary
-        isPositive -> colors.gainSubtle
-        else -> colors.lossSubtle
-    }
+    val fg = if (isPositive) colors.gain else colors.loss
+    val bg = if (isPositive) colors.gainSubtle else colors.lossSubtle
 
     val text = buildString {
-        if (isMasked) {
-            append("\u2022\u2022\u2022\u2022")
-        } else {
-            if (deltaAmount != null) {
-                append(CurrencyFormatter.formatInr(deltaAmount, showPlusSign = true))
-            }
-            if (deltaPercent != null) {
-                if (deltaAmount != null) append(" (")
-                append(CurrencyFormatter.formatPercent(deltaPercent))
-                if (deltaAmount != null) append(")")
-            }
+        if (deltaAmount != null) {
+            append(CurrencyFormatter.formatInr(deltaAmount, showPlusSign = true))
+        }
+        if (deltaPercent != null) {
+            if (deltaAmount != null) append(" (")
+            append(CurrencyFormatter.formatPercent(deltaPercent))
+            if (deltaAmount != null) append(")")
         }
     }
 
@@ -115,19 +144,18 @@ fun DeltaPill(
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .semantics { contentDescription = spoken },
     ) {
-        if (!isMasked) {
-            Icon(
-                imageVector = if (isPositive) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
-                contentDescription = null,
-                tint = fg,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+        Icon(
+            imageVector = if (isPositive) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(16.dp),
+        )
         Text(
             text = text,
             style = FinLabelSmall,
             color = fg,
             maxLines = 1,
+            modifier = Modifier.privacyBlur(isMasked, blurRadius = 7.dp),
         )
     }
 }

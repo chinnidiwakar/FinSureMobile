@@ -68,6 +68,7 @@ import com.finsure.mobile.core.designsystem.ProgressRing
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
 import com.finsure.mobile.core.designsystem.TwelveMonthBarChart
 import com.finsure.mobile.core.designsystem.WalletSourceCard
+import com.finsure.mobile.core.designsystem.privacyBlur
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.repository.DashboardSnapshot
@@ -81,6 +82,14 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
     val haptics = LocalHapticFeedback.current
+    val animateEntrance = !state.hasPlayedEntrance
+
+    LaunchedEffect(state.snapshot != null) {
+        if (state.snapshot != null && !state.hasPlayedEntrance) {
+            kotlinx.coroutines.delay(900)
+            viewModel.markEntrancePlayed()
+        }
+    }
 
     TactilePullToRefreshBox(
         isRefreshing = state.isRefreshing,
@@ -144,6 +153,7 @@ fun DashboardScreen(
                             NetWorthBentoHero(
                                 state = state,
                                 snapshot = snap,
+                                animateOnMount = animateEntrance,
                                 onToggleGross = {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     viewModel.toggleGrossNetWorth()
@@ -187,6 +197,7 @@ fun DashboardScreen(
                                                 account = acct,
                                                 totalAssets = snap.latestAssets,
                                                 isMasked = state.isPrivacyMasked,
+                                                animateOnMount = animateEntrance,
                                             )
                                         }
                                     }
@@ -221,6 +232,7 @@ fun DashboardScreen(
                                 TwelveMonthBarChart(
                                     months = snap.summary.monthlySpend,
                                     isMasked = state.isPrivacyMasked,
+                                    animateOnMount = animateEntrance,
                                 )
                             }
                         }
@@ -230,6 +242,7 @@ fun DashboardScreen(
                             BentoSummaryGrid(
                                 snapshot = snap,
                                 isMasked = state.isPrivacyMasked,
+                                animateOnMount = animateEntrance,
                                 onOpenAssets = { onNavigateToTab(3) },
                             )
                         }
@@ -328,6 +341,7 @@ private fun DashboardHeader(
 private fun NetWorthBentoHero(
     state: DashboardUiState,
     snapshot: DashboardSnapshot,
+    animateOnMount: Boolean,
     onToggleGross: () -> Unit,
     onSelectTimeframe: (NetWorthTimeframe) -> Unit,
 ) {
@@ -345,7 +359,7 @@ private fun NetWorthBentoHero(
         if (state.showGrossNetWorth) it.netWorth else (it.netWorthOwn ?: it.netWorth)
     } ?: baseNetWorth
 
-    var mounted by remember { mutableStateOf(false) }
+    var mounted by remember { mutableStateOf(!animateOnMount) }
     LaunchedEffect(Unit) { mounted = true }
 
     val animatedHeroValue by animateFloatAsState(
@@ -353,6 +367,7 @@ private fun NetWorthBentoHero(
         animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
         label = "heroCountUp",
     )
+    val displayedHero = if (animateOnMount) animatedHeroValue.toDouble() else targetValue
 
     GradientHeroCard {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -395,10 +410,12 @@ private fun NetWorthBentoHero(
                         shape = RoundedCornerShape(999.dp),
                     ) {
                         Text(
-                            text = if (state.isPrivacyMasked) "\u2022\u2022%" else CurrencyFormatter.formatPercent(state.periodDeltaPercent!!),
+                            text = CurrencyFormatter.formatPercent(state.periodDeltaPercent!!),
                             style = FinLabelSmall,
                             color = colors.heroInk,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .privacyBlur(state.isPrivacyMasked, blurRadius = 6.dp),
                         )
                     }
                 }
@@ -407,17 +424,18 @@ private fun NetWorthBentoHero(
             Spacer(modifier = Modifier.height(6.dp))
 
             FinAmountText(
-                amount = animatedHeroValue.toDouble(),
+                amount = displayedHero,
                 isMasked = state.isPrivacyMasked,
                 style = FinDisplayHero,
                 color = colors.heroInk,
             )
 
-            if (state.periodDeltaAmount != null && !state.isPrivacyMasked) {
+            if (state.periodDeltaAmount != null) {
                 Text(
                     text = "${CurrencyFormatter.formatInr(state.periodDeltaAmount!!, showPlusSign = true)} (${state.selectedTimeframe.label})",
                     style = FinBodyMedium,
                     color = colors.heroInk.copy(alpha = 0.75f),
+                    modifier = Modifier.privacyBlur(state.isPrivacyMasked, blurRadius = 7.dp),
                 )
             }
 
@@ -456,7 +474,11 @@ private fun NetWorthBentoHero(
                         Text(
                             text = tf.label,
                             style = FinLabelSmall,
-                            color = if (selected) Color.White else colors.heroInk.copy(alpha = 0.78f),
+                            color = if (selected) {
+                                if (colors.isDark) Color(0xFF0B0605) else Color.White
+                            } else {
+                                colors.heroInk.copy(alpha = 0.78f)
+                            },
                         )
                     }
                 }
@@ -469,6 +491,7 @@ private fun NetWorthBentoHero(
 private fun BentoSummaryGrid(
     snapshot: DashboardSnapshot,
     isMasked: Boolean,
+    animateOnMount: Boolean,
     onOpenAssets: () -> Unit,
 ) {
     val colors = FinTheme.colors
@@ -506,6 +529,7 @@ private fun BentoSummaryGrid(
                     trackColor = colors.loss.copy(alpha = 0.35f),
                     size = 34.dp,
                     strokeWidth = 4.dp,
+                    animateOnMount = animateOnMount,
                 )
             }
             Spacer(modifier = Modifier.height(FinSpacing.md))
@@ -517,11 +541,12 @@ private fun BentoSummaryGrid(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (isMasked) "Debt: \u2022\u2022\u2022\u2022" else "Debt: ${CurrencyFormatter.formatInr(liabilities)}",
+                text = "Debt: ${CurrencyFormatter.formatInr(liabilities)}",
                 style = FinBodyMedium,
-                color = if (liabilities > 0.0 && !isMasked) colors.loss else colors.textSecondary,
+                color = if (liabilities > 0.0) colors.loss else colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.privacyBlur(isMasked, blurRadius = 7.dp),
             )
         }
 
@@ -541,10 +566,11 @@ private fun BentoSummaryGrid(
                 Text("INVESTMENTS", style = FinLabelSmall, color = colors.textSecondary)
                 ProgressRing(
                     progress = investShare,
-                    color = colors.heroLilac,
+                    color = colors.brandPrimary,
                     trackColor = colors.chartMutedBar,
                     size = 34.dp,
                     strokeWidth = 4.dp,
+                    animateOnMount = animateOnMount,
                 )
             }
             Spacer(modifier = Modifier.height(FinSpacing.md))
@@ -555,21 +581,23 @@ private fun BentoSummaryGrid(
                 color = colors.textPrimary,
             )
             Spacer(modifier = Modifier.height(4.dp))
-            val pnlText = when {
-                isMasked -> "P&L: \u2022\u2022%"
-                portfolio.totalInvested > 0.0 -> "P&L: ${CurrencyFormatter.formatPercent(portfolio.totalPnlPct)}"
-                else -> "${portfolio.byType.size} asset classes"
+            val pnlText = if (portfolio.totalInvested > 0.0) {
+                "P&L: ${CurrencyFormatter.formatPercent(portfolio.totalPnlPct)}"
+            } else {
+                "${portfolio.byType.size} asset classes"
             }
+            val shouldBlurPnl = isMasked && portfolio.totalInvested > 0.0
             Text(
                 text = pnlText,
                 style = FinBodyMedium,
                 color = when {
-                    isMasked || portfolio.totalInvested <= 0.0 -> colors.textSecondary
+                    portfolio.totalInvested <= 0.0 -> colors.textSecondary
                     portfolio.totalPnl >= 0.0 -> colors.gain
                     else -> colors.loss
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.privacyBlur(shouldBlurPnl, blurRadius = 7.dp),
             )
         }
     }

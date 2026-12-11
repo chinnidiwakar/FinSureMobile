@@ -1,6 +1,7 @@
 package com.finsure.mobile
 
 import com.finsure.mobile.data.model.DashboardSummaryDto
+import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.NetWorthPointDto
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -46,5 +47,14 @@ class FinosModelsTest {
         assertEquals(1, pts.size)
         assertEquals(1750000.0, pts.first().totalAssets, 0.01)
         assertEquals(50000.0, pts.first().totalLiabilities, 0.01)
+    }
+
+    @Test
+    fun decodesHoldingCurrentBalance() {
+        val payload = """
+            {"id": "1", "holding_type": "savings", "nickname": "HDFC Savings", "institution": "HDFC", "is_asset": true, "current_balance": "142500.50"}
+        """.trimIndent()
+        val holding = json.decodeFromString<HoldingDto>(payload)
+        assertEquals(142500.5, holding.currentBalance, 0.01)
     }
 }

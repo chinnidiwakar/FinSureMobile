@@ -50,6 +50,7 @@ import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FloatingBottomNav
 import com.finsure.mobile.core.designsystem.FloatingNavItem
 import com.finsure.mobile.core.designsystem.TwelveMonthBarChart
+import com.finsure.mobile.core.designsystem.privacyBlur
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.feature.dashboard.DashboardScreen
 import com.finsure.mobile.feature.dashboard.DashboardViewModel
@@ -144,10 +145,10 @@ private fun CardsTabScreen(
                             )
                         }
                         FinAmountText(
-                            amount = if (acct.isAsset) acct.latestBalance else -kotlin.math.abs(acct.latestBalance),
+                            amount = if (acct.isAsset) acct.currentBalance else -kotlin.math.abs(acct.currentBalance),
                             isMasked = isMasked,
                             style = FinBodyLarge,
-                            color = if (acct.isAsset || isMasked) colors.textPrimary else colors.loss,
+                            color = if (acct.isAsset) colors.textPrimary else colors.loss,
                         )
                     }
                 }
@@ -174,7 +175,11 @@ private fun AnalyticsTabScreen(
             }
             item {
                 BentoCard(modifier = Modifier.fillMaxWidth()) {
-                    TwelveMonthBarChart(months = months, isMasked = isMasked)
+                    TwelveMonthBarChart(
+                        months = months,
+                        isMasked = isMasked,
+                        animateOnMount = false,
+                    )
                 }
             }
             item {
@@ -258,11 +263,12 @@ private fun AssetsTabScreen(
                                 style = FinBodyLarge,
                                 color = colors.textPrimary,
                             )
-                            if (bucket.tracksReturns && bucket.pnlPct != null && !isMasked) {
+                            if (bucket.tracksReturns && bucket.pnlPct != null) {
                                 Text(
                                     text = CurrencyFormatter.formatPercent(bucket.pnlPct),
                                     style = FinLabelSmall,
                                     color = if (bucket.pnlPct >= 0.0) colors.gain else colors.loss,
+                                    modifier = Modifier.privacyBlur(isMasked, blurRadius = 6.dp),
                                 )
                             }
                         }

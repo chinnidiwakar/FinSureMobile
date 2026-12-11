@@ -108,14 +108,20 @@ fun GradientHeroCard(
                 // Soft radial bloom for organic mesh depth
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x66E1BACD), Color.Transparent),
+                        colors = listOf(
+                            Color(if (colors.isDark) 0x339B7AD1 else 0x66E1BACD),
+                            Color.Transparent,
+                        ),
                         center = Offset(size.width * 0.78f, size.height * 0.22f),
                         radius = size.width * 0.55f,
                     ),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x55F69A75), Color.Transparent),
+                        colors = listOf(
+                            Color(if (colors.isDark) 0x26F69A75 else 0x55F69A75),
+                            Color.Transparent,
+                        ),
                         center = Offset(size.width * 0.18f, size.height * 0.88f),
                         radius = size.width * 0.48f,
                     ),
@@ -131,12 +137,13 @@ fun WalletSourceCard(
     account: HoldingDto,
     totalAssets: Double,
     isMasked: Boolean,
+    animateOnMount: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
-    val balance = if (account.isAsset) account.latestBalance else -abs(account.latestBalance)
+    val balance = if (account.isAsset) account.currentBalance else -abs(account.currentBalance)
     val ratio = if (totalAssets > 0.0) {
-        (abs(account.latestBalance) / totalAssets).toFloat().coerceIn(0.06f, 1f)
+        (abs(account.currentBalance) / totalAssets).toFloat().coerceIn(0.06f, 1f)
     } else {
         0.25f
     }
@@ -145,6 +152,7 @@ fun WalletSourceCard(
         animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow),
         label = "walletProgress",
     )
+    val barFill = if (animateOnMount) animatedRatio else ratio
 
     BentoCard(
         cornerRadius = 22.dp,
@@ -198,10 +206,10 @@ fun WalletSourceCard(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(animatedRatio)
+                    .fillMaxWidth(barFill)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (account.isAsset) colors.heroLilac else colors.loss),
+                    .background(if (account.isAsset) colors.brandPrimary else colors.loss),
             )
         }
     }
@@ -211,6 +219,7 @@ fun WalletSourceCard(
 fun TwelveMonthBarChart(
     months: List<MonthlySpendDto>,
     isMasked: Boolean,
+    animateOnMount: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
@@ -218,7 +227,7 @@ fun TwelveMonthBarChart(
     val items = remember(months) { months.takeLast(12) }
     var selectedIdx by remember(items) { mutableIntStateOf((items.lastIndex).coerceAtLeast(0)) }
 
-    var mountReady by remember { mutableStateOf(false) }
+    var mountReady by remember { mutableStateOf(!animateOnMount) }
     LaunchedEffect(items) { mountReady = true }
 
     if (items.isEmpty()) {
@@ -287,7 +296,7 @@ fun TwelveMonthBarChart(
                 )
                 val barColor by animateColorAsState(
                     targetValue = if (isSelected) {
-                        if (colors.isDark) colors.heroLilac else colors.textPrimary
+                        if (colors.isDark) colors.brandPrimary else colors.textPrimary
                     } else {
                         colors.chartMutedBar
                     },
@@ -345,9 +354,10 @@ fun ProgressRing(
     trackColor: Color,
     size: Dp = 44.dp,
     strokeWidth: Dp = 5.dp,
+    animateOnMount: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    var mounted by remember { mutableStateOf(false) }
+    var mounted by remember { mutableStateOf(!animateOnMount) }
     LaunchedEffect(Unit) { mounted = true }
 
     val animatedProgress by animateFloatAsState(
