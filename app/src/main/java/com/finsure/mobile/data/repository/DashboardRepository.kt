@@ -2,6 +2,8 @@ package com.finsure.mobile.data.repository
 
 import com.finsure.mobile.core.network.FinosApiService
 import com.finsure.mobile.core.network.SessionPreferences
+import com.finsure.mobile.core.network.safeApiCall
+import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.data.model.BillDto
 import com.finsure.mobile.data.model.ConnectionsResponseDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
@@ -15,21 +17,23 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 data class DashboardSnapshot(
-    val summary: DashboardSummaryDto,
-    val netWorthHistory: List<NetWorthPointDto>,
-    val portfolio: PortfolioSummaryDto,
+    val summary: DashboardSummaryDto = DashboardSummaryDto(),
+    val netWorthHistory: List<NetWorthPointDto> = emptyList(),
+    val portfolio: PortfolioSummaryDto = PortfolioSummaryDto(),
     val bills: List<BillDto> = emptyList(),
     val recurring: RecurringListDto = RecurringListDto(),
     val connections: ConnectionsResponseDto = ConnectionsResponseDto(),
     val usedCategories: List<String> = emptyList(),
+    val failedSections: Set<String> = emptySet(),
+    val sectionErrors: List<String> = emptyList(),
 ) {
     val latestAssets: Double
         get() = netWorthHistory.lastOrNull()?.totalAssets
-            ?: (summary.accounts.filter { it.isAsset }.sumOf { it.currentBalance } + summary.totalInvestments)
+            ?: (summary.accounts.filter { it.isAsset }.sumOf { it.balance } + summary.totalInvestments)
 
     val latestLiabilities: Double
         get() = netWorthHistory.lastOrNull()?.totalLiabilities
-            ?: summary.accounts.filter { !it.isAsset }.sumOf { kotlin.math.abs(it.currentBalance) }
+            ?: summary.accounts.filter { !it.isAsset }.sumOf { kotlin.math.abs(it.balance) }
 }
 
 @Singleton
@@ -38,7 +42,6 @@ class DashboardRepository @Inject constructor(
     private val prefs: SessionPreferences,
 ) {
     val isPrivacyMaskedFlow: Flow<Boolean> = prefs.isPrivacyMaskedFlow
-    val isDarkThemeFlow: Flow<Boolean?> = prefs.isDarkThemeFlow
 
     suspend fun setPrivacyMasked(masked: Boolean) {
         prefs.setPrivacyMasked(masked)
@@ -48,36 +51,54 @@ class DashboardRepository @Inject constructor(
         prefs.setDarkTheme(isDark)
     }
 
-    suspend fun fetchDashboardSnapshot(): Result<DashboardSnapshot> = runCatching {
-        coroutineScope {
-            val summaryDeferred = async { api.getDashboardSummary() }
-            val historyDeferred = async {
-                runCatching { api.getNetWorthHistory() }.getOrDefault(emptyList())
+    /**
+     * Fetches every dashboard section concurrently. Each section is independent, so one
+     * failing endpoint (e.g. bills) never blanks the whole dashboard.
+     */
+    suspend fun fetchDashboardSnapshot(): DashboardSnapshot = coroutineScope {
+        val summaryD = async { safeApiCall { api.getDashboardSummary() } }
+        val historyD = async { safeApiCall { api.getNetWorthHistory() } }
+        val portfolioD = async { safeApiCall { api.getPortfolio() } }
+        val billsD = async { safeApiCall { api.getBills() } }
+        val recurringD = async { safeApiCall { api.getRecurring() } }
+        val connectionsD = async { safeApiCall { api.getConnections() } }
+        val categoriesD = async { safeApiCall { api.getUsedCategories() } }
+
+        val summary = summaryD.await()
+        val history = historyD.await()
+        val portfolio = portfolioD.await()
+        val bills = billsD.await()
+        val recurring = recurringD.await()
+        val connections = connectionsD.await()
+        val categories = categoriesD.await()
+
+        val failed = mutableSetOf<String>()
+        val errors = mutableListOf<String>()
+
+        fun record(name: String, result: Result<*>) {
+            result.exceptionOrNull()?.let {
+                failed += name
+                errors += "$name: ${it.userMessage()}"
             }
-            val portfolioDeferred = async {
-                runCatching { api.getPortfolio() }.getOrDefault(PortfolioSummaryDto())
-            }
-            val billsDeferred = async {
-                runCatching { api.getBills() }.getOrDefault(emptyList())
-            }
-            val recurringDeferred = async {
-                runCatching { api.getRecurring() }.getOrDefault(RecurringListDto())
-            }
-            val connectionsDeferred = async {
-                runCatching { api.getConnections() }.getOrDefault(ConnectionsResponseDto())
-            }
-            val categoriesDeferred = async {
-                runCatching { api.getUsedCategories() }.getOrDefault(emptyList())
-            }
-            DashboardSnapshot(
-                summary = summaryDeferred.await(),
-                netWorthHistory = historyDeferred.await(),
-                portfolio = portfolioDeferred.await(),
-                bills = billsDeferred.await(),
-                recurring = recurringDeferred.await(),
-                connections = connectionsDeferred.await(),
-                usedCategories = categoriesDeferred.await(),
-            )
         }
+        record("Overview", summary)
+        record("Net worth", history)
+        record("Investments", portfolio)
+        record("Bills", bills)
+        record("Recurring", recurring)
+        record("Connections", connections)
+        record("Categories", categories)
+
+        DashboardSnapshot(
+            summary = summary.getOrNull() ?: DashboardSummaryDto(),
+            netWorthHistory = history.getOrDefault(emptyList()),
+            portfolio = portfolio.getOrDefault(PortfolioSummaryDto()),
+            bills = bills.getOrDefault(emptyList()),
+            recurring = recurring.getOrDefault(RecurringListDto()),
+            connections = connections.getOrDefault(ConnectionsResponseDto()),
+            usedCategories = categories.getOrDefault(emptyList()),
+            failedSections = failed,
+            sectionErrors = errors,
+        )
     }
 }

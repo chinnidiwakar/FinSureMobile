@@ -12,6 +12,10 @@ import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
+/**
+ * Decodes Pydantic `Decimal` values that arrive either as JSON strings ("1234.56")
+ * or as JSON numbers (1234.56). Falls back to 0.0 for anything unparseable.
+ */
 object FlexibleDoubleSerializer : KSerializer<Double> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("FlexibleDouble", PrimitiveKind.DOUBLE)
@@ -31,6 +35,8 @@ object FlexibleDoubleSerializer : KSerializer<Double> {
     }
 }
 
+// ── Auth ─────────────────────────────────────────────────────────────────────
+
 @Serializable
 data class LoginRequest(
     val email: String,
@@ -46,6 +52,8 @@ data class PersonInfo(
     @SerialName("is_active") val isActive: Boolean = true,
 )
 
+// ── Dashboard ────────────────────────────────────────────────────────────────
+
 @Serializable
 data class MonthlySpendDto(
     val month: String,
@@ -54,32 +62,6 @@ data class MonthlySpendDto(
     @Serializable(with = FlexibleDoubleSerializer::class)
     val income: Double = 0.0,
     @SerialName("txn_count") val txnCount: Int = 0,
-)
-
-@Serializable
-data class HoldingDto(
-    val id: String,
-    val nickname: String,
-    val institution: String? = null,
-    @SerialName("holding_type") val holdingType: String = "savings",
-    @SerialName("is_asset") val isAsset: Boolean = true,
-    @SerialName("current_balance")
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    val currentBalance: Double = 0.0,
-    @SerialName("balance_as_of") val balanceAsOf: String? = null,
-    @SerialName("account_mask") val accountMask: String? = null,
-)
-
-@Serializable
-data class TransactionDto(
-    val id: String,
-    @SerialName("txn_date") val txnDate: String,
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    val amount: Double = 0.0,
-    val description: String = "",
-    val merchant: String? = null,
-    val category: String? = null,
-    @SerialName("txn_type") val txnType: String = "debit",
 )
 
 @Serializable
@@ -109,6 +91,296 @@ data class DashboardSummaryDto(
     @SerialName("net_worth_as_of") val netWorthAsOf: String? = null,
     @SerialName("net_worth_synced_at") val netWorthSyncedAt: String? = null,
 )
+
+// ── Holdings / accounts ──────────────────────────────────────────────────────
+
+@Serializable
+data class HoldingMetadataDto(
+    val last4: String? = null,
+    @SerialName("account_number") val accountNumber: String? = null,
+    @SerialName("ifsc_code") val ifscCode: String? = null,
+    @SerialName("credit_limit")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val creditLimit: Double? = null,
+    @SerialName("statement_day") val statementDay: Int? = null,
+    @SerialName("due_days_after_statement") val dueDaysAfterStatement: Int? = null,
+    @SerialName("invested_value")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val investedValue: Double? = null,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val quantity: Double? = null,
+    @SerialName("average_price")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val averagePrice: Double? = null,
+    @SerialName("trading_symbol") val tradingSymbol: String? = null,
+    val isin: String? = null,
+    val broker: String? = null,
+    val subtype: String? = null,
+    @SerialName("scheme_code") val schemeCode: String? = null,
+    @SerialName("quantity_grams")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val quantityGrams: Double? = null,
+)
+
+@Serializable
+data class HoldingDto(
+    val id: String,
+    val nickname: String,
+    val institution: String? = null,
+    @SerialName("holding_type") val holdingType: String = "savings_account",
+    val currency: String = "INR",
+    @SerialName("is_asset") val isAsset: Boolean = true,
+    @SerialName("is_active") val isActive: Boolean = true,
+    val metadata: HoldingMetadataDto? = null,
+    @SerialName("current_balance")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val currentBalance: Double? = null,
+    @SerialName("balance_as_of") val balanceAsOf: String? = null,
+    val reconciled: Int? = null,
+) {
+    val mask: String? get() = metadata?.last4?.takeIf { it.isNotBlank() }?.let { "••$it" }
+    val balance: Double get() = currentBalance ?: 0.0
+    val displayType: String get() = holdingType.replace("_", " ")
+    val accountGroup: String
+        get() = when (holdingType) {
+            "savings_account", "current_account" -> "Bank"
+            "credit_card" -> "Cards"
+            "wallet" -> "Wallets"
+            "fd" -> "Fixed Deposits"
+            else -> "Other"
+        }
+}
+
+// ── Transactions ─────────────────────────────────────────────────────────────
+
+@Serializable
+data class TransactionDto(
+    val id: String,
+    @SerialName("txn_date") val txnDate: String,
+    @SerialName("txn_time") val txnTime: String? = null,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amount: Double = 0.0,
+    @SerialName("txn_type") val txnType: String = "standard",
+    @SerialName("description_raw") val descriptionRaw: String = "",
+    @SerialName("merchant_clean") val merchantClean: String? = null,
+    @SerialName("txn_ref") val txnRef: String? = null,
+    val category: String? = null,
+    @SerialName("user_category") val userCategory: String? = null,
+    val notes: String? = null,
+    val nature: String? = null,
+    @SerialName("counterparty_id") val counterpartyId: String? = null,
+    @SerialName("account_id") val accountId: String = "",
+    val source: String = "statement",
+    val confidence: String = "confirmed",
+    @SerialName("is_pending") val isPending: Boolean = false,
+    @SerialName("observation_count") val observationCount: Int = 1,
+    @SerialName("needs_review") val needsReview: Boolean = false,
+) {
+    val displayName: String
+        get() = merchantClean?.takeIf { it.isNotBlank() } ?: descriptionRaw.ifBlank { "Unknown transaction" }
+    val effectiveCategory: String? get() = userCategory ?: category
+    val isCredit: Boolean get() = amount > 0.0
+    val isExcludedFromSpend: Boolean
+        get() = txnType in setOf("transfer", "cc_payment", "investment")
+}
+
+@Serializable
+data class PaginatedTransactionsDto(
+    val items: List<TransactionDto> = emptyList(),
+    val total: Int = 0,
+    val page: Int = 1,
+    @SerialName("page_size") val pageSize: Int = 50,
+)
+
+@Serializable
+data class UpdateCategoryRequest(
+    @SerialName("user_category") val userCategory: String,
+)
+
+@Serializable
+data class UpdateNotesRequest(
+    val notes: String?,
+)
+
+// ── Spend ────────────────────────────────────────────────────────────────────
+
+@Serializable
+data class DailySpendDto(
+    val day: String,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val total: Double = 0.0,
+)
+
+@Serializable
+data class CategorySpendDto(
+    val category: String = "Uncategorized",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val total: Double = 0.0,
+    @SerialName("txn_count") val txnCount: Int = 0,
+    @SerialName("user_set_count") val userSetCount: Int = 0,
+    val pct: Double = 0.0,
+    @SerialName("prev_total")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val prevTotal: Double = 0.0,
+)
+
+@Serializable
+data class SpendSummaryDto(
+    val month: String = "",
+    @SerialName("total_spend")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val totalSpend: Double = 0.0,
+    @SerialName("total_income")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val totalIncome: Double = 0.0,
+    @SerialName("prev_total_spend")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val prevTotalSpend: Double = 0.0,
+    @SerialName("prev_total_income")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val prevTotalIncome: Double = 0.0,
+    @SerialName("daily_spend") val dailySpend: List<DailySpendDto> = emptyList(),
+    @SerialName("prev_daily_spend") val prevDailySpend: List<DailySpendDto> = emptyList(),
+    @SerialName("provisional_count") val provisionalCount: Int = 0,
+    @SerialName("provisional_spend")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val provisionalSpend: Double = 0.0,
+    @SerialName("uncategorized_count") val uncategorizedCount: Int = 0,
+    @SerialName("auto_cat_count") val autoCatCount: Int = 0,
+    @SerialName("user_cat_count") val userCatCount: Int = 0,
+    @SerialName("review_count") val reviewCount: Int = 0,
+    val categories: List<CategorySpendDto> = emptyList(),
+    @SerialName("income_categories") val incomeCategories: List<CategorySpendDto> = emptyList(),
+) {
+    val netSaved: Double get() = totalIncome - totalSpend
+    val savingsRatePct: Double
+        get() = if (totalIncome > 0.0) (netSaved / totalIncome) * 100.0 else 0.0
+    val spendDeltaPct: Double
+        get() = if (prevTotalSpend > 0.0) ((totalSpend - prevTotalSpend) / prevTotalSpend) * 100.0 else 0.0
+    val incomeDeltaPct: Double
+        get() = if (prevTotalIncome > 0.0) ((totalIncome - prevTotalIncome) / prevTotalIncome) * 100.0 else 0.0
+}
+
+@Serializable
+data class CashflowItemDto(
+    val type: String = "expense",
+    val label: String = "",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val total: Double = 0.0,
+    val pct: Double = 0.0,
+    @SerialName("txn_count") val txnCount: Int = 0,
+    @SerialName("excluded_from_total") val excludedFromTotal: Boolean = false,
+)
+
+@Serializable
+data class CashflowSummaryDto(
+    val month: String = "",
+    @SerialName("total_in")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val totalIn: Double = 0.0,
+    @SerialName("total_out")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val totalOut: Double = 0.0,
+    val items: List<CashflowItemDto> = emptyList(),
+    val note: String? = null,
+)
+
+@Serializable
+data class BreakdownRowDto(
+    val label: String = "",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val total: Double = 0.0,
+    @SerialName("txn_count") val txnCount: Int = 0,
+)
+
+// ── Bills ────────────────────────────────────────────────────────────────────
+
+@Serializable
+data class BillDto(
+    val id: String,
+    val kind: String = "utility",
+    val category: String? = null,
+    val biller: String,
+    @SerialName("account_id") val accountId: String? = null,
+    @SerialName("amount_due")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amountDue: Double = 0.0,
+    @SerialName("min_due")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val minDue: Double? = null,
+    @SerialName("due_date") val dueDate: String = "",
+    @SerialName("statement_period") val statementPeriod: String? = null,
+    val status: String = "open",
+    @SerialName("display_status") val displayStatus: String = "upcoming",
+    @SerialName("days_until_due") val daysUntilDue: Int = 0,
+    val source: String = "manual",
+    @SerialName("paid_txn_id") val paidTxnId: String? = null,
+    @SerialName("paid_at") val paidAt: String? = null,
+    @SerialName("paid_via") val paidVia: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+) {
+    val isOpen: Boolean get() = status == "open"
+    val isSettled: Boolean get() = status == "paid" || status == "dismissed"
+}
+
+@Serializable
+data class BillsSummaryDto(
+    @SerialName("open_count") val openCount: Int = 0,
+    @SerialName("overdue_count") val overdueCount: Int = 0,
+    @SerialName("due_soon_count") val dueSoonCount: Int = 0,
+    @SerialName("overdue_total")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val overdueTotal: Double = 0.0,
+    @SerialName("due_soon_total")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val dueSoonTotal: Double = 0.0,
+)
+
+@Serializable
+data class BillPatchRequest(val status: String)
+
+@Serializable
+data class BillCreateRequest(
+    val kind: String = "utility",
+    val category: String? = null,
+    val biller: String,
+    @SerialName("amount_due") val amountDue: String,
+    @SerialName("due_date") val dueDate: String,
+)
+
+// ── Recurring ────────────────────────────────────────────────────────────────
+
+@Serializable
+data class RecurringSeriesDto(
+    val id: String,
+    @SerialName("merchant_label") val merchantLabel: String,
+    val kind: String = "OTHER",
+    val cadence: String = "monthly",
+    val confidence: String = "medium",
+    val status: String = "active",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    @SerialName("typical_amount")
+    val typicalAmount: Double = 0.0,
+    @SerialName("amount_varies") val amountVaries: Boolean = false,
+    val occurrences: Int = 0,
+    @SerialName("months_seen") val monthsSeen: Int = 0,
+    @SerialName("median_gap_days") val medianGapDays: Int? = null,
+    @SerialName("first_seen") val firstSeen: String? = null,
+    @SerialName("last_seen") val lastSeen: String? = null,
+    @SerialName("next_expected") val nextExpected: String? = null,
+    @SerialName("suggested_category") val suggestedCategory: String? = null,
+)
+
+@Serializable
+data class RecurringListDto(
+    val active: List<RecurringSeriesDto> = emptyList(),
+    val candidates: List<RecurringSeriesDto> = emptyList(),
+)
+
+@Serializable
+data class RecurringVerdictRequest(val status: String)
+
+// ── Investments ──────────────────────────────────────────────────────────────
 
 @Serializable
 data class NetWorthPointDto(
@@ -147,6 +419,35 @@ data class TypeSummaryDto(
 )
 
 @Serializable
+data class InvestmentHoldingDto(
+    val id: String,
+    @SerialName("holding_type") val holdingType: String = "",
+    val subtype: String? = null,
+    val nickname: String = "",
+    @SerialName("trading_symbol") val tradingSymbol: String? = null,
+    val isin: String? = null,
+    @SerialName("investment_code") val investmentCode: String? = null,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val quantity: Double = 0.0,
+    @SerialName("average_price")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val averagePrice: Double = 0.0,
+    @SerialName("invested_value")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val investedValue: Double = 0.0,
+    @SerialName("current_value")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val currentValue: Double? = null,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val pnl: Double? = null,
+    @SerialName("pnl_pct")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val pnlPct: Double? = null,
+    val broker: String? = null,
+    @SerialName("balance_as_of") val balanceAsOf: String? = null,
+)
+
+@Serializable
 data class PortfolioSummaryDto(
     @SerialName("total_invested")
     @Serializable(with = FlexibleDoubleSerializer::class)
@@ -163,38 +464,10 @@ data class PortfolioSummaryDto(
     @SerialName("last_synced") val lastSynced: String? = null,
     @SerialName("last_synced_at") val lastSyncedAt: String? = null,
     @SerialName("by_type") val byType: List<TypeSummaryDto> = emptyList(),
+    val holdings: List<InvestmentHoldingDto> = emptyList(),
 )
 
-@Serializable
-data class BillDto(
-    val id: String,
-    val kind: String = "utility",
-    val biller: String,
-    @SerialName("amount_due")
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    val amountDue: Double = 0.0,
-    @SerialName("due_date") val dueDate: String = "",
-    @SerialName("display_status") val displayStatus: String = "upcoming",
-    @SerialName("days_until_due") val daysUntilDue: Int = 0,
-)
-
-@Serializable
-data class RecurringSeriesDto(
-    val id: String,
-    @SerialName("merchant_label") val merchantLabel: String,
-    val kind: String = "subscription",
-    val cadence: String = "monthly",
-    @Serializable(with = FlexibleDoubleSerializer::class)
-    @SerialName("typical_amount")
-    val typicalAmount: Double = 0.0,
-    @SerialName("next_expected") val nextExpected: String? = null,
-)
-
-@Serializable
-data class RecurringListDto(
-    val active: List<RecurringSeriesDto> = emptyList(),
-    val candidates: List<RecurringSeriesDto> = emptyList(),
-)
+// ── Connections ──────────────────────────────────────────────────────────────
 
 @Serializable
 data class ConnectionReadDto(

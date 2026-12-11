@@ -6,10 +6,17 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,10 +33,50 @@ class SessionPreferences @Inject constructor(
         private val KEY_PRIVACY_MASKED = booleanPreferencesKey("privacy_masked")
         private val KEY_HAS_SIGNED_IN = booleanPreferencesKey("has_signed_in")
         private val KEY_DARK_THEME = booleanPreferencesKey("dark_theme")
+
+        /**
+         * Returns a normalized `https://host[:port][/base-path]` (no trailing slash),
+         * or null when the value is not a usable http(s) URL.
+         */
+        fun sanitizeServerUrl(raw: String): String? {
+            val trimmed = raw.trim()
+            if (trimmed.isBlank()) return null
+            val url = trimmed.toHttpUrlOrNull() ?: return null
+            if (url.scheme != "http" && url.scheme != "https") return null
+            if (url.host.isBlank()) return null
+            return url.newBuilder().build().toString().trimEnd('/')
+        }
     }
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Synchronous cache for the network interceptor. The first access loads from DataStore
+     * on the calling (OkHttp/background) thread; later writes update it immediately so a
+     * login right after changing the server always targets the new host.
+     */
+    @Volatile
+    private var cachedServerUrl: String? = null
 
     val serverUrlFlow: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[KEY_SERVER_URL]?.takeIf { it.isNotBlank() } ?: DEFAULT_SERVER_URL
+    }
+
+    /** Cached for the network interceptor — never blocks a request thread. */
+    val serverUrlState: StateFlow<String> = serverUrlFlow.stateIn(
+        scope = appScope,
+        started = SharingStarted.Eagerly,
+        initialValue = DEFAULT_SERVER_URL,
+    )
+
+    fun currentServerUrl(): String {
+        cachedServerUrl?.let { return it }
+        synchronized(this) {
+            cachedServerUrl?.let { return it }
+            val loaded = runBlocking { serverUrlFlow.first() }
+            cachedServerUrl = loaded
+            return loaded
+        }
     }
 
     val isPrivacyMaskedFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -46,17 +93,20 @@ class SessionPreferences @Inject constructor(
 
     fun getServerUrlBlocking(): String = runBlocking {
         serverUrlFlow.first()
-    }
+    }.also { cachedServerUrl = it }
 
     fun getCookieHeaderBlocking(): String? = runBlocking {
         context.dataStore.data.first()[KEY_COOKIE_HEADER]
     }
 
-    suspend fun saveServerUrl(url: String) {
-        val normalized = url.trim().trimEnd('/')
+    /** Returns false when [url] is not a valid http(s) server URL. */
+    suspend fun saveServerUrl(url: String): Boolean {
+        val normalized = sanitizeServerUrl(url) ?: return false
         context.dataStore.edit { prefs ->
-            prefs[KEY_SERVER_URL] = normalized.ifBlank { DEFAULT_SERVER_URL }
+            prefs[KEY_SERVER_URL] = normalized
         }
+        cachedServerUrl = normalized
+        return true
     }
 
     suspend fun saveCookieHeader(cookieHeader: String?) {
@@ -90,6 +140,14 @@ class SessionPreferences @Inject constructor(
     suspend fun clearSession() {
         context.dataStore.edit { prefs ->
             prefs.remove(KEY_COOKIE_HEADER)
+        }
+    }
+
+    /** Used when switching servers: no stale cookies or signed-in flag should survive. */
+    suspend fun clearForServerSwitch() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(KEY_COOKIE_HEADER)
+            prefs[KEY_HAS_SIGNED_IN] = false
         }
     }
 }

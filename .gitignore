@@ -1,6 +1,10 @@
 # Cloned FinOS reference backend repo
 FinOS/
 
+# Local agent/tool metadata
+.commandcode/
+.kotlin/
+
 # Gradle & Android build artifacts
 .gradle/
 build/

@@ -4,84 +4,156 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.designsystem.FinBodyMedium
+import com.finsure.mobile.core.designsystem.FinBodyLarge
+import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinSureTheme
 import com.finsure.mobile.core.designsystem.FinTheme
-import com.finsure.mobile.core.network.SessionPreferences
-import com.finsure.mobile.data.repository.AuthRepository
+import com.finsure.mobile.core.designsystem.FinTitleLarge
+import com.finsure.mobile.feature.app.AppViewModel
+import com.finsure.mobile.feature.app.AuthGate
 import com.finsure.mobile.feature.auth.LoginScreen
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-
-private enum class AuthGateState {
-    Checking,
-    Unauthenticated,
-    Authenticated,
-}
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject
-    lateinit var authRepository: AuthRepository
-
-    @Inject
-    lateinit var sessionPreferences: SessionPreferences
+    private val appViewModel: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val darkPref by sessionPreferences.isDarkThemeFlow
-                .collectAsStateWithLifecycle(initialValue = null)
+            val gate by appViewModel.gate.collectAsStateWithLifecycle()
+            val darkPref by appViewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = null)
+            val serverUrl by appViewModel.serverUrl.collectAsStateWithLifecycle()
             val isDark = darkPref ?: isSystemInDarkTheme()
+
             FinSureTheme(darkTheme = isDark) {
-                var gateState by remember { mutableStateOf(AuthGateState.Checking) }
-
-                LaunchedEffect(Unit) {
-                    val person = authRepository.checkExistingSession()
-                    gateState = if (person != null) {
-                        AuthGateState.Authenticated
-                    } else {
-                        AuthGateState.Unauthenticated
-                    }
-                }
-
-                when (gateState) {
-                    AuthGateState.Checking -> {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(FinTheme.colors.bgCanvas),
-                        ) {
-                            CircularProgressIndicator(color = FinTheme.colors.brandPrimary)
-                        }
-                    }
-                    AuthGateState.Unauthenticated -> {
-                        LoginScreen(
-                            onLoginSuccess = { gateState = AuthGateState.Authenticated },
-                        )
-                    }
-                    AuthGateState.Authenticated -> {
-                        FinSureShell(
-                            onLoggedOut = { gateState = AuthGateState.Unauthenticated },
-                        )
-                    }
+                when (val state = gate) {
+                    AuthGate.Checking -> LoadingGate()
+                    AuthGate.Unreachable -> UnreachableGate(
+                        serverUrl = serverUrl,
+                        onRetry = appViewModel::checkSession,
+                        onChangeServer = appViewModel::goToLogin,
+                    )
+                    is AuthGate.Login -> LoginScreen(
+                        reason = state.reason,
+                        onLoginSuccess = appViewModel::onLoginSuccess,
+                    )
+                    is AuthGate.Authenticated -> FinSureShell(
+                        userName = state.person.name,
+                        serverUrl = serverUrl,
+                        isDarkTheme = isDark,
+                        onToggleDarkTheme = appViewModel::setDarkTheme,
+                        onChangeServer = appViewModel::changeServer,
+                        onLoggedOut = appViewModel::signOut,
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LoadingGate() {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FinTheme.colors.bgCanvas),
+    ) {
+        CircularProgressIndicator(color = FinTheme.colors.brandPrimary)
+    }
+}
+
+@Composable
+private fun UnreachableGate(
+    serverUrl: String,
+    onRetry: () -> Unit,
+    onChangeServer: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    val host = serverUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bgCanvas)
+            .padding(horizontal = FinSpacing.xl),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.CloudOff,
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(40.dp),
+        )
+        Spacer(modifier = Modifier.height(FinSpacing.lg))
+        Text(
+            text = "Can't reach FinOS",
+            style = FinTitleLarge,
+            color = colors.textPrimary,
+        )
+        Spacer(modifier = Modifier.height(FinSpacing.sm))
+        Text(
+            text = host.ifBlank { "No server configured" },
+            style = FinBodyMedium,
+            color = colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(FinSpacing.xl))
+        Button(
+            onClick = onRetry,
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.brandPrimary,
+                contentColor = colors.brandOnPrimary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text("Retry", style = FinBodyLarge)
+        }
+        Spacer(modifier = Modifier.height(FinSpacing.sm))
+        OutlinedButton(
+            onClick = onChangeServer,
+            shape = RoundedCornerShape(999.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text("Change server", style = FinBodyLarge, color = colors.textPrimary)
         }
     }
 }

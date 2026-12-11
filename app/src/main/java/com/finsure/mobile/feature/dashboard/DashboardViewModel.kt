@@ -2,8 +2,8 @@ package com.finsure.mobile.feature.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.data.model.NetWorthPointDto
-import com.finsure.mobile.data.repository.AuthRepository
 import com.finsure.mobile.data.repository.DashboardRepository
 import com.finsure.mobile.data.repository.DashboardSnapshot
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,14 +15,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-enum class NetWorthTimeframe(val label: String, val months: Long?) {
-    ONE_MONTH("1M", 1),
-    THREE_MONTHS("3M", 3),
-    SIX_MONTHS("6M", 6),
-    ONE_YEAR("1Y", 12),
-    ALL("ALL", null),
-}
-
 data class DashboardUiState(
     val isInitialLoading: Boolean = true,
     val isRefreshing: Boolean = false,
@@ -31,7 +23,6 @@ data class DashboardUiState(
     val isPrivacyMasked: Boolean = false,
     val showGrossNetWorth: Boolean = false,
     val selectedTimeframe: NetWorthTimeframe = NetWorthTimeframe.THREE_MONTHS,
-    val userName: String = "",
     val lastFetchedAtMillis: Long? = null,
     val hasPlayedEntrance: Boolean = false,
 ) {
@@ -46,18 +37,18 @@ data class DashboardUiState(
 
     val periodDeltaAmount: Double?
         get() {
-            val pts = filteredHistory
-            if (pts.size < 2) return null
-            val first = if (showGrossNetWorth) pts.first().netWorth else (pts.first().netWorthOwn ?: pts.first().netWorth)
-            val last = if (showGrossNetWorth) pts.last().netWorth else (pts.last().netWorthOwn ?: pts.last().netWorth)
+            val points = filteredHistory
+            if (points.size < 2) return null
+            val first = if (showGrossNetWorth) points.first().netWorth else (points.first().netWorthOwn ?: points.first().netWorth)
+            val last = if (showGrossNetWorth) points.last().netWorth else (points.last().netWorthOwn ?: points.last().netWorth)
             return last - first
         }
 
     val periodDeltaPercent: Double?
         get() {
-            val pts = filteredHistory
-            if (pts.size < 2) return null
-            val first = if (showGrossNetWorth) pts.first().netWorth else (pts.first().netWorthOwn ?: pts.first().netWorth)
+            val points = filteredHistory
+            if (points.size < 2) return null
+            val first = if (showGrossNetWorth) points.first().netWorth else (points.first().netWorthOwn ?: points.first().netWorth)
             val delta = periodDeltaAmount ?: return null
             return if (kotlin.math.abs(first) > 0.01) (delta / kotlin.math.abs(first)) * 100.0 else null
         }
@@ -66,7 +57,6 @@ data class DashboardUiState(
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val dashboardRepository: DashboardRepository,
-    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -78,47 +68,32 @@ class DashboardViewModel @Inject constructor(
                 _uiState.update { it.copy(isPrivacyMasked = masked) }
             }
         }
-        viewModelScope.launch {
-            val me = authRepository.checkExistingSession()
-            if (me != null) {
-                _uiState.update { it.copy(userName = me.name) }
-            }
-        }
         refresh(initial = true)
     }
 
     fun refresh(initial: Boolean = false) {
-        viewModelScope.launch {
-            _uiState.update {
-                if (initial && it.snapshot == null) {
-                    it.copy(isInitialLoading = true, errorMessage = null)
-                } else {
-                    it.copy(isRefreshing = true, errorMessage = null)
-                }
+        _uiState.update {
+            if (initial && it.snapshot == null) {
+                it.copy(isInitialLoading = true, errorMessage = null)
+            } else {
+                it.copy(isRefreshing = true, errorMessage = null)
             }
-            val result = dashboardRepository.fetchDashboardSnapshot()
-            result.fold(
-                onSuccess = { snap ->
-                    _uiState.update {
-                        it.copy(
-                            isInitialLoading = false,
-                            isRefreshing = false,
-                            snapshot = snap,
-                            errorMessage = null,
-                            lastFetchedAtMillis = System.currentTimeMillis(),
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            isInitialLoading = false,
-                            isRefreshing = false,
-                            errorMessage = err.localizedMessage ?: "Couldn't refresh dashboard",
-                        )
-                    }
-                },
-            )
+        }
+        viewModelScope.launch {
+            val snapshot = dashboardRepository.fetchDashboardSnapshot()
+            _uiState.update {
+                it.copy(
+                    isInitialLoading = false,
+                    isRefreshing = false,
+                    snapshot = snapshot,
+                    errorMessage = if (snapshot.sectionErrors.isEmpty()) {
+                        null
+                    } else {
+                        "Some data couldn't load · ${snapshot.sectionErrors.first()}"
+                    },
+                    lastFetchedAtMillis = System.currentTimeMillis(),
+                )
+            }
         }
     }
 
@@ -126,12 +101,6 @@ class DashboardViewModel @Inject constructor(
         val next = !_uiState.value.isPrivacyMasked
         viewModelScope.launch {
             dashboardRepository.setPrivacyMasked(next)
-        }
-    }
-
-    fun setDarkTheme(isDark: Boolean) {
-        viewModelScope.launch {
-            dashboardRepository.setDarkTheme(isDark)
         }
     }
 
@@ -146,13 +115,6 @@ class DashboardViewModel @Inject constructor(
     fun markEntrancePlayed() {
         if (!_uiState.value.hasPlayedEntrance) {
             _uiState.update { it.copy(hasPlayedEntrance = true) }
-        }
-    }
-
-    fun logout(onLoggedOut: () -> Unit) {
-        viewModelScope.launch {
-            authRepository.logout()
-            onLoggedOut()
         }
     }
 }

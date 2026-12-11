@@ -3,6 +3,7 @@ package com.finsure.mobile.feature.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.finsure.mobile.core.network.SessionPreferences
+import com.finsure.mobile.data.model.PersonInfo
 import com.finsure.mobile.data.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import java.io.IOException
 import javax.inject.Inject
 
 data class LoginUiState(
@@ -65,14 +67,14 @@ class LoginViewModel @Inject constructor(
         _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
     }
 
-    fun signIn(onSuccess: () -> Unit) {
+    fun signIn(onSuccess: (PersonInfo) -> Unit) {
         val state = _uiState.value
         val url = state.serverUrl.trim()
         val email = state.email.trim()
         val password = state.password
 
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            _uiState.update { it.copy(errorMessage = "Server URL must start with https:// or http://") }
+        if (SessionPreferences.sanitizeServerUrl(url) == null) {
+            _uiState.update { it.copy(errorMessage = "Enter a valid server URL (https://… or http://…)") }
             return
         }
         if (email.isBlank() || !email.contains("@")) {
@@ -88,9 +90,9 @@ class LoginViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val result = authRepository.login(url, email, password)
             result.fold(
-                onSuccess = {
+                onSuccess = { person ->
                     _uiState.update { it.copy(isLoading = false) }
-                    onSuccess()
+                    onSuccess(person)
                 },
                 onFailure = { err ->
                     val message = when (err) {
@@ -100,6 +102,7 @@ class LoginViewModel @Inject constructor(
                             429 -> "Too many attempts. Wait a moment and retry."
                             else -> "Server error (${err.code()})"
                         }
+                        is IOException -> "Unable to reach server. Check the URL and your connection."
                         else -> err.localizedMessage ?: "Unable to reach server"
                     }
                     _uiState.update { it.copy(isLoading = false, errorMessage = message) }

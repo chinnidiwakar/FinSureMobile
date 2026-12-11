@@ -1,24 +1,27 @@
 package com.finsure.mobile.core.network
 
 import com.finsure.mobile.BuildConfig
+import com.finsure.mobile.core.session.SessionEventBus
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
+
+    private const val PLACEHOLDER_BASE_URL = "https://placeholder.invalid/"
 
     @Provides
     @Singleton
@@ -33,26 +36,37 @@ object NetworkModule {
     fun provideOkHttpClient(
         cookieJar: PersistentCookieJar,
         prefs: SessionPreferences,
+        sessionEventBus: SessionEventBus,
     ): OkHttpClient {
-        val dynamicBaseUrlInterceptor = Interceptor { chain ->
+        val serverUrlInterceptor = Interceptor { chain ->
             val original = chain.request()
-            val targetBase = prefs.getServerUrlBlocking().toHttpUrlOrNull()
-            val updatedRequest = if (targetBase != null) {
-                val newUrl = original.url.newBuilder()
-                    .scheme(targetBase.scheme)
-                    .host(targetBase.host)
-                    .port(targetBase.port)
-                    .build()
-                original.newBuilder().url(newUrl).build()
-            } else {
-                original
+            val serverUrl = prefs.currentServerUrl()
+            val rewritten = try {
+                ServerUrlRewriter.rewrite(original.url, serverUrl)
+            } catch (e: IllegalArgumentException) {
+                throw IOException(e.message ?: "Invalid server URL", e)
             }
-            chain.proceed(updatedRequest)
+            chain.proceed(original.newBuilder().url(rewritten).build())
+        }
+
+        val unauthorizedInterceptor = Interceptor { chain ->
+            val response = chain.proceed(chain.request())
+            if (response.code == 401) {
+                val path = chain.request().url.encodedPath
+                val isAuthEndpoint = path.endsWith("/v1/auth/login") ||
+                    path.endsWith("/v1/auth/me") ||
+                    path.endsWith("/v1/auth/logout")
+                if (!isAuthEndpoint) {
+                    sessionEventBus.notifyUnauthorized()
+                }
+            }
+            response
         }
 
         val builder = OkHttpClient.Builder()
             .cookieJar(cookieJar)
-            .addInterceptor(dynamicBaseUrlInterceptor)
+            .addInterceptor(serverUrlInterceptor)
+            .addInterceptor(unauthorizedInterceptor)
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
@@ -72,13 +86,11 @@ object NetworkModule {
     fun provideRetrofit(
         okHttpClient: OkHttpClient,
         json: Json,
-    ): Retrofit {
-        return Retrofit.Builder()
-            .baseUrl(SessionPreferences.DEFAULT_SERVER_URL)
-            .client(okHttpClient)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-    }
+    ): Retrofit = Retrofit.Builder()
+        .baseUrl(PLACEHOLDER_BASE_URL)
+        .client(okHttpClient)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
 
     @Provides
     @Singleton

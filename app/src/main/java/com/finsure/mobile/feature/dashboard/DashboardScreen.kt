@@ -69,19 +69,27 @@ import com.finsure.mobile.core.designsystem.TwelveMonthBarChart
 import com.finsure.mobile.core.designsystem.WalletSourceCard
 import com.finsure.mobile.core.designsystem.privacyBlur
 import com.finsure.mobile.core.util.CurrencyFormatter
+import com.finsure.mobile.core.util.NetWorthTimeframe
+import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.repository.DashboardSnapshot
+import com.finsure.mobile.navigation.Routes
 
 @Composable
 fun DashboardScreen(
+    userName: String,
+    isDarkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
-    onNavigateToTab: (Int) -> Unit,
+    onNavigate: (String) -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
     val haptics = LocalHapticFeedback.current
     val animateEntrance = !state.hasPlayedEntrance
+
+    RefreshOnResume { viewModel.refresh() }
 
     LaunchedEffect(state.snapshot != null) {
         if (state.snapshot != null && !state.hasPlayedEntrance) {
@@ -113,16 +121,16 @@ fun DashboardScreen(
             ) {
                 item {
                     DashboardHeader(
-                        userName = state.userName,
+                        userName = userName,
                         isRefreshing = state.isRefreshing,
                         lastFetchedAtMillis = state.lastFetchedAtMillis,
                         syncedAt = state.snapshot?.summary?.netWorthSyncedAt,
                         isPrivacyMasked = state.isPrivacyMasked,
-                        isDarkTheme = colors.isDark,
+                        isDarkTheme = isDarkTheme,
                         onOpenSettings = onOpenSettings,
                         onToggleTheme = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.setDarkTheme(!colors.isDark)
+                            onToggleDarkTheme(!isDarkTheme)
                         },
                         onTogglePrivacy = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -184,7 +192,7 @@ fun DashboardScreen(
                                             color = colors.textPrimary,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(999.dp))
-                                                .clickable { onNavigateToTab(4) }
+                                                .clickable { onNavigate(Routes.WEALTH) }
                                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                                         )
                                     }
@@ -223,7 +231,7 @@ fun DashboardScreen(
                                         color = colors.textPrimary,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
-                                            .clickable { onNavigateToTab(1) }
+                                            .clickable { onNavigate(Routes.SPEND) }
                                             .padding(horizontal = 8.dp, vertical = 4.dp),
                                     )
                                 }
@@ -242,7 +250,7 @@ fun DashboardScreen(
                                 snapshot = snap,
                                 isMasked = state.isPrivacyMasked,
                                 animateOnMount = animateEntrance,
-                                onOpenAssets = { onNavigateToTab(4) },
+                                onOpenAssets = { onNavigate(Routes.WEALTH) },
                             )
                         }
 
@@ -252,7 +260,7 @@ fun DashboardScreen(
                                 RecentActivityBento(
                                     snapshot = snap,
                                     isMasked = state.isPrivacyMasked,
-                                    onSeeAll = { onNavigateToTab(0) },
+                                    onSeeAll = { onNavigate(Routes.TRANSACTIONS) },
                                 )
                             }
                         }
@@ -680,7 +688,7 @@ private fun RecentActivityBento(
                 Spacer(modifier = Modifier.width(FinSpacing.md))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = txn.merchant?.takeIf { it.isNotBlank() } ?: txn.description,
+                        text = txn.displayName,
                         style = FinBodyLarge,
                         color = colors.textPrimary,
                         maxLines = 1,
@@ -689,7 +697,7 @@ private fun RecentActivityBento(
                     Text(
                         text = listOfNotNull(
                             CurrencyFormatter.formatShortDate(txn.txnDate),
-                            txn.category,
+                            txn.effectiveCategory,
                         ).joinToString(" \u00B7 "),
                         style = FinBodyMedium,
                         color = colors.textSecondary,

@@ -60,10 +60,12 @@ import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.data.model.PersonInfo
 
 @Composable
 fun LoginScreen(
-    onLoginSuccess: () -> Unit,
+    onLoginSuccess: (PersonInfo) -> Unit,
+    reason: String? = null,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +107,22 @@ fun LoginScreen(
         )
 
         Spacer(modifier = Modifier.height(FinSpacing.xl))
+
+        if (reason != null) {
+            Surface(
+                color = colors.gainSubtle,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = reason,
+                    style = FinBodyMedium,
+                    color = colors.textPrimary,
+                    modifier = Modifier.padding(horizontal = FinSpacing.lg, vertical = FinSpacing.md),
+                )
+            }
+            Spacer(modifier = Modifier.height(FinSpacing.lg))
+        }
 
         // Collapsible server URL selector
         val hostLabel = state.serverUrl
@@ -232,7 +250,8 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        if (state.errorMessage != null) {
+        val errorMessage = state.errorMessage
+        if (errorMessage != null) {
             Spacer(modifier = Modifier.height(FinSpacing.md))
             Surface(
                 color = colors.lossSubtle,
@@ -240,7 +259,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = state.errorMessage!!,
+                    text = errorMessage,
                     style = FinBodyMedium,
                     color = colors.loss,
                     modifier = Modifier.padding(horizontal = FinSpacing.lg, vertical = FinSpacing.md),

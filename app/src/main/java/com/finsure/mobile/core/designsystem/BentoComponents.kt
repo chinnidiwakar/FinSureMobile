@@ -210,9 +210,9 @@ fun WalletSourceCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
-    val balance = if (account.isAsset) account.currentBalance else -abs(account.currentBalance)
+    val balance = if (account.isAsset) account.balance else -abs(account.balance)
     val ratio = if (totalAssets > 0.0) {
-        (abs(account.currentBalance) / totalAssets).toFloat().coerceIn(0.06f, 1f)
+        (abs(account.balance) / totalAssets).toFloat().coerceIn(0.06f, 1f)
     } else {
         0.25f
     }
@@ -241,9 +241,10 @@ fun WalletSourceCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (!account.accountMask.isNullOrBlank()) {
+            val mask = account.mask
+            if (!mask.isNullOrBlank()) {
                 Text(
-                    text = "\u2022\u2022${account.accountMask.takeLast(4)}",
+                    text = mask,
                     style = FinLabelSmall,
                     color = colors.textMuted,
                 )
