@@ -541,3 +541,57 @@ data class ProviderCardDto(
 data class ConnectionsResponseDto(
     val providers: List<ProviderCardDto> = emptyList(),
 )
+
+// ── Settings: Security, Statement Secrets & Category Rules ───────────────────
+
+@Serializable
+data class ChangePasswordRequest(
+    @SerialName("current_password") val currentPassword: String,
+    @SerialName("new_password") val newPassword: String,
+)
+
+@Serializable
+data class AutoSyncUpdateRequest(
+    @SerialName("auto_sync") val autoSync: Boolean,
+)
+
+@Serializable
+data class StatementSecretsStatusDto(
+    @SerialName("has_dob") val hasDob: Boolean = false,
+)
+
+@Serializable
+data class DobRequest(
+    val dob: String,
+)
+
+@Serializable
+data class CategoryRuleDto(
+    val id: String,
+    @SerialName("person_id") val personId: String? = null,
+    val source: String = "user",
+    val pattern: String,
+    @SerialName("pattern_type") val patternType: String = "contains",
+    @SerialName("merchant_clean") val merchantClean: String? = null,
+    val category: String,
+    val subcategory: String? = null,
+    val priority: Int = 0,
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("hit_count") val hitCount: Int = 0,
+)
+
+@Serializable
+data class CategoryRuleCreateRequest(
+    val pattern: String,
+    @SerialName("pattern_type") val patternType: String = "contains",
+    @SerialName("merchant_clean") val merchantClean: String? = null,
+    val category: String,
+)
+
+@Serializable
+data class ApplyCategorizationResultDto(
+    @SerialName("rules_applied") val rulesApplied: Int = 0,
+    @SerialName("llm_applied") val llmApplied: Int = 0,
+    @SerialName("total_updated") val totalUpdated: Int = 0,
+    @SerialName("llm_skipped_reason") val llmSkippedReason: String? = null,
+)

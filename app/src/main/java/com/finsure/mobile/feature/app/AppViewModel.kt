@@ -42,6 +42,12 @@ class AppViewModel @Inject constructor(
         initialValue = null,
     )
 
+    val isScreenPrivacyEnabled: StateFlow<Boolean> = preferences.isScreenPrivacyFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
     private var isChecking = false
     private var handlingUnauthorized = false
 

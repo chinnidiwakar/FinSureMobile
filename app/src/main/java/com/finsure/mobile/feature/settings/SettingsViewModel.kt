@@ -1,0 +1,255 @@
+package com.finsure.mobile.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.finsure.mobile.core.network.userMessage
+import com.finsure.mobile.data.model.ApplyCategorizationResultDto
+import com.finsure.mobile.data.model.CategoryRuleDto
+import com.finsure.mobile.data.model.ProviderCardDto
+import com.finsure.mobile.data.repository.CategoriesRepository
+import com.finsure.mobile.data.repository.ConnectionsRepository
+import com.finsure.mobile.data.repository.PreferencesRepository
+import com.finsure.mobile.data.repository.SettingsRepository
+import com.finsure.mobile.data.repository.ThemeMode
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class SettingsUiState(
+    val hasDob: Boolean = false,
+    val providers: List<ProviderCardDto> = emptyList(),
+    val rules: List<CategoryRuleDto> = emptyList(),
+    val standardCategories: List<String> = emptyList(),
+    val isLoading: Boolean = true,
+    val busyId: String? = null,
+    val isApplyingRules: Boolean = false,
+    val feedbackMessage: String? = null,
+    val errorMessage: String? = null,
+)
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    private val connectionsRepository: ConnectionsRepository,
+    private val categoriesRepository: CategoriesRepository,
+    private val preferences: PreferencesRepository,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(SettingsUiState())
+    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    val themeMode: StateFlow<ThemeMode> = preferences.themeModeFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ThemeMode.SYSTEM,
+    )
+
+    val isPrivacyMasked: StateFlow<Boolean> = preferences.isPrivacyMaskedFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
+    val isScreenPrivacy: StateFlow<Boolean> = preferences.isScreenPrivacyFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        viewModelScope.launch {
+            coroutineScope {
+                val secretsD = async { settingsRepository.statementSecretsStatus() }
+                val connectionsD = async { connectionsRepository.connections() }
+                val rulesD = async { categoriesRepository.rules() }
+                val standardD = async { categoriesRepository.standard() }
+
+                val secrets = secretsD.await()
+                val connections = connectionsD.await()
+                val rules = rulesD.await()
+                val standard = standardD.await()
+
+                _uiState.update {
+                    it.copy(
+                        hasDob = secrets.getOrNull()?.hasDob ?: it.hasDob,
+                        providers = connections.getOrNull()?.providers ?: it.providers,
+                        rules = rules.getOrNull() ?: it.rules,
+                        standardCategories = standard.getOrNull() ?: it.standardCategories,
+                        isLoading = false,
+                        errorMessage = connections.exceptionOrNull()?.userMessage(),
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearFeedback() {
+        _uiState.update { it.copy(feedbackMessage = null, errorMessage = null) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { preferences.setThemeMode(mode) }
+    }
+
+    fun setPrivacyMasked(masked: Boolean) {
+        viewModelScope.launch { preferences.setPrivacyMasked(masked) }
+    }
+
+    fun setScreenPrivacy(enabled: Boolean) {
+        viewModelScope.launch { preferences.setScreenPrivacy(enabled) }
+    }
+
+    fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            settingsRepository.changePassword(currentPassword, newPassword).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(feedbackMessage = "Password updated") }
+                    onSuccess()
+                },
+                onFailure = { err -> onError(err.userMessage()) },
+            )
+        }
+    }
+
+    fun saveDob(dobIso: String, onDone: () -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            settingsRepository.setStatementDob(dobIso).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(hasDob = true, feedbackMessage = "Statement DOB saved") }
+                    onDone()
+                },
+                onFailure = { err -> onError(err.userMessage()) },
+            )
+        }
+    }
+
+    fun clearDob(onDone: () -> Unit) {
+        viewModelScope.launch {
+            settingsRepository.clearStatementDob().fold(
+                onSuccess = {
+                    _uiState.update { it.copy(hasDob = false, feedbackMessage = "Statement DOB cleared") }
+                    onDone()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(errorMessage = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun syncConnection(connectionId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyId = connectionId, errorMessage = null) }
+            connectionsRepository.syncNow(connectionId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(busyId = null, feedbackMessage = "Sync completed") }
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(busyId = null, errorMessage = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun toggleAutoSync(connectionId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyId = connectionId) }
+            connectionsRepository.setAutoSync(connectionId, enabled).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(busyId = null) }
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(busyId = null, errorMessage = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun disconnectConnection(connectionId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyId = connectionId) }
+            connectionsRepository.disconnect(connectionId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(busyId = null, feedbackMessage = "Connection removed") }
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(busyId = null, errorMessage = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun createCategoryRule(
+        pattern: String,
+        category: String,
+        patternType: String,
+        onDone: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            categoriesRepository.createRule(pattern, category, patternType).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(feedbackMessage = "Rule added") }
+                    refresh()
+                    onDone()
+                },
+                onFailure = { err -> onError(err.userMessage()) },
+            )
+        }
+    }
+
+    fun deleteCategoryRule(ruleId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyId = ruleId) }
+            categoriesRepository.deleteRule(ruleId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(busyId = null, feedbackMessage = "Rule deleted") }
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(busyId = null, errorMessage = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun applyCategorization() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isApplyingRules = true, errorMessage = null) }
+            categoriesRepository.applyRules().fold(
+                onSuccess = { res: ApplyCategorizationResultDto ->
+                    _uiState.update {
+                        it.copy(
+                            isApplyingRules = false,
+                            feedbackMessage = "Categorized ${res.totalUpdated} transaction(s)",
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isApplyingRules = false, errorMessage = err.userMessage()) }
+                },
+            )
+        }
+    }
+}

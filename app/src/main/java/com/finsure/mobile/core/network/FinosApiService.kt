@@ -1,12 +1,19 @@
 package com.finsure.mobile.core.network
 
+import com.finsure.mobile.data.model.ApplyCategorizationResultDto
+import com.finsure.mobile.data.model.AutoSyncUpdateRequest
 import com.finsure.mobile.data.model.BillCreateRequest
 import com.finsure.mobile.data.model.BillDto
 import com.finsure.mobile.data.model.BillPatchRequest
 import com.finsure.mobile.data.model.BillsSummaryDto
 import com.finsure.mobile.data.model.CashflowSummaryDto
+import com.finsure.mobile.data.model.CategoryRuleCreateRequest
+import com.finsure.mobile.data.model.CategoryRuleDto
+import com.finsure.mobile.data.model.ChangePasswordRequest
+import com.finsure.mobile.data.model.ConnectionReadDto
 import com.finsure.mobile.data.model.ConnectionsResponseDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
+import com.finsure.mobile.data.model.DobRequest
 import com.finsure.mobile.data.model.HoldingCreateRequest
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.HoldingUpdateRequest
@@ -20,6 +27,7 @@ import com.finsure.mobile.data.model.RecurringListDto
 import com.finsure.mobile.data.model.RecurringSeriesDto
 import com.finsure.mobile.data.model.RecurringVerdictRequest
 import com.finsure.mobile.data.model.SpendSummaryDto
+import com.finsure.mobile.data.model.StatementSecretsStatusDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.model.UpdateCategoryRequest
 import com.finsure.mobile.data.model.UpdateNotesRequest
@@ -30,6 +38,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -46,6 +55,9 @@ interface FinosApiService {
 
     @POST("/v1/auth/logout")
     suspend fun logout(): JsonElement
+
+    @POST("/v1/auth/change-password")
+    suspend fun changePassword(@Body request: ChangePasswordRequest): JsonElement
 
     // ── Dashboard ───────────────────────────────────────────────────────────
 
@@ -164,8 +176,43 @@ interface FinosApiService {
     @GET("/v1/categories/standard")
     suspend fun getStandardCategories(): List<String>
 
+    @GET("/v1/categories/rules")
+    suspend fun getCategoryRules(): List<CategoryRuleDto>
+
+    @POST("/v1/categories/rules")
+    suspend fun createCategoryRule(@Body request: CategoryRuleCreateRequest): CategoryRuleDto
+
+    @DELETE("/v1/categories/rules/{id}")
+    suspend fun deleteCategoryRule(@Path("id") id: String): Response<Unit>
+
+    @POST("/v1/categories/apply")
+    suspend fun applyCategorization(@Query("use_llm") useLlm: Boolean = true): ApplyCategorizationResultDto
+
     // ── Connections ─────────────────────────────────────────────────────────
 
     @GET("/v1/connections")
     suspend fun getConnections(): ConnectionsResponseDto
+
+    @PATCH("/v1/connections/{id}")
+    suspend fun updateConnectionAutoSync(
+        @Path("id") id: String,
+        @Body request: AutoSyncUpdateRequest,
+    ): ConnectionReadDto
+
+    @POST("/v1/connections/{id}/sync")
+    suspend fun syncConnection(@Path("id") id: String): JsonElement
+
+    @DELETE("/v1/connections/{id}")
+    suspend fun deleteConnection(@Path("id") id: String): JsonElement
+
+    // ── Statement Secrets ───────────────────────────────────────────────────
+
+    @GET("/v1/statement-secrets/")
+    suspend fun getStatementSecretsStatus(): StatementSecretsStatusDto
+
+    @PUT("/v1/statement-secrets/dob")
+    suspend fun setStatementDob(@Body request: DobRequest): Response<Unit>
+
+    @DELETE("/v1/statement-secrets/dob")
+    suspend fun clearStatementDob(): Response<Unit>
 }

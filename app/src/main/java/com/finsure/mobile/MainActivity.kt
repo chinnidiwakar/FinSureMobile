@@ -1,6 +1,7 @@
 package com.finsure.mobile
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +56,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val gate by appViewModel.gate.collectAsStateWithLifecycle()
             val darkPref by appViewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = null)
+            val screenPrivacy by appViewModel.isScreenPrivacyEnabled.collectAsStateWithLifecycle()
             val serverUrl by appViewModel.serverUrl.collectAsStateWithLifecycle()
             val isDark = darkPref ?: isSystemInDarkTheme()
+
+            LaunchedEffect(screenPrivacy) {
+                if (screenPrivacy) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
 
             FinSureTheme(darkTheme = isDark) {
                 when (val state = gate) {
@@ -71,6 +82,8 @@ class MainActivity : ComponentActivity() {
                     )
                     is AuthGate.Authenticated -> FinSureShell(
                         userName = state.person.name,
+                        userEmail = state.person.email,
+                        userRole = state.person.role,
                         serverUrl = serverUrl,
                         isDarkTheme = isDark,
                         onToggleDarkTheme = appViewModel::setDarkTheme,

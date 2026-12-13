@@ -1,0 +1,694 @@
+package com.finsure.mobile.feature.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.BuildConfig
+import com.finsure.mobile.core.designsystem.BentoCard
+import com.finsure.mobile.core.designsystem.FinBodyLarge
+import com.finsure.mobile.core.designsystem.FinBodyMedium
+import com.finsure.mobile.core.designsystem.FinLabelSmall
+import com.finsure.mobile.core.designsystem.FinSpacing
+import com.finsure.mobile.core.designsystem.FinTheme
+import com.finsure.mobile.core.designsystem.FinTitleLarge
+import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.data.repository.ThemeMode
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    userName: String,
+    userEmail: String?,
+    userRole: String,
+    serverUrl: String,
+    onBack: () -> Unit,
+    onOpenConnections: () -> Unit,
+    onOpenCategoryRules: () -> Unit,
+    onChangeServer: (String) -> Unit,
+    onLoggedOut: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val colors = FinTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val isPrivacyMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle()
+    val isScreenPrivacy by viewModel.isScreenPrivacy.collectAsStateWithLifecycle()
+
+    var showChangePassword by rememberSaveable { mutableStateOf(false) }
+    var showDobSheet by rememberSaveable { mutableStateOf(false) }
+    var showServerDialog by rememberSaveable { mutableStateOf(false) }
+    var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
+
+    val activeConns = state.providers.sumOf { it.connections.size }
+    val host = serverUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
+
+    Box(
+        contentAlignment = Alignment.TopCenter,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bgCanvas),
+    ) {
+        LazyColumn(
+            contentPadding = PaddingValues(
+                start = FinSpacing.lg,
+                end = FinSpacing.lg,
+                top = FinSpacing.md,
+                bottom = FinSpacing.xxl,
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp)
+                .navigationBarsPadding(),
+        ) {
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = colors.textPrimary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Settings", style = FinTitleLarge, color = colors.textPrimary)
+                }
+            }
+
+            if (state.feedbackMessage != null || state.errorMessage != null) {
+                item {
+                    val isError = state.errorMessage != null
+                    Surface(
+                        color = if (isError) colors.lossSubtle else colors.gainSubtle,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = FinSpacing.lg, vertical = FinSpacing.sm),
+                        ) {
+                            Text(
+                                text = state.errorMessage ?: state.feedbackMessage.orEmpty(),
+                                style = FinBodyMedium,
+                                color = if (isError) colors.loss else colors.gain,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = viewModel::clearFeedback) {
+                                Text("Dismiss", style = FinLabelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1. Account & Security
+            item {
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("ACCOUNT & SECURITY", style = FinLabelSmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(FinSpacing.md))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val initial = userName.firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceSecondary),
+                        ) {
+                            Text(initial, style = FinTitleMedium, color = colors.textPrimary)
+                        }
+                        Spacer(modifier = Modifier.width(FinSpacing.md))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(userName.ifBlank { "FinOS User" }, style = FinBodyLarge, color = colors.textPrimary)
+                            if (!userEmail.isNullOrBlank()) {
+                                Text(userEmail, style = FinBodyMedium, color = colors.textSecondary)
+                            }
+                        }
+                        Surface(
+                            color = colors.surfaceSecondary,
+                            shape = RoundedCornerShape(999.dp),
+                        ) {
+                            Text(
+                                text = userRole.uppercase(),
+                                style = FinLabelSmall,
+                                color = colors.brandPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.md),
+                    )
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Lock,
+                        title = "Change Password",
+                        subtitle = "Update your FinOS login password",
+                        onClick = { showChangePassword = true },
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    SettingsSwitchRow(
+                        title = "Recents Screen Privacy",
+                        subtitle = "Hide app preview in Android recents",
+                        checked = isScreenPrivacy,
+                        onCheckedChange = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.setScreenPrivacy(it)
+                        },
+                    )
+                }
+            }
+
+            // 2. Appearance & Privacy
+            item {
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("APPEARANCE & PRIVACY", style = FinLabelSmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(FinSpacing.md))
+
+                    Text("Theme", style = FinBodyLarge, color = colors.textPrimary)
+                    Spacer(modifier = Modifier.height(FinSpacing.sm))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.surfaceSecondary)
+                            .padding(4.dp),
+                    ) {
+                        ThemeMode.entries.forEach { mode ->
+                            val selected = mode == themeMode
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (selected) colors.brandPrimary else Color.Transparent)
+                                    .clickable {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.setThemeMode(mode)
+                                    },
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    style = FinLabelSmall,
+                                    color = if (selected) colors.brandOnPrimary else colors.textSecondary,
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.md),
+                    )
+
+                    SettingsSwitchRow(
+                        title = "Privacy Blur",
+                        subtitle = "Blur balances across all screens",
+                        checked = isPrivacyMasked,
+                        onCheckedChange = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.setPrivacyMasked(it)
+                        },
+                    )
+                }
+            }
+
+            // 3. Connections & Data
+            item {
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("CONNECTIONS & DATA", style = FinLabelSmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(FinSpacing.sm))
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Hub,
+                        title = "Connections & Sync",
+                        subtitle = if (activeConns > 0) "$activeConns active integration(s)" else "Manage Gmail & broker connectors",
+                        onClick = onOpenConnections,
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Key,
+                        title = "Statement Passwords (DOB)",
+                        subtitle = if (state.hasDob) "DOB configured for PDF unlocking" else "Not set",
+                        onClick = { showDobSheet = true },
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Category,
+                        title = "Category Rules",
+                        subtitle = "${state.rules.size} rule(s) active",
+                        onClick = onOpenCategoryRules,
+                    )
+                }
+            }
+
+            // 4. Server & Diagnostics
+            item {
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("SERVER & DIAGNOSTICS", style = FinLabelSmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(FinSpacing.sm))
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Language,
+                        title = "FinOS Server",
+                        subtitle = host.ifBlank { "Not configured" },
+                        onClick = { showServerDialog = true },
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(FinSpacing.md))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("App Version", style = FinBodyLarge, color = colors.textPrimary)
+                            Text(
+                                "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                style = FinBodyMedium,
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Sign Out
+            item {
+                Button(
+                    onClick = { showSignOutDialog = true },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.lossSubtle,
+                        contentColor = colors.loss,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PowerSettingsNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Sign Out", style = FinBodyLarge)
+                }
+            }
+        }
+    }
+
+    if (showChangePassword) {
+        ChangePasswordSheet(
+            onDismiss = { showChangePassword = false },
+            onSubmit = { current, newPwd, onErr ->
+                viewModel.changePassword(
+                    currentPassword = current,
+                    newPassword = newPwd,
+                    onSuccess = { showChangePassword = false },
+                    onError = onErr,
+                )
+            },
+        )
+    }
+
+    if (showDobSheet) {
+        StatementDobSheet(
+            hasDob = state.hasDob,
+            onDismiss = { showDobSheet = false },
+            onSave = { dob, onErr ->
+                viewModel.saveDob(dob, onDone = { showDobSheet = false }, onError = onErr)
+            },
+            onClear = {
+                viewModel.clearDob(onDone = { showDobSheet = false })
+            },
+        )
+    }
+
+    if (showServerDialog) {
+        ServerUrlDialog(
+            currentUrl = serverUrl,
+            onDismiss = { showServerDialog = false },
+            onConfirm = { url ->
+                showServerDialog = false
+                onChangeServer(url)
+            },
+        )
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            containerColor = colors.surfacePrimary,
+            title = { Text("Sign out?", style = FinTitleMedium) },
+            text = {
+                Text(
+                    "You'll need to sign in again to access your FinOS data.",
+                    style = FinBodyMedium,
+                    color = colors.textSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSignOutDialog = false
+                        onLoggedOut()
+                    },
+                ) {
+                    Text("Sign out", color = colors.loss)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) {
+                    Text("Cancel", color = colors.textSecondary)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SettingsNavRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.brandPrimary,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(modifier = Modifier.width(FinSpacing.md))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = FinBodyLarge, color = colors.textPrimary)
+            Text(
+                subtitle,
+                style = FinBodyMedium,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = colors.textMuted,
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val colors = FinTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = FinSpacing.md)) {
+            Text(title, style = FinBodyLarge, color = colors.textPrimary)
+            Text(subtitle, style = FinBodyMedium, color = colors.textSecondary)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChangePasswordSheet(
+    onDismiss: () -> Unit,
+    onSubmit: (current: String, newPwd: String, onError: (String) -> Unit) -> Unit,
+) {
+    val colors = FinTheme.colors
+    var current by remember { mutableStateOf("") }
+    var next by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var submitting by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfacePrimary,
+        contentColor = colors.textPrimary,
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(FinSpacing.md),
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = FinSpacing.xl, vertical = FinSpacing.md),
+        ) {
+            Text("Change Password", style = FinTitleMedium, color = colors.textPrimary)
+            OutlinedTextField(
+                value = current,
+                onValueChange = { current = it; error = null },
+                label = { Text("Current password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = next,
+                onValueChange = { next = it; error = null },
+                label = { Text("New password (min 12 characters)") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = confirm,
+                onValueChange = { confirm = it; error = null },
+                label = { Text("Confirm new password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (error != null) {
+                Text(error!!, style = FinBodyMedium, color = colors.loss)
+            }
+            Button(
+                onClick = {
+                    when {
+                        current.isBlank() -> error = "Enter your current password"
+                        next.length < 12 -> error = "New password must be at least 12 characters"
+                        next != confirm -> error = "Passwords do not match"
+                        else -> {
+                            submitting = true
+                            onSubmit(current, next) { msg ->
+                                submitting = false
+                                error = msg
+                            }
+                        }
+                    }
+                },
+                enabled = !submitting,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+                if (submitting) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Update Password")
+                }
+            }
+            Spacer(modifier = Modifier.height(FinSpacing.md))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StatementDobSheet(
+    hasDob: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, onError: (String) -> Unit) -> Unit,
+    onClear: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    var dob by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfacePrimary,
+        contentColor = colors.textPrimary,
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(FinSpacing.md),
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = FinSpacing.xl, vertical = FinSpacing.md),
+        ) {
+            Text("Statement Password DOB", style = FinTitleMedium, color = colors.textPrimary)
+            Text(
+                text = "Stored encrypted on FinOS to auto-unlock bank and credit card statement PDFs. Raw values are never sent back to clients.",
+                style = FinBodyMedium,
+                color = colors.textSecondary,
+            )
+            OutlinedTextField(
+                value = dob,
+                onValueChange = { dob = it; error = null },
+                label = { Text("Date of birth (YYYY-MM-DD)") },
+                placeholder = { Text("1995-08-15") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (error != null) {
+                Text(error!!, style = FinBodyMedium, color = colors.loss)
+            }
+            Button(
+                onClick = {
+                    val trimmed = dob.trim()
+                    if (!Regex("""\d{4}-\d{2}-\d{2}""").matches(trimmed)) {
+                        error = "Use YYYY-MM-DD format"
+                    } else {
+                        saving = true
+                        onSave(trimmed) { msg ->
+                            saving = false
+                            error = msg
+                        }
+                    }
+                },
+                enabled = !saving,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+                Text(if (hasDob) "Update DOB" else "Save DOB")
+            }
+            if (hasDob) {
+                OutlinedButton(
+                    onClick = onClear,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, colors.loss.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                ) {
+                    Text("Clear Stored DOB", color = colors.loss)
+                }
+            }
+            Spacer(modifier = Modifier.height(FinSpacing.md))
+        }
+    }
+}

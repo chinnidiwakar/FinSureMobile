@@ -33,6 +33,7 @@ class SessionPreferences @Inject constructor(
         private val KEY_PRIVACY_MASKED = booleanPreferencesKey("privacy_masked")
         private val KEY_HAS_SIGNED_IN = booleanPreferencesKey("has_signed_in")
         private val KEY_DARK_THEME = booleanPreferencesKey("dark_theme")
+        private val KEY_SCREEN_PRIVACY = booleanPreferencesKey("screen_privacy")
 
         /**
          * Returns a normalized `https://host[:port][/base-path]` (no trailing slash),
@@ -91,6 +92,10 @@ class SessionPreferences @Inject constructor(
         prefs[KEY_DARK_THEME]
     }
 
+    val isScreenPrivacyFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SCREEN_PRIVACY] ?: false
+    }
+
     fun getServerUrlBlocking(): String = runBlocking {
         serverUrlFlow.first()
     }.also { cachedServerUrl = it }
@@ -131,9 +136,15 @@ class SessionPreferences @Inject constructor(
         }
     }
 
-    suspend fun setDarkTheme(isDark: Boolean) {
+    suspend fun setDarkTheme(isDark: Boolean?) {
         context.dataStore.edit { prefs ->
-            prefs[KEY_DARK_THEME] = isDark
+            if (isDark == null) prefs.remove(KEY_DARK_THEME) else prefs[KEY_DARK_THEME] = isDark
+        }
+    }
+
+    suspend fun setScreenPrivacy(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_SCREEN_PRIVACY] = enabled
         }
     }
 

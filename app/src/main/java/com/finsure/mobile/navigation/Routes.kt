@@ -7,6 +7,9 @@ object Routes {
     const val BILLS = "bills"
     const val WEALTH = "wealth"
     const val ACCOUNTS = "accounts"
+    const val SETTINGS = "settings"
+    const val CONNECTIONS = "connections"
+    const val CATEGORY_RULES = "category_rules"
 
     val tabRoutes = listOf(TRANSACTIONS, SPEND, DASHBOARD, BILLS, WEALTH)
 }
