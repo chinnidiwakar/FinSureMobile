@@ -34,6 +34,8 @@ class SessionPreferences @Inject constructor(
         private val KEY_HAS_SIGNED_IN = booleanPreferencesKey("has_signed_in")
         private val KEY_DARK_THEME = booleanPreferencesKey("dark_theme")
         private val KEY_SCREEN_PRIVACY = booleanPreferencesKey("screen_privacy")
+        private val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        private val KEY_HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
 
         /**
          * Returns a normalized `https://host[:port][/base-path]` (no trailing slash),
@@ -96,6 +98,14 @@ class SessionPreferences @Inject constructor(
         prefs[KEY_SCREEN_PRIVACY] ?: false
     }
 
+    val isHapticsEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_HAPTICS_ENABLED] ?: true
+    }
+
+    val hapticIntensityFlow: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[KEY_HAPTIC_INTENSITY] ?: "BALANCED"
+    }
+
     fun getServerUrlBlocking(): String = runBlocking {
         serverUrlFlow.first()
     }.also { cachedServerUrl = it }
@@ -145,6 +155,18 @@ class SessionPreferences @Inject constructor(
     suspend fun setScreenPrivacy(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_SCREEN_PRIVACY] = enabled
+        }
+    }
+
+    suspend fun setHapticsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_HAPTICS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setHapticIntensity(intensity: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_HAPTIC_INTENSITY] = intensity
         }
     }
 

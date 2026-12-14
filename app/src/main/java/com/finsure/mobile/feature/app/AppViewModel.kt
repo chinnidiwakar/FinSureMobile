@@ -2,11 +2,13 @@ package com.finsure.mobile.feature.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.core.session.SessionEvent
 import com.finsure.mobile.core.session.SessionEventBus
 import com.finsure.mobile.data.model.PersonInfo
 import com.finsure.mobile.data.repository.AuthRepository
+import com.finsure.mobile.data.repository.PreferencesRepository
 import com.finsure.mobile.data.repository.SessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,7 @@ sealed interface AuthGate {
 class AppViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val preferences: SessionPreferences,
+    private val preferencesRepository: PreferencesRepository,
     private val sessionEventBus: SessionEventBus,
 ) : ViewModel() {
 
@@ -46,6 +49,18 @@ class AppViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = false,
+    )
+
+    val isHapticsEnabled: StateFlow<Boolean> = preferencesRepository.isHapticsEnabledFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
+    val hapticIntensity: StateFlow<HapticIntensity> = preferencesRepository.hapticIntensityFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HapticIntensity.BALANCED,
     )
 
     private var isChecking = false

@@ -61,6 +61,7 @@ import com.finsure.mobile.core.designsystem.FinSectionSkeleton
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.CashflowItemDto
@@ -82,6 +83,7 @@ fun SpendScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
+    val haptics = LocalHapticEngine.current
     val summary = state.summary
 
     RefreshOnResume { viewModel.refresh() }
@@ -161,12 +163,18 @@ fun SpendScreen(
                                         FinPillChip(
                                             label = "Expenses",
                                             selected = !state.isIncomeView,
-                                            onClick = { viewModel.setIncomeView(false) },
+                                            onClick = {
+                                                haptics.selection()
+                                                viewModel.setIncomeView(false)
+                                            },
                                         )
                                         FinPillChip(
                                             label = "Income",
                                             selected = state.isIncomeView,
-                                            onClick = { viewModel.setIncomeView(true) },
+                                            onClick = {
+                                                haptics.selection()
+                                                viewModel.setIncomeView(true)
+                                            },
                                         )
                                     }
                                 }
@@ -186,6 +194,7 @@ fun SpendScreen(
                                             isIncome = state.isIncomeView,
                                             isMasked = isMasked,
                                             onClick = {
+                                                haptics.softImpact()
                                                 viewModel.openDrilldown(DrilldownTarget.Category(category.category))
                                             },
                                         )

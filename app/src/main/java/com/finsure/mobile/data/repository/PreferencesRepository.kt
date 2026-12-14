@@ -1,5 +1,6 @@
 package com.finsure.mobile.data.repository
 
+import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.network.SessionPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -12,7 +13,7 @@ enum class ThemeMode(val label: String) {
     DARK("Dark"),
 }
 
-/** User-level display preferences shared across features (privacy mask, theme, screen privacy). */
+/** User-level display & tactile preferences shared across features. */
 @Singleton
 class PreferencesRepository @Inject constructor(
     private val prefs: SessionPreferences,
@@ -20,6 +21,10 @@ class PreferencesRepository @Inject constructor(
     val isPrivacyMaskedFlow: Flow<Boolean> = prefs.isPrivacyMaskedFlow
     val isDarkThemeFlow: Flow<Boolean?> = prefs.isDarkThemeFlow
     val isScreenPrivacyFlow: Flow<Boolean> = prefs.isScreenPrivacyFlow
+    val isHapticsEnabledFlow: Flow<Boolean> = prefs.isHapticsEnabledFlow
+    val hapticIntensityFlow: Flow<HapticIntensity> = prefs.hapticIntensityFlow.map { raw ->
+        HapticIntensity.entries.firstOrNull { it.name == raw } ?: HapticIntensity.BALANCED
+    }
 
     val themeModeFlow: Flow<ThemeMode> = prefs.isDarkThemeFlow.map { dark ->
         when (dark) {
@@ -43,4 +48,9 @@ class PreferencesRepository @Inject constructor(
     }
 
     suspend fun setScreenPrivacy(enabled: Boolean) = prefs.setScreenPrivacy(enabled)
+
+    suspend fun setHapticsEnabled(enabled: Boolean) = prefs.setHapticsEnabled(enabled)
+
+    suspend fun setHapticIntensity(intensity: HapticIntensity) =
+        prefs.setHapticIntensity(intensity.name)
 }

@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
             val gate by appViewModel.gate.collectAsStateWithLifecycle()
             val darkPref by appViewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = null)
             val screenPrivacy by appViewModel.isScreenPrivacyEnabled.collectAsStateWithLifecycle()
+            val hapticsEnabled by appViewModel.isHapticsEnabled.collectAsStateWithLifecycle()
+            val hapticIntensity by appViewModel.hapticIntensity.collectAsStateWithLifecycle()
             val serverUrl by appViewModel.serverUrl.collectAsStateWithLifecycle()
             val isDark = darkPref ?: isSystemInDarkTheme()
 
@@ -68,7 +70,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            FinSureTheme(darkTheme = isDark) {
+            FinSureTheme(
+                darkTheme = isDark,
+                hapticsEnabled = hapticsEnabled,
+                hapticIntensity = hapticIntensity,
+            ) {
                 when (val state = gate) {
                     AuthGate.Checking -> LoadingGate()
                     AuthGate.Unreachable -> UnreachableGate(

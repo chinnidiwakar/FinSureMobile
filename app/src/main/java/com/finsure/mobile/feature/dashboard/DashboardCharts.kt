@@ -28,10 +28,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinSpacing
@@ -51,7 +50,7 @@ fun NetWorthSparkline(
     strokeColorOverride: Color? = null,
 ) {
     val colors = FinTheme.colors
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHapticEngine.current
     val strokeColor = strokeColorOverride ?: if (isPositive) colors.gain else colors.loss
 
     var activeIndex by remember(points) { mutableStateOf<Int?>(null) }
@@ -79,7 +78,7 @@ fun NetWorthSparkline(
                             .roundToInt()
                             .coerceIn(0, points.lastIndex)
                         activeIndex = idx
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.lightTap()
                         onScrubPoint(points[idx])
                     },
                     onDrag = { change, _ ->
@@ -88,12 +87,13 @@ fun NetWorthSparkline(
                             .coerceIn(0, points.lastIndex)
                         if (idx != activeIndex) {
                             activeIndex = idx
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.selection()
                             onScrubPoint(points[idx])
                         }
                     },
                     onDragEnd = {
                         activeIndex = null
+                        haptics.magneticSnap()
                         onScrubPoint(null)
                     },
                     onDragCancel = {

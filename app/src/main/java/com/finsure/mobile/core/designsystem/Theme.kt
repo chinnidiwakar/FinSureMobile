@@ -14,6 +14,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
+import com.finsure.mobile.core.haptics.HapticIntensity
+import com.finsure.mobile.core.haptics.LocalHapticEngine
+import com.finsure.mobile.core.haptics.rememberHapticEngine
 
 object FinSpacing {
     val xs = 4.dp
@@ -42,8 +45,14 @@ object FinTheme {
 @Composable
 fun FinSureTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    hapticsEnabled: Boolean = true,
+    hapticIntensity: HapticIntensity = HapticIntensity.BALANCED,
     content: @Composable () -> Unit,
 ) {
+    val hapticEngine = rememberHapticEngine(
+        enabled = hapticsEnabled,
+        intensity = hapticIntensity,
+    )
     val target = if (darkTheme) DarkFinColors else LightFinColors
     val animSpec = spring<androidx.compose.ui.graphics.Color>(
         dampingRatio = 0.85f,
@@ -91,7 +100,10 @@ fun FinSureTheme(
         )
     }
 
-    CompositionLocalProvider(LocalFinColors provides finColors) {
+    CompositionLocalProvider(
+        LocalFinColors provides finColors,
+        LocalHapticEngine provides hapticEngine,
+    ) {
         MaterialTheme(
             colorScheme = m3Scheme,
             typography = FinMaterialTypography,

@@ -59,6 +59,7 @@ import com.finsure.mobile.core.designsystem.FinSectionSkeleton
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.HoldingDto
@@ -73,6 +74,7 @@ fun AccountsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
+    val haptics = LocalHapticEngine.current
 
     var showForm by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -215,12 +217,14 @@ fun AccountsScreen(
                 val original = editing
                 if (original != null) {
                     viewModel.update(original, form) {
+                        haptics.success()
                         showForm = false
                         editingId = null
                         selectedId = null
                     }
                 } else {
                     viewModel.create(form) {
+                        haptics.success()
                         showForm = false
                     }
                 }
@@ -246,13 +250,18 @@ fun AccountsScreen(
                 viewModel.clearActionError()
             },
             onAutoValue = {
-                viewModel.autoValue(selected.id) { selectedId = null }
+                viewModel.autoValue(selected.id) {
+                    haptics.success()
+                    selectedId = null
+                }
             },
             onToggleActive = {
+                haptics.toggle(!selected.isActive)
                 viewModel.setActive(selected.id, !selected.isActive)
                 selectedId = null
             },
             onDelete = {
+                haptics.warning()
                 deleteId = selected.id
                 selectedId = null
             },
@@ -270,11 +279,15 @@ fun AccountsScreen(
             },
             onSave = { value, asOf ->
                 viewModel.updateBalance(balanceHolding.id, value, asOf) {
+                    haptics.success()
                     balanceId = null
                 }
             },
             onAutoValue = {
-                viewModel.autoValue(balanceHolding.id) { balanceId = null }
+                viewModel.autoValue(balanceHolding.id) {
+                    haptics.success()
+                    balanceId = null
+                }
             },
         )
     }

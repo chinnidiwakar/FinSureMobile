@@ -11,10 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,46 +22,59 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.finsure.mobile.core.haptics.ElasticPullController
+import com.finsure.mobile.core.haptics.LocalHapticEngine
+import com.finsure.mobile.core.haptics.ReleaseOutcome
 import kotlinx.coroutines.launch
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Tensioned-string pull-to-refresh container.
- * Fires subtle progressive haptic ticks as tension builds and a crisp snap-back
- * impulse when crossing threshold or releasing.
+ * Elastic rubber-band pull-to-refresh container.
+ * Uses ElasticPullController for nonlinear resistance, progressive quantized tension ticks,
+ * single-shot threshold detent with hysteresis disarm, spring-synchronized release snap,
+ * and distinct success/error completion haptics.
  */
 @Composable
 fun TactilePullToRefreshBox(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    hasRefreshError: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHapticEngine.current
     val scope = rememberCoroutineScope()
 
     val triggerPx = with(density) { 88.dp.toPx() }
-    val maxPullPx = with(density) { 140.dp.toPx() }
-    val tickStepPx = with(density) { 18.dp.toPx() }
+    val maxPullPx = with(density) { 148.dp.toPx() }
+    val engageMinPx = with(density) { 6.dp.toPx() }
 
     val pullOffset = remember { Animatable(0f) }
-    var rawPull by remember { mutableFloatStateOf(0f) }
-    var lastTickBucket by remember { mutableIntStateOf(0) }
-    var thresholdReached by remember { mutableStateOf(false) }
+    val controller = remember(haptics, triggerPx, maxPullPx) {
+        ElasticPullController(
+            triggerPx = triggerPx,
+            maxPullPx = maxPullPx,
+            engageMinPx = engageMinPx,
+            haptics = haptics,
+        )
+    }
+    var wasRefreshing by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose { controller.cancel() }
+    }
 
     LaunchedEffect(isRefreshing) {
         if (isRefreshing) {
+            wasRefreshing = true
             if (pullOffset.value < triggerPx * 0.42f) {
                 pullOffset.animateTo(
                     targetValue = triggerPx * 0.42f,
@@ -72,25 +84,28 @@ fun TactilePullToRefreshBox(
                     ),
                 )
             }
-        } else if (pullOffset.value > 0f) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            pullOffset.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
+        } else {
+            if (wasRefreshing) {
+                wasRefreshing = false
+                if (hasRefreshError) haptics.error() else haptics.success()
+            }
+            if (pullOffset.value > 0f) {
+                pullOffset.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            }
         }
     }
 
-    val connection = remember(isRefreshing) {
+    val connection = remember(isRefreshing, controller) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source == NestedScrollSource.UserInput && available.y < 0f && pullOffset.value > 0f) {
-                    val newRaw = (rawPull + available.y).coerceAtLeast(0f)
-                    rawPull = newRaw
-                    val dampened = min(maxPullPx, newRaw * 0.52f)
+                    val dampened = controller.onPullDelta(available.y, isRefreshing)
                     scope.launch { pullOffset.snapTo(dampened) }
                     return Offset(0f, available.y)
                 }
@@ -105,43 +120,37 @@ fun TactilePullToRefreshBox(
                 if (isRefreshing || source != NestedScrollSource.UserInput || available.y <= 0f) {
                     return Offset.Zero
                 }
-                val newRaw = (rawPull + available.y).coerceAtMost(maxPullPx * 2.2f)
-                rawPull = newRaw
-                val dampened = min(maxPullPx, newRaw * 0.52f)
+                val dampened = controller.onPullDelta(available.y, isRefreshing)
                 scope.launch { pullOffset.snapTo(dampened) }
-
-                val bucket = (dampened / tickStepPx).toInt()
-                if (bucket > lastTickBucket && dampened < triggerPx) {
-                    lastTickBucket = bucket
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                if (dampened >= triggerPx && !thresholdReached) {
-                    thresholdReached = true
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                }
                 return Offset(0f, available.y)
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (pullOffset.value > 0f) {
-                    val shouldRefresh = thresholdReached && !isRefreshing
-                    // Snap back like a released string
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    rawPull = 0f
-                    lastTickBucket = 0
-                    thresholdReached = false
-                    if (shouldRefresh) {
+                when (controller.onRelease(isRefreshing)) {
+                    ReleaseOutcome.TriggerRefresh -> {
                         onRefresh()
+                        scope.launch {
+                            pullOffset.animateTo(
+                                targetValue = triggerPx * 0.42f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            )
+                        }
                     }
-                    scope.launch {
-                        pullOffset.animateTo(
-                            targetValue = if (shouldRefresh) triggerPx * 0.42f else 0f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
-                            ),
-                        )
+                    ReleaseOutcome.SnapBackOnly -> {
+                        scope.launch {
+                            pullOffset.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            )
+                        }
                     }
+                    ReleaseOutcome.None -> Unit
                 }
                 return Velocity.Zero
             }
@@ -149,7 +158,7 @@ fun TactilePullToRefreshBox(
     }
 
     val colors = FinTheme.colors
-    val progress = (pullOffset.value / triggerPx).coerceIn(0f, 1.2f)
+    val progress = (pullOffset.value / triggerPx).coerceIn(0f, 1.25f)
 
     Box(
         modifier = modifier
@@ -164,9 +173,13 @@ fun TactilePullToRefreshBox(
                     .height(4.dp)
                     .align(Alignment.TopCenter),
             ) {
-                val halfWidth = (size.width * 0.35f) * activeProgress.coerceAtMost(1f)
+                val halfWidth = (size.width * 0.36f) * activeProgress.coerceAtMost(1f)
                 val centerX = size.width / 2f
-                val lineColor = if (thresholdReached || isRefreshing) colors.brandPrimary else colors.textSecondary
+                val lineColor = if (controller.isArmed || isRefreshing) {
+                    colors.brandPrimary
+                } else {
+                    colors.textSecondary
+                }
                 drawLine(
                     color = lineColor,
                     start = Offset(centerX - halfWidth, size.height / 2f),

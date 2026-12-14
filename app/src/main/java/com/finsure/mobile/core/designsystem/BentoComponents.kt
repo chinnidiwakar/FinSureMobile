@@ -61,11 +61,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.MonthlySpendDto
@@ -293,7 +292,7 @@ fun TwelveMonthBarChart(
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHapticEngine.current
     val items = remember(months) { months.takeLast(12) }
     var selectedIdx by remember(items) { mutableIntStateOf((items.lastIndex).coerceAtLeast(0)) }
 
@@ -386,7 +385,7 @@ fun TwelveMonthBarChart(
                             indication = null,
                         ) {
                             if (selectedIdx != idx) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.selection()
                                 selectedIdx = idx
                             }
                         },
@@ -468,7 +467,7 @@ fun FloatingBottomNav(
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHapticEngine.current
 
     val glassBrush = if (colors.isDark) {
         Brush.verticalGradient(
@@ -535,7 +534,7 @@ fun FloatingBottomNav(
                                 indication = null,
                             ) {
                                 if (selectedIndex != index) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.navigationSelection()
                                     onSelect(index)
                                 }
                             }

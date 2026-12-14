@@ -63,6 +63,7 @@ import com.finsure.mobile.core.designsystem.FinBodyLarge
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinEmptyState
 import com.finsure.mobile.core.designsystem.FinErrorState
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinPillChip
 import com.finsure.mobile.core.designsystem.FinScreenHeader
@@ -98,6 +99,7 @@ fun BillsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
+    val haptics = LocalHapticEngine.current
     var showAddBill by rememberSaveable { mutableStateOf(false) }
     var showSettled by rememberSaveable { mutableStateOf(false) }
 
@@ -182,7 +184,10 @@ fun BillsScreen(
                                     bills = state.overdueBills,
                                     isMasked = isMasked,
                                     pendingIds = state.pendingIds,
-                                    onStatus = viewModel::setStatus,
+                                    onStatus = { id, status ->
+                                        if (status == "paid") haptics.transactionConfirmed() else haptics.mediumTap()
+                                        viewModel.setStatus(id, status)
+                                    },
                                 )
                             }
                         }
@@ -194,7 +199,10 @@ fun BillsScreen(
                                     bills = state.dueSoonBills,
                                     isMasked = isMasked,
                                     pendingIds = state.pendingIds,
-                                    onStatus = viewModel::setStatus,
+                                    onStatus = { id, status ->
+                                        if (status == "paid") haptics.transactionConfirmed() else haptics.mediumTap()
+                                        viewModel.setStatus(id, status)
+                                    },
                                 )
                             }
                         }
@@ -206,7 +214,10 @@ fun BillsScreen(
                                     bills = state.upcomingBills,
                                     isMasked = isMasked,
                                     pendingIds = state.pendingIds,
-                                    onStatus = viewModel::setStatus,
+                                    onStatus = { id, status ->
+                                        if (status == "paid") haptics.transactionConfirmed() else haptics.mediumTap()
+                                        viewModel.setStatus(id, status)
+                                    },
                                 )
                             }
                         }
@@ -219,7 +230,10 @@ fun BillsScreen(
                                 candidates = state.recurring.candidates,
                                 isMasked = isMasked,
                                 pendingIds = state.pendingIds,
-                                onVerdict = viewModel::setRecurringStatus,
+                                onVerdict = { id, verdict ->
+                                    if (verdict == "confirmed") haptics.success() else haptics.mediumTap()
+                                    viewModel.setRecurringStatus(id, verdict)
+                                },
                             )
                         }
                     }
@@ -252,7 +266,10 @@ fun BillsScreen(
                                             bill = bill,
                                             isMasked = isMasked,
                                             pending = bill.id in state.pendingIds,
-                                            onUndo = { viewModel.setStatus(bill.id, "open") },
+                                            onUndo = {
+                                                haptics.mediumTap()
+                                                viewModel.setStatus(bill.id, "open")
+                                            },
                                         )
                                         if (index < state.settledBills.lastIndex) {
                                             HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
@@ -272,6 +289,7 @@ fun BillsScreen(
             isAdding = state.isAdding,
             onDismiss = { showAddBill = false },
             onSubmit = { biller, amount, dueDate, category ->
+                haptics.success()
                 viewModel.addBill(biller, amount, dueDate, category)
                 showAddBill = false
             },

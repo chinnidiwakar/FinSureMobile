@@ -45,12 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinAmountText
 import com.finsure.mobile.core.designsystem.FinBodyLarge
@@ -86,7 +85,7 @@ fun DashboardScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHapticEngine.current
     val animateEntrance = !state.hasPlayedEntrance
 
     RefreshOnResume { viewModel.refresh() }
@@ -101,6 +100,7 @@ fun DashboardScreen(
     TactilePullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refresh(initial = false) },
+        hasRefreshError = state.errorMessage != null,
         modifier = Modifier.background(colors.bgCanvas),
     ) {
         Box(
@@ -129,11 +129,12 @@ fun DashboardScreen(
                         isDarkTheme = isDarkTheme,
                         onOpenSettings = onOpenSettings,
                         onToggleTheme = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onToggleDarkTheme(!isDarkTheme)
+                            val next = !isDarkTheme
+                            haptics.toggle(next)
+                            onToggleDarkTheme(next)
                         },
                         onTogglePrivacy = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.toggle(!state.isPrivacyMasked)
                             viewModel.togglePrivacyMask()
                         },
                     )
@@ -162,11 +163,11 @@ fun DashboardScreen(
                                 snapshot = snap,
                                 animateOnMount = animateEntrance,
                                 onToggleGross = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.lightTap()
                                     viewModel.toggleGrossNetWorth()
                                 },
                                 onSelectTimeframe = { tf ->
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.mediumTap()
                                     viewModel.selectTimeframe(tf)
                                 },
                             )

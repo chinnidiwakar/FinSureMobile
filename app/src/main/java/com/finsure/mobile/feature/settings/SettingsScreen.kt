@@ -58,8 +58,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finsure.mobile.BuildConfig
+import com.finsure.mobile.core.haptics.HapticIntensity
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinBodyLarge
 import com.finsure.mobile.core.designsystem.FinBodyMedium
@@ -92,11 +92,13 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val colors = FinTheme.colors
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHapticEngine.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val isPrivacyMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle()
     val isScreenPrivacy by viewModel.isScreenPrivacy.collectAsStateWithLifecycle()
+    val isHapticsEnabled by viewModel.isHapticsEnabled.collectAsStateWithLifecycle()
+    val hapticIntensity by viewModel.hapticIntensity.collectAsStateWithLifecycle()
 
     var showChangePassword by rememberSaveable { mutableStateOf(false) }
     var showDobSheet by rememberSaveable { mutableStateOf(false) }
@@ -227,7 +229,7 @@ fun SettingsScreen(
                         subtitle = "Hide app preview in Android recents",
                         checked = isScreenPrivacy,
                         onCheckedChange = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.toggle(it)
                             viewModel.setScreenPrivacy(it)
                         },
                     )
@@ -260,7 +262,7 @@ fun SettingsScreen(
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(if (selected) colors.brandPrimary else Color.Transparent)
                                     .clickable {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.selection()
                                         viewModel.setThemeMode(mode)
                                     },
                             ) {
@@ -283,10 +285,61 @@ fun SettingsScreen(
                         subtitle = "Blur balances across all screens",
                         checked = isPrivacyMasked,
                         onCheckedChange = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.toggle(it)
                             viewModel.setPrivacyMasked(it)
                         },
                     )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.md),
+                    )
+
+                    SettingsSwitchRow(
+                        title = "Tactile Haptics",
+                        subtitle = "Physical feedback for gestures & confirmations",
+                        checked = isHapticsEnabled,
+                        onCheckedChange = { enabled ->
+                            viewModel.setHapticsEnabled(enabled)
+                            if (enabled) haptics.success()
+                        },
+                    )
+
+                    if (isHapticsEnabled) {
+                        Spacer(modifier = Modifier.height(FinSpacing.md))
+                        Text("Haptic Feel", style = FinBodyMedium, color = colors.textSecondary)
+                        Spacer(modifier = Modifier.height(FinSpacing.sm))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(colors.surfaceSecondary)
+                                .padding(4.dp),
+                        ) {
+                            HapticIntensity.entries.forEach { level ->
+                                val selected = level == hapticIntensity
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(32.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (selected) colors.brandPrimary else Color.Transparent)
+                                        .clickable {
+                                            haptics.mediumTap()
+                                            viewModel.setHapticIntensity(level)
+                                        },
+                                ) {
+                                    Text(
+                                        text = level.label,
+                                        style = FinLabelSmall,
+                                        color = if (selected) colors.brandOnPrimary else colors.textSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

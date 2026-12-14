@@ -2,6 +2,7 @@ package com.finsure.mobile.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.data.model.ApplyCategorizationResultDto
 import com.finsure.mobile.data.model.CategoryRuleDto
@@ -64,6 +65,18 @@ class SettingsViewModel @Inject constructor(
         initialValue = false,
     )
 
+    val isHapticsEnabled: StateFlow<Boolean> = preferences.isHapticsEnabledFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
+    val hapticIntensity: StateFlow<HapticIntensity> = preferences.hapticIntensityFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HapticIntensity.BALANCED,
+    )
+
     init {
         refresh()
     }
@@ -110,6 +123,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setScreenPrivacy(enabled: Boolean) {
         viewModelScope.launch { preferences.setScreenPrivacy(enabled) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setHapticsEnabled(enabled) }
+    }
+
+    fun setHapticIntensity(intensity: HapticIntensity) {
+        viewModelScope.launch { preferences.setHapticIntensity(intensity) }
     }
 
     fun changePassword(

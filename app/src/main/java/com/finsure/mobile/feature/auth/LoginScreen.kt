@@ -44,8 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -53,6 +51,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.designsystem.FinBodyLarge
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinDisplayHero
@@ -70,7 +69,11 @@ fun LoginScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHapticEngine.current
+
+    androidx.compose.runtime.LaunchedEffect(state.errorMessage) {
+        if (state.errorMessage != null) haptics.error()
+    }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = colors.surfaceSecondary,
@@ -137,7 +140,7 @@ fun LoginScreen(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .clickable {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.lightTap()
                     viewModel.toggleServerExpanded()
                 },
         ) {
@@ -271,8 +274,11 @@ fun LoginScreen(
 
         Button(
             onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                viewModel.signIn(onLoginSuccess)
+                haptics.mediumTap()
+                viewModel.signIn { person ->
+                    haptics.secureUnlock()
+                    onLoginSuccess(person)
+                }
             },
             enabled = !state.isLoading,
             shape = RoundedCornerShape(999.dp),

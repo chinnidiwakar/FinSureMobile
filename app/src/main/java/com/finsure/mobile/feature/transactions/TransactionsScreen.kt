@@ -58,6 +58,7 @@ import com.finsure.mobile.core.designsystem.FinSectionSkeleton
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
+import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.TransactionDto
@@ -71,6 +72,7 @@ fun TransactionsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
+    val haptics = LocalHapticEngine.current
     val listState = rememberLazyListState()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -159,14 +161,20 @@ fun TransactionsScreen(
                             FinPillChip(
                                 label = period.label,
                                 selected = period == state.period,
-                                onClick = { viewModel.selectPeriod(period) },
+                                onClick = {
+                                    haptics.selection()
+                                    viewModel.selectPeriod(period)
+                                },
                             )
                         }
                         item {
                             FinPillChip(
                                 label = "⚑ Review",
                                 selected = state.needsReviewOnly,
-                                onClick = viewModel::toggleNeedsReview,
+                                onClick = {
+                                    haptics.selection()
+                                    viewModel.toggleNeedsReview()
+                                },
                             )
                         }
                     }
@@ -222,7 +230,10 @@ fun TransactionsScreen(
                                     TransactionRow(
                                         transaction = txn,
                                         isMasked = isMasked,
-                                        onClick = { selectedId = txn.id },
+                                        onClick = {
+                                            haptics.softImpact()
+                                            selectedId = txn.id
+                                        },
                                     )
                                     if (txn.id != dayTransactions.last().id) {
                                         HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
@@ -260,8 +271,14 @@ fun TransactionsScreen(
             categories = state.allCategories,
             isSaving = state.savingTxnId == selected.id,
             onDismiss = { selectedId = null },
-            onSaveCategory = { category -> viewModel.setCategory(selected.id, category) },
-            onSaveNotes = { notes -> viewModel.setNotes(selected.id, notes) },
+            onSaveCategory = { category ->
+                haptics.success()
+                viewModel.setCategory(selected.id, category)
+            },
+            onSaveNotes = { notes ->
+                haptics.success()
+                viewModel.setNotes(selected.id, notes)
+            },
         )
     }
 }
