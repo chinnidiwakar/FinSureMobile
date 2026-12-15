@@ -1,5 +1,7 @@
 package com.finsure.mobile.feature.dashboard
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,13 +31,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinLabelSmall
+import com.finsure.mobile.core.designsystem.FinMotion
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
+import com.finsure.mobile.core.designsystem.LocalReducedMotion
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.NetWorthPointDto
 import kotlin.math.roundToInt
@@ -51,9 +57,19 @@ fun NetWorthSparkline(
 ) {
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val reducedMotion = LocalReducedMotion.current
     val strokeColor = strokeColorOverride ?: if (isPositive) colors.gain else colors.loss
 
     var activeIndex by remember(points) { mutableStateOf<Int?>(null) }
+    val revealProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(reducedMotion) {
+        if (!reducedMotion && revealProgress.value < 1f) {
+            revealProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = FinMotion.ENTRANCE_MS + 140, easing = FinMotion.EnterEasing),
+            )
+        }
+    }
 
     if (points.size < 2) {
         Box(modifier = modifier.height(68.dp))
@@ -127,24 +143,26 @@ fun NetWorthSparkline(
             close()
         }
 
-        drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    strokeColor.copy(alpha = if (isMasked) 0.06f else 0.20f),
-                    Color.Transparent,
+        clipRect(right = size.width * revealProgress.value) {
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        strokeColor.copy(alpha = if (isMasked) 0.06f else 0.20f),
+                        Color.Transparent,
+                    ),
                 ),
-            ),
-        )
-        drawPath(
-            path = linePath,
-            color = if (isMasked) colors.textMuted else strokeColor,
-            style = Stroke(
-                width = 2.2.dp.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-            ),
-        )
+            )
+            drawPath(
+                path = linePath,
+                color = if (isMasked) colors.textMuted else strokeColor,
+                style = Stroke(
+                    width = 2.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+        }
 
         activeIndex?.let { idx ->
             val pt = coords.getOrNull(idx) ?: return@let

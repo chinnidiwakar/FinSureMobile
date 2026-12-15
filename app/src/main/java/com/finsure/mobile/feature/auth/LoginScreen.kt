@@ -8,6 +8,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +61,8 @@ import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.core.designsystem.subtleShake
+import com.finsure.mobile.core.designsystem.tactilePress
 import com.finsure.mobile.data.model.PersonInfo
 
 @Composable
@@ -254,24 +258,35 @@ fun LoginScreen(
         )
 
         val errorMessage = state.errorMessage
-        if (errorMessage != null) {
-            Spacer(modifier = Modifier.height(FinSpacing.md))
-            Surface(
-                color = colors.lossSubtle,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = errorMessage,
-                    style = FinBodyMedium,
-                    color = colors.loss,
-                    modifier = Modifier.padding(horizontal = FinSpacing.lg, vertical = FinSpacing.md),
-                )
+        AnimatedVisibility(
+            visible = errorMessage != null,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            if (errorMessage != null) {
+                Column {
+                    Spacer(modifier = Modifier.height(FinSpacing.md))
+                    Surface(
+                        color = colors.lossSubtle,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .subtleShake(errorMessage),
+                    ) {
+                        Text(
+                            text = errorMessage,
+                            style = FinBodyMedium,
+                            color = colors.loss,
+                            modifier = Modifier.padding(horizontal = FinSpacing.lg, vertical = FinSpacing.md),
+                        )
+                    }
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(FinSpacing.xl))
 
+        val signInInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = {
                 haptics.mediumTap()
@@ -280,6 +295,7 @@ fun LoginScreen(
                     onLoginSuccess(person)
                 }
             },
+            interactionSource = signInInteraction,
             enabled = !state.isLoading,
             shape = RoundedCornerShape(999.dp),
             colors = ButtonDefaults.buttonColors(
@@ -288,7 +304,8 @@ fun LoginScreen(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(52.dp)
+                .tactilePress(interactionSource = signInInteraction, enabled = !state.isLoading),
         ) {
             if (state.isLoading) {
                 CircularProgressIndicator(

@@ -53,6 +53,7 @@ fun FinSureTheme(
         enabled = hapticsEnabled,
         intensity = hapticIntensity,
     )
+    val reducedMotion = rememberIsReducedMotion()
     val target = if (darkTheme) DarkFinColors else LightFinColors
     val animSpec = spring<androidx.compose.ui.graphics.Color>(
         dampingRatio = 0.85f,
@@ -103,6 +104,7 @@ fun FinSureTheme(
     CompositionLocalProvider(
         LocalFinColors provides finColors,
         LocalHapticEngine provides hapticEngine,
+        LocalReducedMotion provides reducedMotion,
     ) {
         MaterialTheme(
             colorScheme = m3Scheme,

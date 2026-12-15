@@ -522,15 +522,17 @@ fun FloatingBottomNav(
                         label = "navPad",
                     )
 
+                    val tabInteraction = remember { MutableInteractionSource() }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .height(40.dp)
+                            .tactilePress(interactionSource = tabInteraction, pressedScale = 0.94f)
                             .clip(RoundedCornerShape(999.dp))
                             .background(pillBg)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = tabInteraction,
                                 indication = null,
                             ) {
                                 if (selectedIndex != index) {

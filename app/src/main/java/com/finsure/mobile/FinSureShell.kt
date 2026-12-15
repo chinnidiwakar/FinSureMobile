@@ -1,8 +1,13 @@
 package com.finsure.mobile
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,9 +26,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.finsure.mobile.core.designsystem.FinMotion
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FloatingBottomNav
 import com.finsure.mobile.core.designsystem.FloatingNavItem
+import com.finsure.mobile.core.designsystem.LocalReducedMotion
 import com.finsure.mobile.feature.accounts.AccountsScreen
 import com.finsure.mobile.feature.bills.BillsScreen
 import com.finsure.mobile.feature.dashboard.DashboardScreen
@@ -55,6 +62,7 @@ fun FinSureShell(
     onLoggedOut: () -> Unit,
 ) {
     val colors = FinTheme.colors
+    val reducedMotion = LocalReducedMotion.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -80,10 +88,39 @@ fun FinSureShell(
         NavHost(
             navController = navController,
             startDestination = Routes.DASHBOARD,
-            enterTransition = { fadeIn(animationSpec = tween(220)) },
-            exitTransition = { fadeOut(animationSpec = tween(160)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(220)) },
-            popExitTransition = { fadeOut(animationSpec = tween(160)) },
+            enterTransition = {
+                if (reducedMotion) {
+                    EnterTransition.None
+                } else if (targetState.destination.route !in Routes.tabRoutes) {
+                    slideInHorizontally(
+                        initialOffsetX = { it / 6 },
+                        animationSpec = tween(FinMotion.PAGE_MS, easing = FinMotion.EnterEasing),
+                    ) + fadeIn(tween(FinMotion.STANDARD_MS))
+                } else {
+                    fadeIn(tween(FinMotion.STANDARD_MS, easing = FinMotion.EnterEasing)) +
+                        scaleIn(initialScale = 0.985f, animationSpec = tween(FinMotion.STANDARD_MS))
+                }
+            },
+            exitTransition = {
+                if (reducedMotion) ExitTransition.None
+                else fadeOut(tween(FinMotion.MICRO_MS))
+            },
+            popEnterTransition = {
+                if (reducedMotion) EnterTransition.None
+                else fadeIn(tween(FinMotion.STANDARD_MS, easing = FinMotion.EnterEasing))
+            },
+            popExitTransition = {
+                if (reducedMotion) {
+                    ExitTransition.None
+                } else if (initialState.destination.route !in Routes.tabRoutes) {
+                    slideOutHorizontally(
+                        targetOffsetX = { it / 6 },
+                        animationSpec = tween(FinMotion.PAGE_MS, easing = FinMotion.ExitEasing),
+                    ) + fadeOut(tween(FinMotion.MICRO_MS))
+                } else {
+                    fadeOut(tween(FinMotion.MICRO_MS))
+                }
+            },
             modifier = Modifier.fillMaxSize(),
         ) {
             composable(Routes.TRANSACTIONS) {

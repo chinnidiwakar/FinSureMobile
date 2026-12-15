@@ -1,7 +1,9 @@
 package com.finsure.mobile.core.designsystem
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -100,19 +104,32 @@ fun FinPillChip(
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) colors.textPrimary else colors.surfaceSecondary,
+        animationSpec = tween(FinMotion.MICRO_MS),
+        label = "chipBg",
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (selected) {
+            if (colors.isDark) colors.surfacePrimary else colors.brandOnPrimary
+        } else {
+            colors.textSecondary
+        },
+        animationSpec = tween(FinMotion.MICRO_MS),
+        label = "chipFg",
+    )
     Surface(
-        color = if (selected) colors.textPrimary else colors.surfaceSecondary,
+        color = bgColor,
         shape = RoundedCornerShape(999.dp),
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .tactilePress(interactionSource = interactionSource, pressedScale = 0.96f)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
         Text(
             text = label,
             style = FinLabelSmall,
-            color = if (selected) {
-                if (colors.isDark) colors.surfacePrimary else colors.brandOnPrimary
-            } else {
-                colors.textSecondary
-            },
+            color = fgColor,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
         )

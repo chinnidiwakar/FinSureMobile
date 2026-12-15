@@ -63,10 +63,12 @@ import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.core.designsystem.GradientHeroCard
 import com.finsure.mobile.core.designsystem.ProgressRing
+import com.finsure.mobile.core.designsystem.StaggeredEntrance
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
 import com.finsure.mobile.core.designsystem.TwelveMonthBarChart
 import com.finsure.mobile.core.designsystem.WalletSourceCard
 import com.finsure.mobile.core.designsystem.privacyBlur
+import com.finsure.mobile.core.designsystem.tactilePress
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.core.util.RefreshOnResume
@@ -158,55 +160,59 @@ fun DashboardScreen(
 
                         // 1. Primary Liquidity Hero Card (Pastel Mesh Gradient)
                         item {
-                            NetWorthBentoHero(
-                                state = state,
-                                snapshot = snap,
-                                animateOnMount = animateEntrance,
-                                onToggleGross = {
-                                    haptics.lightTap()
-                                    viewModel.toggleGrossNetWorth()
-                                },
-                                onSelectTimeframe = { tf ->
-                                    haptics.mediumTap()
-                                    viewModel.selectTimeframe(tf)
-                                },
-                            )
+                            StaggeredEntrance(index = 0, animate = animateEntrance) {
+                                NetWorthBentoHero(
+                                    state = state,
+                                    snapshot = snap,
+                                    animateOnMount = animateEntrance,
+                                    onToggleGross = {
+                                        haptics.lightTap()
+                                        viewModel.toggleGrossNetWorth()
+                                    },
+                                    onSelectTimeframe = { tf ->
+                                        haptics.mediumTap()
+                                        viewModel.selectTimeframe(tf)
+                                    },
+                                )
+                            }
                         }
 
                         // 2. Horizontal Multi-Card Wallet Strip
                         if (snap.summary.accounts.isNotEmpty()) {
                             item {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Text(
-                                            text = "CARDS & ACCOUNTS",
-                                            style = FinLabelSmall,
-                                            color = colors.textSecondary,
-                                        )
-                                        Text(
-                                            text = "Wealth",
-                                            style = FinLabelSmall,
-                                            color = colors.textPrimary,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .clickable { onNavigate(Routes.WEALTH) }
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        )
-                                    }
-                                    LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        items(snap.summary.accounts, key = { it.id }) { acct ->
-                                            WalletSourceCard(
-                                                account = acct,
-                                                totalAssets = snap.latestAssets,
-                                                isMasked = state.isPrivacyMasked,
-                                                animateOnMount = animateEntrance,
+                                StaggeredEntrance(index = 1, animate = animateEntrance) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(
+                                                text = "CARDS & ACCOUNTS",
+                                                style = FinLabelSmall,
+                                                color = colors.textSecondary,
                                             )
+                                            Text(
+                                                text = "Wealth",
+                                                style = FinLabelSmall,
+                                                color = colors.textPrimary,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .clickable { onNavigate(Routes.WEALTH) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            )
+                                        }
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            items(snap.summary.accounts, key = { it.id }) { acct ->
+                                                WalletSourceCard(
+                                                    account = acct,
+                                                    totalAssets = snap.latestAssets,
+                                                    isMasked = state.isPrivacyMasked,
+                                                    animateOnMount = animateEntrance,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -215,54 +221,60 @@ fun DashboardScreen(
 
                         // 3. 12-Month Visual Spending Picture
                         item {
-                            BentoCard(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(
-                                        text = "12-MONTH SPENDING",
-                                        style = FinLabelSmall,
-                                        color = colors.textSecondary,
-                                    )
-                                    Text(
-                                        text = "Analytics",
-                                        style = FinLabelSmall,
-                                        color = colors.textPrimary,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .clickable { onNavigate(Routes.SPEND) }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            StaggeredEntrance(index = 2, animate = animateEntrance) {
+                                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            text = "12-MONTH SPENDING",
+                                            style = FinLabelSmall,
+                                            color = colors.textSecondary,
+                                        )
+                                        Text(
+                                            text = "Analytics",
+                                            style = FinLabelSmall,
+                                            color = colors.textPrimary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable { onNavigate(Routes.SPEND) }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(FinSpacing.md))
+                                    TwelveMonthBarChart(
+                                        months = snap.summary.monthlySpend,
+                                        isMasked = state.isPrivacyMasked,
+                                        animateOnMount = animateEntrance,
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(FinSpacing.md))
-                                TwelveMonthBarChart(
-                                    months = snap.summary.monthlySpend,
-                                    isMasked = state.isPrivacyMasked,
-                                    animateOnMount = animateEntrance,
-                                )
                             }
                         }
 
                         // 4. 2-Column Bento Summary Grid (Assets & Liabilities + Investments)
                         item {
-                            BentoSummaryGrid(
-                                snapshot = snap,
-                                isMasked = state.isPrivacyMasked,
-                                animateOnMount = animateEntrance,
-                                onOpenAssets = { onNavigate(Routes.WEALTH) },
-                            )
+                            StaggeredEntrance(index = 3, animate = animateEntrance) {
+                                BentoSummaryGrid(
+                                    snapshot = snap,
+                                    isMasked = state.isPrivacyMasked,
+                                    animateOnMount = animateEntrance,
+                                    onOpenAssets = { onNavigate(Routes.WEALTH) },
+                                )
+                            }
                         }
 
                         // 5. Recent Activity Preview (Lightweight, borderless list)
                         if (snap.summary.recentTransactions.isNotEmpty()) {
                             item {
-                                RecentActivityBento(
-                                    snapshot = snap,
-                                    isMasked = state.isPrivacyMasked,
-                                    onSeeAll = { onNavigate(Routes.TRANSACTIONS) },
-                                )
+                                StaggeredEntrance(index = 4, animate = animateEntrance) {
+                                    RecentActivityBento(
+                                        snapshot = snap,
+                                        isMasked = state.isPrivacyMasked,
+                                        onSeeAll = { onNavigate(Routes.TRANSACTIONS) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -547,6 +559,7 @@ private fun BentoSummaryGrid(
             cornerRadius = 22.dp,
             modifier = Modifier
                 .weight(1f)
+                .tactilePress()
                 .clip(RoundedCornerShape(22.dp))
                 .clickable(onClick = onOpenAssets),
         ) {
@@ -588,6 +601,7 @@ private fun BentoSummaryGrid(
             cornerRadius = 22.dp,
             modifier = Modifier
                 .weight(1f)
+                .tactilePress()
                 .clip(RoundedCornerShape(22.dp))
                 .clickable(onClick = onOpenAssets),
         ) {
