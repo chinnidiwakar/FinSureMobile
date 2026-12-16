@@ -242,12 +242,26 @@ data class PaginatedTransactionsDto(
 
 @Serializable
 data class UpdateCategoryRequest(
-    @SerialName("user_category") val userCategory: String,
-)
+    @SerialName("user_category") val userCategory: String,)
 
 @Serializable
 data class UpdateNotesRequest(
     val notes: String?,
+)
+
+@Serializable
+data class ManualTransactionRequest(
+    @SerialName("account_id") val accountId: String,
+    @SerialName("txn_date") val txnDate: String,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amount: Double,
+    val direction: String,
+    val description: String,
+    val merchant: String? = null,
+    val category: String? = null,
+    @SerialName("txn_type") val txnType: String = "standard",
+    val notes: String? = null,
+    @SerialName("counter_account_id") val counterAccountId: String? = null,
 )
 
 // ── Spend ────────────────────────────────────────────────────────────────────
