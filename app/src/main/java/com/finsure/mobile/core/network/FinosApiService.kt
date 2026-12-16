@@ -19,6 +19,7 @@ import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.HoldingUpdateRequest
 import com.finsure.mobile.data.model.HoldingValuationRequest
 import com.finsure.mobile.data.model.LoginRequest
+import com.finsure.mobile.data.model.ManualTransactionRequest
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.PersonInfo
@@ -89,6 +90,13 @@ interface FinosApiService {
         @Path("id") id: String,
         @Body request: UpdateNotesRequest,
     ): TransactionDto
+
+    @POST("/v1/transactions")
+    suspend fun createTransaction(@Body request: ManualTransactionRequest): TransactionDto
+
+    /** Deletes one row; the backend only allows it for `source == "manual"` transactions. */
+    @DELETE("/v1/transactions/{id}")
+    suspend fun deleteTransaction(@Path("id") id: String): Response<Unit>
 
     // ── Spend ───────────────────────────────────────────────────────────────
 

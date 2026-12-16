@@ -2,10 +2,12 @@ package com.finsure.mobile.data.repository
 
 import com.finsure.mobile.core.network.FinosApiService
 import com.finsure.mobile.core.network.safeApiCall
+import com.finsure.mobile.data.model.ManualTransactionRequest
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.model.UpdateCategoryRequest
 import com.finsure.mobile.data.model.UpdateNotesRequest
+import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,5 +41,15 @@ class TransactionsRepository @Inject constructor(
 
     suspend fun updateNotes(id: String, notes: String?): Result<TransactionDto> = safeApiCall {
         api.updateTransactionNotes(id, UpdateNotesRequest(notes?.takeIf { it.isNotBlank() }))
+    }
+
+    suspend fun create(request: ManualTransactionRequest): Result<TransactionDto> = safeApiCall {
+        api.createTransaction(request)
+    }
+
+    /** Only `source == "manual"` rows can be deleted; the backend rejects anything else. */
+    suspend fun delete(id: String): Result<Unit> = safeApiCall {
+        val response = api.deleteTransaction(id)
+        if (!response.isSuccessful) throw HttpException(response)
     }
 }
