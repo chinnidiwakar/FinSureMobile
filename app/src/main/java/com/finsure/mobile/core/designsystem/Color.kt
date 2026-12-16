@@ -27,6 +27,11 @@ data class FinColors(
     val heroInk: Color,
     val floatingNavBg: Color,
     val chartMutedBar: Color,
+    // Money-flow semantics (kept apart from the asset palette so a transfer is never
+    // mistaken for a holding type and a card payment never borrows a gain/loss color).
+    val flowTransfer: Color,
+    val flowInvestment: Color,
+    val flowCardPayment: Color,
     // Asset class palette
     val assetStocks: Color,
     val assetMutualFunds: Color,
@@ -57,6 +62,9 @@ val LightFinColors = FinColors(
     heroInk = Color(0xFFF7F6F9),
     floatingNavBg = Color(0xFF0B0605),
     chartMutedBar = Color(0xFFD8D7DC),
+    flowTransfer = Color(0xFF2F6FD0),
+    flowInvestment = Color(0xFF6B4FBD),
+    flowCardPayment = Color(0xFFB25E12),
     assetStocks = Color(0xFF9B7AD1),
     assetMutualFunds = Color(0xFF14865B),
     assetUsStocks = Color(0xFFE2939D),
@@ -86,6 +94,9 @@ val DarkFinColors = FinColors(
     heroInk = Color(0xFFF7F6F9),
     floatingNavBg = Color(0xFF1E1B24),
     chartMutedBar = Color(0xFF2E2A36),
+    flowTransfer = Color(0xFF74A7F5),
+    flowInvestment = Color(0xFFB49CF5),
+    flowCardPayment = Color(0xFFF0B45C),
     assetStocks = Color(0xFFA98BE0),
     assetMutualFunds = Color(0xFF34D399),
     assetUsStocks = Color(0xFFE2939D),

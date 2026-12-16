@@ -85,6 +85,9 @@ fun FinSureTheme(
     val heroInk by animateColorAsState(target.heroInk, animSpec, label = "heroInk")
     val floatingNavBg by animateColorAsState(target.floatingNavBg, animSpec, label = "floatingNavBg")
     val chartMutedBar by animateColorAsState(target.chartMutedBar, animSpec, label = "chartMutedBar")
+    val flowTransfer by animateColorAsState(target.flowTransfer, animSpec, label = "flowTransfer")
+    val flowInvestment by animateColorAsState(target.flowInvestment, animSpec, label = "flowInvestment")
+    val flowCardPayment by animateColorAsState(target.flowCardPayment, animSpec, label = "flowCardPayment")
     val assetStocks by animateColorAsState(target.assetStocks, animSpec, label = "assetStocks")
     val assetMutualFunds by animateColorAsState(target.assetMutualFunds, animSpec, label = "assetMutualFunds")
     val assetUsStocks by animateColorAsState(target.assetUsStocks, animSpec, label = "assetUsStocks")
@@ -111,6 +114,9 @@ fun FinSureTheme(
         heroInk = heroInk,
         floatingNavBg = floatingNavBg,
         chartMutedBar = chartMutedBar,
+        flowTransfer = flowTransfer,
+        flowInvestment = flowInvestment,
+        flowCardPayment = flowCardPayment,
         assetStocks = assetStocks,
         assetMutualFunds = assetMutualFunds,
         assetUsStocks = assetUsStocks,

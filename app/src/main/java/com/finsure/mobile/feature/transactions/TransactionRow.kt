@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,6 +31,7 @@ import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
+import com.finsure.mobile.core.designsystem.txnFlowStyle
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.TransactionDto
 
@@ -49,6 +47,7 @@ fun TransactionRow(
     val txn = transaction
     val isCredit = txn.isCredit
     val excluded = txn.isExcludedFromSpend
+    val flow = txnFlowStyle(txn.txnType, isCredit)
     val rowModifier = modifier
         .fillMaxWidth()
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -60,20 +59,12 @@ fun TransactionRow(
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(colors.surfaceSecondary),
+                .background(flow.tint.copy(alpha = 0.16f)),
         ) {
             Icon(
-                imageVector = when {
-                    excluded -> Icons.Rounded.SwapHoriz
-                    isCredit -> Icons.Rounded.ArrowDownward
-                    else -> Icons.Rounded.ArrowUpward
-                },
-                contentDescription = null,
-                tint = when {
-                    excluded -> colors.textMuted
-                    isCredit -> colors.gain
-                    else -> colors.textSecondary
-                },
+                imageVector = flow.icon,
+                contentDescription = flow.label,
+                tint = flow.tint,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -138,11 +129,7 @@ fun TransactionRow(
             isMasked = isMasked,
             style = FinBodyLarge,
             showPlusSign = isCredit,
-            color = when {
-                excluded -> colors.textMuted
-                isCredit -> colors.gain
-                else -> colors.textPrimary
-            },
+            color = if (excluded) flow.tint else if (isCredit) colors.gain else colors.loss,
         )
     }
 }

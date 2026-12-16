@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,9 +62,7 @@ import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.InvestmentHoldingDto
-import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.TypeSummaryDto
-import com.finsure.mobile.feature.dashboard.NetWorthSparkline
 import com.finsure.mobile.feature.dashboard.ProportionalSplitBar
 
 @Composable
@@ -223,10 +222,15 @@ private fun NetWorthHero(
     onSelectTimeframe: (NetWorthTimeframe) -> Unit,
 ) {
     val colors = FinTheme.colors
-    var scrubbed by remember { mutableStateOf<NetWorthPointDto?>(null) }
-    val displayed = scrubbed?.let { it.netWorthOwn ?: it.netWorth } ?: state.latestNetWorth
+    val displayed = state.latestNetWorth
     val deltaPositive = (state.periodDeltaAmount ?: 0.0) >= 0.0
     val points = state.filteredHistory
+
+    // The ledger split: what is deployed in markets vs what it has gained on paper.
+    val invested = state.portfolio?.totalInvested ?: 0.0
+    val unrealized = (state.portfolio?.totalPnl ?: 0.0).takeIf { invested > 0.0 }
+    val bestDay = points.maxOfOrNull { it.netWorthOwn ?: it.netWorth }
+    val worstDay = points.minOfOrNull { it.netWorthOwn ?: it.netWorth }
 
     GradientHeroCard {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -236,8 +240,7 @@ private fun NetWorthHero(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = scrubbed?.let { "NET WORTH · ${CurrencyFormatter.formatShortDate(it.date)}" }
-                        ?: "NET WORTH",
+                    text = "NET WORTH",
                     style = FinLabelSmall,
                     color = colors.heroInk.copy(alpha = 0.72f),
                 )
@@ -245,10 +248,10 @@ private fun NetWorthHero(
                     Text(
                         text = CurrencyFormatter.formatPercent(state.periodDeltaPercent!!),
                         style = FinLabelSmall,
-                        color = colors.heroInk,
+                        color = if (deltaPositive) colors.gain else colors.loss,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(colors.heroInk.copy(alpha = 0.12f))
+                            .background(colors.heroInk.copy(alpha = 0.10f))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                             .privacyBlur(isMasked, blurRadius = 6.dp),
                     )
@@ -265,37 +268,77 @@ private fun NetWorthHero(
                 Text(
                     text = "${CurrencyFormatter.formatInr(state.periodDeltaAmount!!, showPlusSign = true)} (${state.timeframe.label})",
                     style = FinBodyMedium,
-                    color = colors.heroInk.copy(alpha = 0.75f),
+                    color = colors.heroInk.copy(alpha = 0.72f),
                     modifier = Modifier.privacyBlur(isMasked, blurRadius = 7.dp),
                 )
             }
-            Spacer(modifier = Modifier.height(FinSpacing.md))
-            NetWorthSparkline(
-                points = points,
-                useGross = false,
-                isPositive = deltaPositive,
-                isMasked = isMasked,
-                onScrubPoint = { scrubbed = it },
-                strokeColorOverride = colors.heroInk,
-            )
-            if (points.size >= 2) {
+
+            Spacer(modifier = Modifier.height(FinSpacing.lg))
+
+            // Ledger split instead of a sparkline: Home owns the trend line, Wealth owns the books.
+            if (unrealized != null) {
+                val total = invested + unrealized.coerceAtLeast(0.0)
+                val investedShare = if (total > 0) (invested / total).toFloat() else 1f
                 Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(999.dp)),
                 ) {
-                    Text(
-                        text = CurrencyFormatter.formatShortDate(points.first().date),
-                        style = FinLabelSmall,
-                        color = colors.heroInk.copy(alpha = 0.6f),
+                    Box(
+                        modifier = Modifier
+                            .weight(investedShare.coerceAtLeast(0.05f))
+                            .fillMaxHeight()
+                            .background(colors.heroInk.copy(alpha = 0.55f)),
                     )
-                    Text(
-                        text = CurrencyFormatter.formatShortDate(points.last().date),
-                        style = FinLabelSmall,
-                        color = colors.heroInk.copy(alpha = 0.6f),
+                    Box(
+                        modifier = Modifier
+                            .weight((1f - investedShare).coerceAtLeast(0.05f))
+                            .fillMaxHeight()
+                            .background(if (unrealized >= 0) colors.gain else colors.loss),
+                    )
+                }
+                Spacer(modifier = Modifier.height(FinSpacing.sm))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    LedgerKey(
+                        label = "Invested",
+                        value = invested,
+                        dot = colors.heroInk.copy(alpha = 0.55f),
+                        isMasked = isMasked,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LedgerKey(
+                        label = "Unrealized",
+                        value = unrealized,
+                        dot = if (unrealized >= 0) colors.gain else colors.loss,
+                        isMasked = isMasked,
+                        showPlus = true,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(FinSpacing.md))
+
+            // A facts strip: these are dates and counts, not a tappable timeframe.
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.heroInk.copy(alpha = 0.06f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                MiniFact("DOM", "${points.size}")
+                MiniFact("DOWN", if (bestDay != null && worstDay != null && bestDay > 0) {
+                    "${((worstDay / bestDay - 1.0) * 100).toInt()}%"
+                } else "0%")
+                MiniFact("MONTHS", "${state.history.map { it.date.take(7) }.distinct().size}")
+            }
+
             Spacer(modifier = Modifier.height(FinSpacing.sm))
+
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
@@ -329,6 +372,47 @@ private fun NetWorthHero(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LedgerKey(
+    label: String,
+    value: Double,
+    dot: Color,
+    isMasked: Boolean,
+    modifier: Modifier = Modifier,
+    showPlus: Boolean = false,
+) {
+    val colors = FinTheme.colors
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(dot),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(label, style = FinBodyMedium, color = colors.heroInk.copy(alpha = 0.65f))
+        }
+        FinAmountText(
+            amount = value,
+            isMasked = isMasked,
+            style = FinBodyLarge,
+            color = colors.heroInk,
+            showPlusSign = showPlus,
+        )
+    }
+}
+
+@Composable
+private fun MiniFact(label: String, value: String) {
+    val colors = FinTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = FinLabelSmall, color = colors.heroInk.copy(alpha = 0.55f))
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(value, style = FinLabelSmall, color = colors.heroInk)
     }
 }
 

@@ -69,6 +69,7 @@ import com.finsure.mobile.core.designsystem.TwelveMonthBarChart
 import com.finsure.mobile.core.designsystem.WalletSourceCard
 import com.finsure.mobile.core.designsystem.privacyBlur
 import com.finsure.mobile.core.designsystem.tactilePress
+import com.finsure.mobile.core.designsystem.txnFlowStyle
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.core.util.RefreshOnResume
@@ -693,6 +694,7 @@ private fun RecentActivityBento(
 
         recent.forEach { txn ->
             val isCredit = txn.amount > 0.0
+            val flow = txnFlowStyle(txn.txnType, isCredit)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -704,12 +706,12 @@ private fun RecentActivityBento(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(if (isCredit) colors.gainSubtle else colors.surfaceSecondary),
+                        .background(flow.tint.copy(alpha = 0.16f)),
                 ) {
                     Icon(
-                        imageVector = if (isCredit) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
-                        contentDescription = null,
-                        tint = if (isCredit) colors.gain else colors.textSecondary,
+                        imageVector = flow.icon,
+                        contentDescription = flow.label,
+                        tint = flow.tint,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -738,11 +740,7 @@ private fun RecentActivityBento(
                     isMasked = isMasked,
                     style = FinBodyLarge,
                     showPlusSign = isCredit,
-                    color = when {
-                        isMasked -> colors.textPrimary
-                        isCredit -> colors.gain
-                        else -> colors.textPrimary
-                    },
+                    color = if (txn.isExcludedFromSpend) flow.tint else if (isCredit) colors.gain else colors.loss,
                 )
             }
         }

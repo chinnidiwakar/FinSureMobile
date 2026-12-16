@@ -162,7 +162,16 @@ fun BillsScreen(
                 } else {
                     val summary = state.summary
                     if (summary != null) {
-                        item { BillsSummaryStrip(summary = summary, isMasked = isMasked) }
+                        item {
+                            BillsSummaryStrip(
+                                summary = summary,
+                                // "Open" is everything still unsettled; total it here because the
+                                // summary payload only carries the overdue and due-soon amounts.
+                                openTotal = (state.overdueBills + state.dueSoonBills + state.upcomingBills)
+                                    .sumOf { it.amountDue },
+                                isMasked = isMasked,
+                            )
+                        }
                     }
 
                     if (state.openBills.isEmpty() && state.errorMessage == null) {
@@ -298,7 +307,11 @@ fun BillsScreen(
 }
 
 @Composable
-private fun BillsSummaryStrip(summary: BillsSummaryDto, isMasked: Boolean) {
+private fun BillsSummaryStrip(
+    summary: BillsSummaryDto,
+    openTotal: Double,
+    isMasked: Boolean,
+) {
     val colors = FinTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(FinSpacing.md), modifier = Modifier.fillMaxWidth()) {
         SummaryTile(
@@ -320,7 +333,9 @@ private fun BillsSummaryStrip(summary: BillsSummaryDto, isMasked: Boolean) {
         SummaryTile(
             label = "OPEN",
             count = summary.openCount,
-            amount = null,
+            // Open bills still owe money: show the same total the other tiles show, so the
+            // three cards share one shape instead of the third being a short orphan.
+            amount = openTotal,
             isMasked = isMasked,
             color = colors.textPrimary,
             modifier = Modifier.weight(1f),
@@ -332,7 +347,7 @@ private fun BillsSummaryStrip(summary: BillsSummaryDto, isMasked: Boolean) {
 private fun SummaryTile(
     label: String,
     count: Int,
-    amount: Double?,
+    amount: Double,
     isMasked: Boolean,
     color: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
@@ -342,14 +357,14 @@ private fun SummaryTile(
         Text(label, style = FinLabelSmall, color = colors.textSecondary)
         Spacer(modifier = Modifier.height(4.dp))
         Text("$count", style = FinBodyLarge, color = color)
-        if (amount != null) {
-            FinAmountText(
-                amount = amount,
-                isMasked = isMasked,
-                style = FinBodyMedium,
-                color = colors.textSecondary,
-            )
-        }
+        Spacer(modifier = Modifier.height(2.dp))
+        FinAmountText(
+            amount = amount,
+            isMasked = isMasked,
+            style = FinBodyMedium,
+            color = colors.textSecondary,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
