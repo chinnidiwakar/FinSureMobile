@@ -476,12 +476,22 @@ private fun NetWorthBentoHero(
             )
 
             if (state.periodDeltaAmount != null) {
-                Text(
-                    text = "${CurrencyFormatter.formatInr(state.periodDeltaAmount!!, showPlusSign = true)} (${state.selectedTimeframe.label})",
-                    style = FinBodyMedium,
-                    color = colors.heroInk.copy(alpha = 0.75f),
-                    modifier = Modifier.privacyBlur(state.isPrivacyMasked, blurRadius = 7.dp),
-                )
+                val isUp = state.periodDeltaAmount!! >= 0.0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (isUp) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                        contentDescription = null,
+                        tint = if (isUp) colors.gain else colors.loss,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${CurrencyFormatter.formatInr(state.periodDeltaAmount!!, showPlusSign = true)} (${state.selectedTimeframe.label})",
+                        style = FinBodyMedium,
+                        color = colors.heroInk.copy(alpha = 0.72f),
+                        modifier = Modifier.privacyBlur(state.isPrivacyMasked, blurRadius = 7.dp),
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(FinSpacing.md))
@@ -520,7 +530,8 @@ private fun NetWorthBentoHero(
                             text = tf.label,
                             style = FinLabelSmall,
                             color = if (selected) {
-                                if (colors.isDark) Color(0xFF0B0605) else Color.White
+                                // The pill is always heroInk (cream), so its label is always dark ink.
+                                Color(0xFF16110D)
                             } else {
                                 colors.heroInk.copy(alpha = 0.78f)
                             },
@@ -584,6 +595,7 @@ private fun BentoSummaryGrid(
                 isMasked = isMasked,
                 style = FinTitleMedium,
                 color = colors.textPrimary,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -626,6 +638,7 @@ private fun BentoSummaryGrid(
                 isMasked = isMasked,
                 style = FinTitleMedium,
                 color = colors.textPrimary,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(4.dp))
             val pnlText = if (portfolio.totalInvested > 0.0) {

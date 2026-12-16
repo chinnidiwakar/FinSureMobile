@@ -45,6 +45,12 @@ class AppViewModel @Inject constructor(
         initialValue = null,
     )
 
+    val isAmoledTheme: StateFlow<Boolean> = preferences.isAmoledThemeFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
     val isScreenPrivacyEnabled: StateFlow<Boolean> = preferences.isScreenPrivacyFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -112,6 +118,10 @@ class AppViewModel @Inject constructor(
 
     fun setDarkTheme(isDark: Boolean) {
         viewModelScope.launch { preferences.setDarkTheme(isDark) }
+    }
+
+    fun setAmoledTheme(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAmoledTheme(enabled) }
     }
 
     fun goToLogin() {

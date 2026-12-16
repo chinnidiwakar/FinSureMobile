@@ -35,8 +35,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -101,7 +101,9 @@ fun FinAmountText(
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .privacyBlur(isMasked)
-            .semantics { contentDescription = spokenText },
+            // When masked the visible text is still the real figure: replace semantics entirely
+            // so TalkBack never reads the balance aloud. Otherwise leave the text as-is.
+            .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spokenText } else Modifier),
     )
 }
 
@@ -142,7 +144,7 @@ fun DeltaPill(
             .clip(RoundedCornerShape(8.dp))
             .background(bg)
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .semantics { contentDescription = spoken },
+            .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spoken } else Modifier),
     ) {
         Icon(
             imageVector = if (isPositive) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,

@@ -169,12 +169,13 @@ fun TransactionsScreen(
                         }
                         item {
                             FinPillChip(
-                                label = "⚑ Review",
+                                label = "Review",
                                 selected = state.needsReviewOnly,
                                 onClick = {
                                     haptics.selection()
                                     viewModel.toggleNeedsReview()
                                 },
+                                leadingIcon = Icons.Rounded.Flag,
                             )
                         }
                     }

@@ -35,11 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CurrencyRupee
-import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -90,6 +87,11 @@ fun BentoCard(
     }
 }
 
+/**
+ * Hero surface in the style the app follows: a deep graphite-to-ink gradient with a single
+ * soft highlight sweeping off the top-right corner, a hairline top edge catching light,
+ * and one rounded fin glyph as an embossed mark. Deliberately quiet — the balance is the star.
+ */
 @Composable
 fun GradientHeroCard(
     modifier: Modifier = Modifier,
@@ -99,102 +101,73 @@ fun GradientHeroCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(28.dp))
             .drawBehind {
-                // Base diagonal pastel mesh gradient: Lilac -> Dusty Rose -> Soft Peach
+                // Graphite -> ink base, lit from the top-left.
                 drawRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(
-                            colors.heroLilac,
-                            colors.heroRose,
-                            colors.heroPeach,
-                        ),
+                        colors = if (colors.isAmoled) {
+                            listOf(Color(0xFF141317), Color(0xFF0A090C), Color(0xFF000000))
+                        } else {
+                            listOf(Color(0xFF2A2630), Color(0xFF1B1820), Color(0xFF121016))
+                        },
                         start = Offset.Zero,
                         end = Offset(size.width, size.height),
                     ),
                 )
-                // Soft radial bloom for organic mesh depth
+                // One soft highlight sweeping off the top-right corner.
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(if (colors.isDark) 0x339B7AD1 else 0x66E1BACD),
+                            colors.brandPrimary.copy(alpha = if (colors.isAmoled) 0.20f else 0.26f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.78f, size.height * 0.22f),
+                        center = Offset(size.width * 0.88f, size.height * 0.06f),
+                        radius = size.width * 0.62f,
+                    ),
+                )
+                // A cool counterlight low-left keeps the two corners from reading as a flat wash.
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF8FB4D9).copy(alpha = 0.07f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.10f, size.height * 0.92f),
                         radius = size.width * 0.55f,
                     ),
                 )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(if (colors.isDark) 0x26F69A75 else 0x55F69A75),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.18f, size.height * 0.88f),
-                        radius = size.width * 0.48f,
-                    ),
-                )
             }
+            .drawWithContent {
+                drawContent()
+                // Hairline top edge that catches the light, like a polished bezel.
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0f),
+                            Color.White.copy(alpha = 0.22f),
+                            Color.White.copy(alpha = 0f),
+                        ),
+                    ),
+                    start = Offset(size.width * 0.10f, 1f),
+                    end = Offset(size.width * 0.90f, 1f),
+                    strokeWidth = 1f,
+                )
+            },
     ) {
-        // Subtle editorial finance watermarks at varied low opacities
-        Box(
+        // A single embossed rupee mark, tucked into the corner as a quiet signature.
+        Icon(
+            imageVector = Icons.Rounded.CurrencyRupee,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.045f),
             modifier = Modifier
-                .matchParentSize()
-                .padding(4.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.CurrencyRupee,
-                contentDescription = null,
-                tint = colors.heroInk.copy(alpha = 0.065f),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-10).dp, y = 10.dp)
-                    .size(72.dp)
-                    .rotate(-14f),
-            )
-            Icon(
-                imageVector = Icons.Rounded.AccountBalance,
-                contentDescription = null,
-                tint = colors.heroInk.copy(alpha = 0.045f),
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(x = (-84).dp, y = (-14).dp)
-                    .size(44.dp)
-                    .rotate(12f),
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
-                contentDescription = null,
-                tint = colors.heroInk.copy(alpha = 0.055f),
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = 18.dp, y = 26.dp)
-                    .size(54.dp)
-                    .rotate(-8f),
-            )
-            Icon(
-                imageVector = Icons.Rounded.Savings,
-                contentDescription = null,
-                tint = colors.heroInk.copy(alpha = 0.045f),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = (-32).dp, y = (-34).dp)
-                    .size(40.dp)
-                    .rotate(16f),
-            )
-            Icon(
-                imageVector = Icons.Rounded.AccountBalanceWallet,
-                contentDescription = null,
-                tint = colors.heroInk.copy(alpha = 0.04f),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(x = 12.dp, y = 2.dp)
-                    .size(34.dp)
-                    .rotate(18f),
-            )
-        }
+                .align(Alignment.TopEnd)
+                .offset(x = 18.dp, y = (-10).dp)
+                .size(132.dp)
+                .rotate(-10f),
+        )
         Box(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(22.dp),
             content = content,
         )
     }
@@ -346,7 +319,8 @@ fun TwelveMonthBarChart(
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(118.dp),
+                .height(118.dp)
+                .padding(horizontal = 4.dp),
         ) {
             items.forEachIndexed { idx, monthItem ->
                 val isSelected = idx == selectedIdx
@@ -364,11 +338,7 @@ fun TwelveMonthBarChart(
                     label = "barHeight_$idx",
                 )
                 val barColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        if (colors.isDark) colors.brandPrimary else colors.textPrimary
-                    } else {
-                        colors.chartMutedBar
-                    },
+                    targetValue = if (isSelected) colors.brandPrimary else colors.chartMutedBar,
                     animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
                     label = "barColor_$idx",
                 )

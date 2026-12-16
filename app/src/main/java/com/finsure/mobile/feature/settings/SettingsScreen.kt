@@ -84,6 +84,9 @@ fun SettingsScreen(
     userEmail: String?,
     userRole: String,
     serverUrl: String,
+    isDarkTheme: Boolean,
+    isAmoled: Boolean,
+    onToggleAmoled: (Boolean) -> Unit,
     onBack: () -> Unit,
     onOpenConnections: () -> Unit,
     onOpenCategoryRules: () -> Unit,
@@ -274,6 +277,26 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.md),
+                    )
+
+                    SettingsSwitchRow(
+                        title = "AMOLED Black",
+                        subtitle = if (isDarkTheme) {
+                            "True black for OLED screens and deeper contrast"
+                        } else {
+                            "Applies in dark mode"
+                        },
+                        checked = isAmoled,
+                        enabled = isDarkTheme,
+                        onCheckedChange = {
+                            haptics.toggle(it)
+                            onToggleAmoled(it)
+                        },
+                    )
 
                     HorizontalDivider(
                         color = colors.borderSubtle,
@@ -566,6 +589,7 @@ private fun SettingsSwitchRow(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     val colors = FinTheme.colors
     Row(
@@ -574,10 +598,14 @@ private fun SettingsSwitchRow(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = FinSpacing.md)) {
-            Text(title, style = FinBodyLarge, color = colors.textPrimary)
+            Text(
+                title,
+                style = FinBodyLarge,
+                color = if (enabled) colors.textPrimary else colors.textMuted,
+            )
             Text(subtitle, style = FinBodyMedium, color = colors.textSecondary)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 

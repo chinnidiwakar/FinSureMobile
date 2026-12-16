@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -102,6 +103,7 @@ fun FinPillChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
 ) {
     val colors = FinTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
@@ -126,12 +128,25 @@ fun FinPillChip(
             .tactilePress(interactionSource = interactionSource, pressedScale = 0.96f)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
-        Text(
-            text = label,
-            style = FinLabelSmall,
-            color = fgColor,
-            maxLines = 1,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-        )
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = fgColor,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
+            Text(
+                text = label,
+                style = FinLabelSmall,
+                color = fgColor,
+                maxLines = 1,
+            )
+        }
     }
 }

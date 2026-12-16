@@ -43,9 +43,9 @@ import com.finsure.mobile.feature.wealth.WealthScreen
 import com.finsure.mobile.navigation.Routes
 
 private val BENTO_NAV_ITEMS = listOf(
-    FloatingNavItem("Txns", Icons.AutoMirrored.Rounded.ReceiptLong),
+    FloatingNavItem("Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
     FloatingNavItem("Spend", Icons.Rounded.BarChart),
-    FloatingNavItem("Dashboard", Icons.Rounded.Home),
+    FloatingNavItem("Home", Icons.Rounded.Home),
     FloatingNavItem("Bills", Icons.Rounded.Receipt),
     FloatingNavItem("Wealth", Icons.AutoMirrored.Rounded.ShowChart),
 )
@@ -58,6 +58,8 @@ fun FinSureShell(
     serverUrl: String,
     isDarkTheme: Boolean,
     onToggleDarkTheme: (Boolean) -> Unit,
+    isAmoled: Boolean,
+    onToggleAmoled: (Boolean) -> Unit,
     onChangeServer: (String) -> Unit,
     onLoggedOut: () -> Unit,
 ) {
@@ -170,6 +172,9 @@ fun FinSureShell(
                     userEmail = userEmail,
                     userRole = userRole,
                     serverUrl = serverUrl,
+                    isDarkTheme = isDarkTheme,
+                    isAmoled = isAmoled,
+                    onToggleAmoled = onToggleAmoled,
                     onBack = { navController.popBackStack() },
                     onOpenConnections = { navController.navigate(Routes.CONNECTIONS) },
                     onOpenCategoryRules = { navController.navigate(Routes.CATEGORY_RULES) },

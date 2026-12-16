@@ -310,6 +310,7 @@ private fun SummaryTiles(summary: SpendSummaryDto, isMasked: Boolean) {
                 value = summary.totalIncome,
                 isMasked = isMasked,
                 accent = FinTheme.colors.gain,
+                // No income last month means the delta is undefined, not a −100% collapse.
                 secondary = if (summary.prevTotalIncome > 0.0) {
                     CurrencyFormatter.formatPercent(summary.incomeDeltaPct) + " vs last month"
                 } else null,
@@ -322,8 +323,13 @@ private fun SummaryTiles(summary: SpendSummaryDto, isMasked: Boolean) {
                 label = "NET SAVED",
                 value = summary.netSaved,
                 isMasked = isMasked,
+                // A negative month is a loss regardless of the sign-flip color convention.
                 accent = if (summary.netSaved >= 0) FinTheme.colors.textPrimary else FinTheme.colors.loss,
-                secondary = "Savings rate ${CurrencyFormatter.formatPercent(summary.savingsRatePct, showPlusSign = false)}",
+                secondary = if (summary.totalIncome > 0.0) {
+                    "Savings rate ${CurrencyFormatter.formatPercent(summary.savingsRatePct, showPlusSign = false)}"
+                } else {
+                    "No income this month"
+                },
                 secondaryColor = FinTheme.colors.textSecondary,
                 modifier = Modifier.weight(1f),
             )
@@ -467,7 +473,7 @@ private fun CashflowCard(cashflow: com.finsure.mobile.data.model.CashflowSummary
         Text("MONEY ALLOCATION", style = FinLabelSmall, color = colors.textSecondary)
         Spacer(modifier = Modifier.height(FinSpacing.md))
         val segments = cashflow.items.map { item -> cashflowColor(item) to item.total }
-        ProportionalSplitBar(segments = segments)
+        ProportionalSplitBar(segments = segments, minSegmentShare = 0.05f)
         Spacer(modifier = Modifier.height(FinSpacing.md))
         cashflow.items.forEach { item ->
             Row(
@@ -490,7 +496,8 @@ private fun CashflowCard(cashflow: com.finsure.mobile.data.model.CashflowSummary
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "${item.pct.toInt()}%",
+                    // One decimal so a real but small share never rounds down to a bare "0%".
+                    text = String.format(java.util.Locale.US, "%.1f%%", item.pct),
                     style = FinLabelSmall,
                     color = colors.textMuted,
                     modifier = Modifier.padding(end = FinSpacing.sm),

@@ -148,8 +148,8 @@ fun NetWorthSparkline(
                 path = fillPath,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        strokeColor.copy(alpha = if (isMasked) 0.06f else 0.20f),
-                        Color.Transparent,
+                        strokeColor.copy(alpha = if (isMasked) 0.06f else 0.26f),
+                        strokeColor.copy(alpha = 0.02f),
                     ),
                 ),
             )
@@ -157,11 +157,30 @@ fun NetWorthSparkline(
                 path = linePath,
                 color = if (isMasked) colors.textMuted else strokeColor,
                 style = Stroke(
-                    width = 2.2.dp.toPx(),
+                    width = 2.4.dp.toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 ),
             )
+        }
+
+        revealProgress.value.let { reveal ->
+            if (reveal > 0.02f && reveal < 0.995f) {
+                // Soft head dot riding the reveal edge, fading out as the line completes.
+                val f = reveal * (coords.size - 1)
+                val i0 = f.toInt().coerceIn(0, coords.lastIndex)
+                val i1 = (i0 + 1).coerceAtMost(coords.lastIndex)
+                val t = f - i0
+                val head = Offset(
+                    x = coords[i0].x + (coords[i1].x - coords[i0].x) * t,
+                    y = coords[i0].y + (coords[i1].y - coords[i0].y) * t,
+                )
+                drawCircle(
+                    color = strokeColor.copy(alpha = 0.30f * (1f - reveal)),
+                    radius = 6.dp.toPx(),
+                    center = head,
+                )
+            }
         }
 
         activeIndex?.let { idx ->
@@ -185,6 +204,7 @@ fun NetWorthSparkline(
 fun ProportionalSplitBar(
     segments: List<Pair<Color, Double>>,
     modifier: Modifier = Modifier,
+    minSegmentShare: Float = 0.02f,
 ) {
     val colors = FinTheme.colors
     val total = segments.sumOf { it.second.coerceAtLeast(0.0) }
@@ -207,7 +227,7 @@ fun ProportionalSplitBar(
             .clip(RoundedCornerShape(999.dp)),
     ) {
         segments.filter { it.second > 0.0 }.forEach { (color, value) ->
-            val weight = (value / total).toFloat().coerceAtLeast(0.02f)
+            val weight = (value / total).toFloat().coerceAtLeast(minSegmentShare)
             Box(
                 modifier = Modifier
                     .weight(weight)

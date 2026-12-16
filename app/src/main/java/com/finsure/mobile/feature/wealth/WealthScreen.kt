@@ -319,7 +319,8 @@ private fun NetWorthHero(
                             text = timeframe.label,
                             style = FinLabelSmall,
                             color = if (selected) {
-                                if (colors.isDark) Color(0xFF0B0605) else Color.White
+                                // The pill is always heroInk (cream), so its label is always dark ink.
+                                Color(0xFF16110D)
                             } else {
                                 colors.heroInk.copy(alpha = 0.78f)
                             },

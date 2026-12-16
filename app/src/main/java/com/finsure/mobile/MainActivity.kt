@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val gate by appViewModel.gate.collectAsStateWithLifecycle()
             val darkPref by appViewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = null)
+            val amoledPref by appViewModel.isAmoledTheme.collectAsStateWithLifecycle()
             val screenPrivacy by appViewModel.isScreenPrivacyEnabled.collectAsStateWithLifecycle()
             val hapticsEnabled by appViewModel.isHapticsEnabled.collectAsStateWithLifecycle()
             val hapticIntensity by appViewModel.hapticIntensity.collectAsStateWithLifecycle()
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
 
             FinSureTheme(
                 darkTheme = isDark,
+                amoled = amoledPref,
                 hapticsEnabled = hapticsEnabled,
                 hapticIntensity = hapticIntensity,
             ) {
@@ -93,6 +95,8 @@ class MainActivity : ComponentActivity() {
                         serverUrl = serverUrl,
                         isDarkTheme = isDark,
                         onToggleDarkTheme = appViewModel::setDarkTheme,
+                        isAmoled = amoledPref,
+                        onToggleAmoled = appViewModel::setAmoledTheme,
                         onChangeServer = appViewModel::changeServer,
                         onLoggedOut = appViewModel::signOut,
                     )

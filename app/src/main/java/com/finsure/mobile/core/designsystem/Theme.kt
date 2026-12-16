@@ -45,6 +45,7 @@ object FinTheme {
 @Composable
 fun FinSureTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    amoled: Boolean = false,
     hapticsEnabled: Boolean = true,
     hapticIntensity: HapticIntensity = HapticIntensity.BALANCED,
     content: @Composable () -> Unit,
@@ -54,23 +55,68 @@ fun FinSureTheme(
         intensity = hapticIntensity,
     )
     val reducedMotion = rememberIsReducedMotion()
-    val target = if (darkTheme) DarkFinColors else LightFinColors
+    val target = when {
+        !darkTheme -> LightFinColors
+        amoled -> AmoledFinColors
+        else -> DarkFinColors
+    }
     val animSpec = spring<androidx.compose.ui.graphics.Color>(
         dampingRatio = 0.85f,
         stiffness = Spring.StiffnessMediumLow,
     )
+    // Every palette field is animated, not just five of them: the AMOLED variant changes
+    // surfaces, borders and the nav background too, and a field left out of this copy
+    // silently keeps the old palette's value.
     val bgCanvas by animateColorAsState(target.bgCanvas, animSpec, label = "bgCanvas")
     val surfacePrimary by animateColorAsState(target.surfacePrimary, animSpec, label = "surfacePrimary")
     val surfaceSecondary by animateColorAsState(target.surfaceSecondary, animSpec, label = "surfaceSecondary")
+    val surfaceTertiary by animateColorAsState(target.surfaceTertiary, animSpec, label = "surfaceTertiary")
+    val borderSubtle by animateColorAsState(target.borderSubtle, animSpec, label = "borderSubtle")
     val textPrimary by animateColorAsState(target.textPrimary, animSpec, label = "textPrimary")
     val textSecondary by animateColorAsState(target.textSecondary, animSpec, label = "textSecondary")
+    val textMuted by animateColorAsState(target.textMuted, animSpec, label = "textMuted")
+    val brandPrimary by animateColorAsState(target.brandPrimary, animSpec, label = "brandPrimary")
+    val brandOnPrimary by animateColorAsState(target.brandOnPrimary, animSpec, label = "brandOnPrimary")
+    val gain by animateColorAsState(target.gain, animSpec, label = "gain")
+    val gainSubtle by animateColorAsState(target.gainSubtle, animSpec, label = "gainSubtle")
+    val loss by animateColorAsState(target.loss, animSpec, label = "loss")
+    val lossSubtle by animateColorAsState(target.lossSubtle, animSpec, label = "lossSubtle")
+    val warning by animateColorAsState(target.warning, animSpec, label = "warning")
+    val heroInk by animateColorAsState(target.heroInk, animSpec, label = "heroInk")
+    val floatingNavBg by animateColorAsState(target.floatingNavBg, animSpec, label = "floatingNavBg")
+    val chartMutedBar by animateColorAsState(target.chartMutedBar, animSpec, label = "chartMutedBar")
+    val assetStocks by animateColorAsState(target.assetStocks, animSpec, label = "assetStocks")
+    val assetMutualFunds by animateColorAsState(target.assetMutualFunds, animSpec, label = "assetMutualFunds")
+    val assetUsStocks by animateColorAsState(target.assetUsStocks, animSpec, label = "assetUsStocks")
+    val assetRetirement by animateColorAsState(target.assetRetirement, animSpec, label = "assetRetirement")
+    val assetGold by animateColorAsState(target.assetGold, animSpec, label = "assetGold")
+    val assetFixedDeposit by animateColorAsState(target.assetFixedDeposit, animSpec, label = "assetFixedDeposit")
 
     val finColors = target.copy(
         bgCanvas = bgCanvas,
         surfacePrimary = surfacePrimary,
         surfaceSecondary = surfaceSecondary,
+        surfaceTertiary = surfaceTertiary,
+        borderSubtle = borderSubtle,
         textPrimary = textPrimary,
         textSecondary = textSecondary,
+        textMuted = textMuted,
+        brandPrimary = brandPrimary,
+        brandOnPrimary = brandOnPrimary,
+        gain = gain,
+        gainSubtle = gainSubtle,
+        loss = loss,
+        lossSubtle = lossSubtle,
+        warning = warning,
+        heroInk = heroInk,
+        floatingNavBg = floatingNavBg,
+        chartMutedBar = chartMutedBar,
+        assetStocks = assetStocks,
+        assetMutualFunds = assetMutualFunds,
+        assetUsStocks = assetUsStocks,
+        assetRetirement = assetRetirement,
+        assetGold = assetGold,
+        assetFixedDeposit = assetFixedDeposit,
     )
 
     val m3Scheme = if (darkTheme) {

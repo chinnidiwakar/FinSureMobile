@@ -33,6 +33,7 @@ class SessionPreferences @Inject constructor(
         private val KEY_PRIVACY_MASKED = booleanPreferencesKey("privacy_masked")
         private val KEY_HAS_SIGNED_IN = booleanPreferencesKey("has_signed_in")
         private val KEY_DARK_THEME = booleanPreferencesKey("dark_theme")
+        private val KEY_AMOLED_THEME = booleanPreferencesKey("amoled_theme")
         private val KEY_SCREEN_PRIVACY = booleanPreferencesKey("screen_privacy")
         private val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         private val KEY_HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
@@ -94,6 +95,10 @@ class SessionPreferences @Inject constructor(
         prefs[KEY_DARK_THEME]
     }
 
+    val isAmoledThemeFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AMOLED_THEME] ?: false
+    }
+
     val isScreenPrivacyFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_SCREEN_PRIVACY] ?: false
     }
@@ -149,6 +154,12 @@ class SessionPreferences @Inject constructor(
     suspend fun setDarkTheme(isDark: Boolean?) {
         context.dataStore.edit { prefs ->
             if (isDark == null) prefs.remove(KEY_DARK_THEME) else prefs[KEY_DARK_THEME] = isDark
+        }
+    }
+
+    suspend fun setAmoledTheme(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_AMOLED_THEME] = enabled
         }
     }
 

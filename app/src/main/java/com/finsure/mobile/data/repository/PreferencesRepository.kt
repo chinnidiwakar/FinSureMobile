@@ -20,6 +20,7 @@ class PreferencesRepository @Inject constructor(
 ) {
     val isPrivacyMaskedFlow: Flow<Boolean> = prefs.isPrivacyMaskedFlow
     val isDarkThemeFlow: Flow<Boolean?> = prefs.isDarkThemeFlow
+    val isAmoledThemeFlow: Flow<Boolean> = prefs.isAmoledThemeFlow
     val isScreenPrivacyFlow: Flow<Boolean> = prefs.isScreenPrivacyFlow
     val isHapticsEnabledFlow: Flow<Boolean> = prefs.isHapticsEnabledFlow
     val hapticIntensityFlow: Flow<HapticIntensity> = prefs.hapticIntensityFlow.map { raw ->
@@ -37,6 +38,8 @@ class PreferencesRepository @Inject constructor(
     suspend fun setPrivacyMasked(masked: Boolean) = prefs.setPrivacyMasked(masked)
 
     suspend fun setDarkTheme(isDark: Boolean) = prefs.setDarkTheme(isDark)
+
+    suspend fun setAmoledTheme(enabled: Boolean) = prefs.setAmoledTheme(enabled)
 
     suspend fun setThemeMode(mode: ThemeMode) {
         val value = when (mode) {
