@@ -25,12 +25,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +78,8 @@ import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.repository.DashboardSnapshot
+import com.finsure.mobile.feature.transactions.QuickAddSheet
+import com.finsure.mobile.feature.transactions.QuickAddViewModel
 import com.finsure.mobile.navigation.Routes
 
 @Composable
@@ -85,13 +90,22 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onNavigate: (String) -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
+    quickAddViewModel: QuickAddViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val quickAddState by quickAddViewModel.uiState.collectAsStateWithLifecycle()
+    val savedVersion by quickAddViewModel.savedVersion.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val animateEntrance = !state.hasPlayedEntrance
+    var showQuickAdd by rememberSaveable { mutableStateOf(false) }
 
     RefreshOnResume { viewModel.refresh() }
+
+    // A saved manual transaction changes balances, spend and net worth: refresh once.
+    LaunchedEffect(savedVersion) {
+        if (savedVersion > 0) viewModel.refresh(initial = false)
+    }
 
     LaunchedEffect(state.snapshot != null) {
         if (state.snapshot != null && !state.hasPlayedEntrance) {
@@ -281,7 +295,33 @@ fun DashboardScreen(
                     }
                 }
             }
+
+            FloatingActionButton(
+                onClick = {
+                    haptics.mediumTap()
+                    quickAddViewModel.clearError()
+                    showQuickAdd = true
+                },
+                containerColor = colors.brandPrimary,
+                contentColor = colors.brandOnPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 96.dp),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "Add transaction")
+            }
         }
+    }
+
+    if (showQuickAdd) {
+        QuickAddSheet(
+            accounts = quickAddState.accounts,
+            categories = emptyList(),
+            isSubmitting = quickAddState.isSubmitting,
+            errorMessage = quickAddState.errorMessage,
+            onDismiss = { showQuickAdd = false },
+            onSubmit = { quickAddViewModel.submit(it) { showQuickAdd = false } },
+        )
     }
 }
 
