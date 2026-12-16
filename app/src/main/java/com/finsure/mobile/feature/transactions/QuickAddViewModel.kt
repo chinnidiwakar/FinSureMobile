@@ -44,7 +44,7 @@ class QuickAddViewModel @Inject constructor(
 
     fun loadAccounts() {
         viewModelScope.launch {
-            holdingsRepository.list().fold(
+            holdingsRepository.accounts().fold(
                 onSuccess = { holdings ->
                     _uiState.update {
                         it.copy(

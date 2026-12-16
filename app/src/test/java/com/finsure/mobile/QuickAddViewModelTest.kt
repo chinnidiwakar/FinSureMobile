@@ -87,6 +87,9 @@ class QuickAddViewModelTest {
         assertEquals(2, state.accounts.size)
         assertTrue(state.accounts.first { it.id == "w-cash" }.isWallet)
         assertFalse(state.accounts.first { it.id == "a-hdfc" }.isWallet)
+        // Only real accounts: the backend keeps investments and FDs off this list
+        // when accounts_only is set, so the picker can't offer "HDFC Gold" as a source.
+        assertEquals("/v1/holdings?accounts_only=true", server.takeRequest().path)
     }
 
     @Test

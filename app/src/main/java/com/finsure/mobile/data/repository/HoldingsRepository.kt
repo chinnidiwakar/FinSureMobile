@@ -19,6 +19,11 @@ class HoldingsRepository @Inject constructor(
         api.getHoldings(accountsOnly = false)
     }
 
+    /** Bank accounts, cards and wallets only — the things a transaction can post against. */
+    suspend fun accounts(): Result<List<HoldingDto>> = safeApiCall {
+        api.getHoldings(accountsOnly = true)
+    }
+
     suspend fun create(
         holdingType: String,
         nickname: String,
