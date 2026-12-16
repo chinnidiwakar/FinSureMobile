@@ -21,3 +21,6 @@
 -keepclassmembers,allowshrinking,allowobfuscation interface * {
     @retrofit2.http.* <methods>;
 }
+
+# Google Tink (security-crypto) compile-only annotations
+-dontwarn com.google.errorprone.annotations.**

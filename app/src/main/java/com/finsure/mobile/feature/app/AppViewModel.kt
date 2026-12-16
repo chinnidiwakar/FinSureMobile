@@ -123,8 +123,18 @@ class AppViewModel @Inject constructor(
         if (_gate.value is AuthGate.Login) return
         handlingUnauthorized = true
         viewModelScope.launch {
-            authRepository.clearExpiredSession()
-            _gate.value = AuthGate.Login(reason = "Your session expired. Please sign in again.")
+            when (val renewed = authRepository.trySilentReLogin()) {
+                is SessionState.Authenticated -> {
+                    _gate.value = AuthGate.Authenticated(renewed.person)
+                }
+                SessionState.Unreachable -> {
+                    _gate.value = AuthGate.Unreachable
+                }
+                SessionState.Unauthenticated -> {
+                    authRepository.clearExpiredSession()
+                    _gate.value = AuthGate.Login(reason = "Your session expired. Please sign in again.")
+                }
+            }
             handlingUnauthorized = false
         }
     }
