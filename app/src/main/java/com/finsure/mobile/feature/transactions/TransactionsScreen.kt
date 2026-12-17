@@ -247,6 +247,18 @@ fun TransactionsScreen(
                                             selectedId = txn.id
                                         },
                                     )
+                                    // Only rows the backend marks as a retryable ingest failure.
+                                    txn.retryEventId?.let { eventId ->
+                                        TextButton(
+                                            onClick = {
+                                                haptics.selection()
+                                                viewModel.retryEvent(txn.id, eventId)
+                                            },
+                                            enabled = state.savingTxnId != txn.id,
+                                        ) {
+                                            Text("Retry ingest", style = FinLabelSmall)
+                                        }
+                                    }
                                     if (txn.id != dayTransactions.last().id) {
                                         HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
                                     }

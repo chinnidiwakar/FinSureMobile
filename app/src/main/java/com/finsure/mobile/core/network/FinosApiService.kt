@@ -28,6 +28,10 @@ import com.finsure.mobile.data.model.RecurringListDto
 import com.finsure.mobile.data.model.RecurringSeriesDto
 import com.finsure.mobile.data.model.RecurringVerdictRequest
 import com.finsure.mobile.data.model.SpendSummaryDto
+import com.finsure.mobile.data.model.SmsIngestRequest
+import com.finsure.mobile.data.model.SmsIngestResultDto
+import com.finsure.mobile.data.model.SmsSendersDto
+import com.finsure.mobile.data.model.SmsTokenDto
 import com.finsure.mobile.data.model.StatementSecretsStatusDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.model.UpdateCategoryRequest
@@ -37,6 +41,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -214,7 +219,6 @@ interface FinosApiService {
     suspend fun deleteConnection(@Path("id") id: String): JsonElement
 
     // ── Statement Secrets ───────────────────────────────────────────────────
-
     @GET("/v1/statement-secrets/")
     suspend fun getStatementSecretsStatus(): StatementSecretsStatusDto
 
@@ -223,4 +227,22 @@ interface FinosApiService {
 
     @DELETE("/v1/statement-secrets/dob")
     suspend fun clearStatementDob(): Response<Unit>
+
+    // ── SMS ingest ──────────────────────────────────────────────────────────
+
+    /** The per-person ingest key, minted lazily by the backend. Never hardcoded in the app. */
+    @GET("/v1/ingest/sms/token")
+    suspend fun getSmsIngestToken(): SmsTokenDto
+
+    @GET("/v1/ingest/sms/senders")
+    suspend fun getSmsSenders(@Header("X-API-Key") apiKey: String): SmsSendersDto
+
+    @POST("/v1/ingest/sms")
+    suspend fun ingestSms(
+        @Header("X-API-Key") apiKey: String,
+        @Body request: SmsIngestRequest,
+    ): SmsIngestResultDto
+
+    @POST("/v1/ingest/events/{eventId}/retry")
+    suspend fun retryIngestEvent(@Path("eventId") eventId: String): JsonElement
 }

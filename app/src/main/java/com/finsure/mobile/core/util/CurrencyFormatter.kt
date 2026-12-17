@@ -2,6 +2,7 @@ package com.finsure.mobile.core.util
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -80,4 +81,11 @@ object CurrencyFormatter {
             isoDate
         }
     }
+
+    /** Inbox millis → the backend's ISO 8601 `received_at` (local time, no zone). */
+    fun formatIngestTimestamp(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDateTime()
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.US))
 }

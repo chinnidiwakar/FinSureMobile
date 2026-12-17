@@ -223,6 +223,8 @@ data class TransactionDto(
     @SerialName("is_pending") val isPending: Boolean = false,
     @SerialName("observation_count") val observationCount: Int = 1,
     @SerialName("needs_review") val needsReview: Boolean = false,
+    /** Set when this row came from an ingest event that can be retried from Activity. */
+    @SerialName("retry_event_id") val retryEventId: String? = null,
 ) {
     val displayName: String
         get() = merchantClean?.takeIf { it.isNotBlank() } ?: descriptionRaw.ifBlank { "Unknown transaction" }
@@ -608,4 +610,32 @@ data class ApplyCategorizationResultDto(
     @SerialName("llm_applied") val llmApplied: Int = 0,
     @SerialName("total_updated") val totalUpdated: Int = 0,
     @SerialName("llm_skipped_reason") val llmSkippedReason: String? = null,
+)
+
+// ── SMS ingest ──────────────────────────────────────────────────────────────
+
+@Serializable
+data class SmsTokenDto(val token: String)
+
+@Serializable
+data class SmsSenderPatternDto(
+    val pattern: String,
+    val provider: String = "",
+    val kind: String = "bank",
+)
+
+@Serializable
+data class SmsSendersDto(val senders: List<SmsSenderPatternDto> = emptyList())
+
+@Serializable
+data class SmsIngestRequest(
+    val body: String,
+    val sender: String,
+    @SerialName("received_at") val receivedAt: String,
+)
+
+@Serializable
+data class SmsIngestResultDto(
+    val status: String = "skipped",
+    val id: String? = null,
 )

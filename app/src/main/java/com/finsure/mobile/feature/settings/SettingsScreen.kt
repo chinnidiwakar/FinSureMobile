@@ -1,5 +1,9 @@
 package com.finsure.mobile.feature.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +36,7 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +53,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,15 +64,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.content.ContextCompat
 import com.finsure.mobile.BuildConfig
 import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.haptics.LocalHapticEngine
+import com.finsure.mobile.core.sms.readRecentInbox
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinBodyLarge
 import com.finsure.mobile.core.designsystem.FinBodyMedium
@@ -107,6 +116,8 @@ fun SettingsScreen(
     var showDobSheet by rememberSaveable { mutableStateOf(false) }
     var showServerDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { viewModel.loadSmsSenderCount() }
 
     val activeConns = state.providers.sumOf { it.connections.size }
     val host = serverUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
@@ -401,6 +412,43 @@ fun SettingsScreen(
                         title = "Category Rules",
                         subtitle = "${state.rules.size} rule(s) active",
                         onClick = onOpenCategoryRules,
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    val context = LocalContext.current
+                    val smsPermission = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission(),
+                    ) { granted ->
+                        if (granted) viewModel.retryRecentSms(readRecentInbox(context, days = 7))
+                    }
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Sms,
+                        title = "Retry last 7 days SMS",
+                        subtitle = when {
+                            state.isRetryingSms -> "Sending…"
+                            state.feedbackMessage != null -> state.feedbackMessage!!
+                            else -> "Re-send your bank SMS to FinOS (${state.smsSenderCount} sender patterns)"
+                        },
+                        onClick = {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                viewModel.retryRecentSms(readRecentInbox(context, days = 7))
+                            } else {
+                                smsPermission.launch(Manifest.permission.READ_SMS)
+                            }
+                        },
+                    )
+                    // The ask, in plain words, right where the permission is requested.
+                    Text(
+                        "FinOS reads only your bank SMS, only when you tap this, and forwards them to your own server.",
+                        style = FinLabelSmall,
+                        color = colors.textMuted,
+                        modifier = Modifier.padding(top = 4.dp, start = 4.dp),
                     )
                 }
             }

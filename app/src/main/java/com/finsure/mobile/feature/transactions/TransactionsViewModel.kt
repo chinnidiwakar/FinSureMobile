@@ -6,6 +6,7 @@ import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.repository.CategoriesRepository
 import com.finsure.mobile.data.repository.PreferencesRepository
+import com.finsure.mobile.data.repository.SmsIngestRepository
 import com.finsure.mobile.data.repository.TransactionsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -67,6 +68,7 @@ class TransactionsViewModel @Inject constructor(
     private val repository: TransactionsRepository,
     private val categoriesRepository: CategoriesRepository,
     private val preferences: PreferencesRepository,
+    private val smsIngest: SmsIngestRepository,
 ) : ViewModel() {
 
     private companion object {
@@ -287,6 +289,31 @@ class TransactionsViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update { s -> s.copy(savingTxnId = null, actionError = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun retryEvent(id: String, eventId: String) {
+        val previous = _uiState.value.items.firstOrNull { it.id == id }?.retryEventId
+        _uiState.update { s ->
+            s.copy(
+                items = s.items.map { if (it.id == id) it.copy(retryEventId = null) else it },
+                savingTxnId = id,
+                actionError = null,
+            )
+        }
+        viewModelScope.launch {
+            smsIngest.retryEvent(eventId).fold(
+                onSuccess = { _uiState.update { it.copy(savingTxnId = null) }; refresh() },
+                onFailure = { err ->
+                    _uiState.update { s ->
+                        s.copy(
+                            items = s.items.map { if (it.id == id) it.copy(retryEventId = previous) else it },
+                            savingTxnId = null,
+                            actionError = err.userMessage(),
+                        )
+                    }
                 },
             )
         }
