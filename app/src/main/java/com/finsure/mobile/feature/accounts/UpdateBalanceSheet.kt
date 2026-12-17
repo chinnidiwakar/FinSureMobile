@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -52,7 +54,7 @@ fun UpdateBalanceSheet(
     isSaving: Boolean,
     errorMessage: String?,
     onDismiss: () -> Unit,
-    onSave: (value: String, asOfDate: String) -> Unit,
+    onSave: (value: String, asOfDate: String, logDifference: Boolean) -> Unit,
     onAutoValue: () -> Unit,
 ) {
     val colors = FinTheme.colors
@@ -65,6 +67,14 @@ fun UpdateBalanceSheet(
     }
     var asOfDate by remember(holding.id) { mutableStateOf(LocalDate.now().toString()) }
     var localError by remember { mutableStateOf<String?>(null) }
+    var logDifference by remember(holding.id) { mutableStateOf(false) }
+
+    // Only a wallet can be reconciled: its balance moves with manual transactions.
+    val difference = if (holding.holdingType == "wallet") {
+        reconcile(holding.currentBalance ?: 0.0, value.trim().toDoubleOrNull() ?: 0.0)
+    } else {
+        null
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -129,6 +139,29 @@ fun UpdateBalanceSheet(
                 Text(shownError, style = FinBodyMedium, color = colors.loss)
             }
 
+            if (difference != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Log difference as unlogged spend",
+                            style = FinBodyMedium,
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            "${CurrencyFormatter.formatInr(difference.amount, showPlusSign = false)} will be recorded as " +
+                                if (difference.delta < 0) "an expense" else "income",
+                            style = FinLabelSmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+                    Switch(
+                        checked = logDifference,
+                        onCheckedChange = { logDifference = it },
+                        enabled = !isSaving,
+                    )
+                }
+            }
+
             Button(
                 onClick = {
                     val parsed = value.trim().toDoubleOrNull()
@@ -136,7 +169,7 @@ fun UpdateBalanceSheet(
                         parsed == null || parsed < 0.0 -> localError = "Enter a valid balance"
                         runCatching { LocalDate.parse(asOfDate.trim()) }.isFailure ->
                             localError = "Date must be YYYY-MM-DD"
-                        else -> onSave(value.trim(), asOfDate.trim())
+                        else -> onSave(value.trim(), asOfDate.trim(), logDifference && difference != null)
                     }
                 },
                 enabled = !isSaving,

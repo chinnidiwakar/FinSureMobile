@@ -3,10 +3,12 @@ package com.finsure.mobile.feature.accounts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.finsure.mobile.core.network.userMessage
+import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.HoldingUpdateRequest
 import com.finsure.mobile.data.repository.HoldingsRepository
 import com.finsure.mobile.data.repository.PreferencesRepository
+import com.finsure.mobile.data.repository.TransactionsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlin.math.abs
 import javax.inject.Inject
 
 private val GROUP_ORDER = listOf(
@@ -46,6 +49,7 @@ data class AccountsUiState(
 class AccountsViewModel @Inject constructor(
     private val repository: HoldingsRepository,
     private val preferences: PreferencesRepository,
+    private val transactionsRepository: TransactionsRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AccountsUiState())
@@ -158,7 +162,13 @@ class AccountsViewModel @Inject constructor(
         }
     }
 
-    fun updateBalance(id: String, valueText: String, asOfDate: String, onSuccess: () -> Unit) {
+    fun updateBalance(
+        id: String,
+        valueText: String,
+        asOfDate: String,
+        logDifference: Boolean = false,
+        onSuccess: () -> Unit,
+    ) {
         val value = valueText.trim().toDoubleOrNull()
         if (value == null || value < 0.0) {
             _uiState.update { it.copy(actionError = "Enter a valid balance") }
@@ -169,18 +179,32 @@ class AccountsViewModel @Inject constructor(
             _uiState.update { it.copy(actionError = "Date must be YYYY-MM-DD") }
             return
         }
+        val holding = _uiState.value.find(id) ?: return
         _uiState.update { it.copy(isSaving = true, actionError = null) }
         viewModelScope.launch {
-            repository.addValuation(id, value, asOf).fold(
-                onSuccess = {
-                    _uiState.update { it.copy(isSaving = false) }
-                    refresh()
-                    onSuccess()
-                },
-                onFailure = { err ->
-                    _uiState.update { it.copy(isSaving = false, actionError = err.userMessage()) }
-                },
+            val outcome = reconcileWalletBalance(
+                transactions = transactionsRepository,
+                holdings = repository,
+                accountId = id,
+                currentBalance = holding.balance,
+                enteredBalance = value,
+                asOfDate = asOf ?: LocalDate.now().toString(),
+                logDifference = logDifference,
             )
+            val logged = outcome.loggedDelta
+            _uiState.update {
+                it.copy(
+                    isSaving = false,
+                    notice = logged?.let { delta ->
+                        "Recorded ${CurrencyFormatter.formatInr(abs(delta))} as " +
+                            if (delta < 0) "unlogged spend." else "unlogged income."
+                    },
+                    // A failed log must not look like a lost balance: say both things.
+                    actionError = outcome.logError ?: outcome.saveError,
+                )
+            }
+            refresh()
+            if (outcome.saveError == null) onSuccess()
         }
     }
 

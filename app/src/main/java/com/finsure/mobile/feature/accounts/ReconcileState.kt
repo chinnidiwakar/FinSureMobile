@@ -1,5 +1,9 @@
 package com.finsure.mobile.feature.accounts
 
+import com.finsure.mobile.core.network.userMessage
+import com.finsure.mobile.data.model.ManualTransactionRequest
+import com.finsure.mobile.data.repository.HoldingsRepository
+import com.finsure.mobile.data.repository.TransactionsRepository
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -30,4 +34,52 @@ fun reconcile(currentBalance: Double, enteredBalance: Double): ReconcileResult? 
         direction = if (signed < 0) "debit" else "credit",
         description = if (signed < 0) "Unlogged Cash/UPI Lite Spend" else "Unlogged Cash/UPI Lite Income",
     )
+}
+
+/** What happened when a wallet balance was reconciled: each part can fail on its own. */
+data class ReconcileOutcome(
+    val loggedDelta: Double? = null,
+    val logError: String? = null,
+    val saveError: String? = null,
+)
+
+/**
+ * Logs the unlogged difference (if asked) and then pins the wallet balance to [enteredBalance].
+ *
+ * Order matters: `POST /v1/transactions` already moves a wallet by the transaction amount
+ * on the backend, so logging first and pinning second leaves the wallet exactly at the
+ * entered balance. Pinning first would have the transaction move it away again.
+ *
+ * A failed log never loses the balance: it is reported in [ReconcileOutcome.logError]
+ * while the pin still runs.
+ */
+suspend fun reconcileWalletBalance(
+    transactions: TransactionsRepository,
+    holdings: HoldingsRepository,
+    accountId: String,
+    currentBalance: Double,
+    enteredBalance: Double,
+    asOfDate: String,
+    logDifference: Boolean,
+): ReconcileOutcome {
+    val difference = if (logDifference) reconcile(currentBalance, enteredBalance) else null
+    var logError: String? = null
+    var loggedDelta: Double? = null
+    if (difference != null) {
+        transactions.create(
+            ManualTransactionRequest(
+                accountId = accountId,
+                txnDate = asOfDate,
+                amount = difference.amount,
+                direction = difference.direction,
+                description = difference.description,
+            ),
+        ).fold(
+            onSuccess = { loggedDelta = difference.delta },
+            onFailure = { logError = it.userMessage() },
+        )
+    }
+    val saveError = holdings.addValuation(accountId, enteredBalance, asOfDate)
+        .exceptionOrNull()?.userMessage()
+    return ReconcileOutcome(loggedDelta = loggedDelta, logError = logError, saveError = saveError)
 }

@@ -277,8 +277,8 @@ fun AccountsScreen(
                 balanceId = null
                 viewModel.clearActionError()
             },
-            onSave = { value, asOf ->
-                viewModel.updateBalance(balanceHolding.id, value, asOf) {
+            onSave = { value, asOf, logDifference ->
+                viewModel.updateBalance(balanceHolding.id, value, asOf, logDifference) {
                     haptics.success()
                     balanceId = null
                 }
