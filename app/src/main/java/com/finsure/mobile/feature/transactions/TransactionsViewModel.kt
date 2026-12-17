@@ -272,6 +272,26 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    fun deleteManual(id: String) {
+        _uiState.update { it.copy(savingTxnId = id, actionError = null) }
+        viewModelScope.launch {
+            repository.delete(id).fold(
+                onSuccess = {
+                    _uiState.update { s ->
+                        s.copy(
+                            items = s.items.filterNot { it.id == id },
+                            total = (s.total - 1).coerceAtLeast(0),
+                            savingTxnId = null,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update { s -> s.copy(savingTxnId = null, actionError = err.userMessage()) }
+                },
+            )
+        }
+    }
+
     fun clearActionError() {
         _uiState.update { it.copy(actionError = null) }
     }

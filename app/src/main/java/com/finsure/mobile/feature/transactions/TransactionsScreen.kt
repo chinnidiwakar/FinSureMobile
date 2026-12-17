@@ -317,6 +317,16 @@ fun TransactionsScreen(
                 haptics.success()
                 viewModel.setNotes(selected.id, notes)
             },
+            // The backend only deletes manual rows; offering it otherwise is a guaranteed 4xx.
+            onDelete = if (selected.source == "manual") {
+                {
+                    haptics.warning()
+                    viewModel.deleteManual(selected.id)
+                    selectedId = null
+                }
+            } else {
+                null
+            },
         )
     }
 }

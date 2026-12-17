@@ -26,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,8 +65,10 @@ fun TransactionDetailSheet(
     onDismiss: () -> Unit,
     onSaveCategory: (String) -> Unit,
     onSaveNotes: (String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     val colors = FinTheme.colors
+    var confirmDelete by remember(transaction.id) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -224,6 +227,59 @@ fun TransactionDetailSheet(
                     .height(46.dp),
             ) {
                 Text("Save note", style = FinBodyLarge)
+            }
+
+            if (onDelete != null) {
+                HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
+                if (confirmDelete) {
+                    Text(
+                        if (transaction.txnType == "transfer") {
+                            "Delete? This removes only this leg; delete the paired one separately."
+                        } else {
+                            "Delete? This can't be undone."
+                        },
+                        style = FinBodyMedium,
+                        color = colors.loss,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(FinSpacing.sm)) {
+                        OutlinedButton(
+                            onClick = { confirmDelete = false },
+                            enabled = !isSaving,
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp),
+                        ) {
+                            Text("Cancel", style = FinBodyLarge)
+                        }
+                        Button(
+                            onClick = onDelete,
+                            enabled = !isSaving,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.loss,
+                                contentColor = colors.brandOnPrimary,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp),
+                        ) {
+                            Text("Delete", style = FinBodyLarge)
+                        }
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { confirmDelete = true },
+                        enabled = !isSaving,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.loss),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
+                    ) {
+                        Text("Delete transaction", style = FinBodyLarge)
+                    }
+                }
             }
         }
     }
