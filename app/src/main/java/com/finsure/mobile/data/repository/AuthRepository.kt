@@ -1,0 +1,122 @@
+package com.finsure.mobile.data.repository
+
+import com.finsure.mobile.core.network.FinosApiService
+import com.finsure.mobile.core.network.PersistentCookieJar
+import com.finsure.mobile.core.network.SecureCredentialStore
+import com.finsure.mobile.core.network.SessionPreferences
+import com.finsure.mobile.data.model.LoginRequest
+import com.finsure.mobile.data.model.PersonInfo
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import retrofit2.HttpException
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+sealed interface SessionState {
+    data class Authenticated(val person: PersonInfo) : SessionState
+    data object Unauthenticated : SessionState
+    data object Unreachable : SessionState
+}
+
+@Singleton
+class AuthRepository @Inject constructor(
+    private val api: FinosApiService,
+    private val cookieJar: PersistentCookieJar,
+    private val prefs: SessionPreferences,
+    private val credentialStore: SecureCredentialStore,
+    private val json: Json,
+) {
+    val serverUrlFlow: Flow<String> = prefs.serverUrlFlow
+    val serverUrlState: StateFlow<String> = prefs.serverUrlState
+    val hasSignedInFlow: Flow<Boolean> = prefs.hasSignedInFlow
+
+    /**
+     * Checks `/v1/auth/me`. When the backend's 24h idle Redis session has expired
+     * (`null` body or `401`), silently re-authenticates using Keystore-encrypted
+     * credentials so the user stays logged in across days/restarts.
+     */
+    suspend fun checkExistingSession(): SessionState = try {
+        val element = api.me()
+        if (element is JsonNull) {
+            trySilentReLogin()
+        } else {
+            SessionState.Authenticated(json.decodeFromJsonElement(PersonInfo.serializer(), element))
+        }
+    } catch (e: HttpException) {
+        if (e.code() == 401) trySilentReLogin() else SessionState.Unreachable
+    } catch (_: IOException) {
+        SessionState.Unreachable
+    } catch (_: Exception) {
+        trySilentReLogin()
+    }
+
+    suspend fun trySilentReLogin(): SessionState {
+        val creds = credentialStore.load() ?: return SessionState.Unauthenticated
+        val currentServer = prefs.currentServerUrl()
+        if (creds.serverUrl != currentServer) return SessionState.Unauthenticated
+
+        return try {
+            val person = api.login(LoginRequest(email = creds.email, password = creds.password))
+            prefs.setHasSignedIn(true)
+            SessionState.Authenticated(person)
+        } catch (e: HttpException) {
+            if (e.code() == 401 || e.code() == 403) {
+                credentialStore.clear()
+                SessionState.Unauthenticated
+            } else {
+                SessionState.Unreachable
+            }
+        } catch (_: IOException) {
+            SessionState.Unreachable
+        } catch (_: Exception) {
+            SessionState.Unauthenticated
+        }
+    }
+
+    suspend fun login(
+        serverUrl: String,
+        email: String,
+        password: String,
+    ): Result<PersonInfo> {
+        val normalized = SessionPreferences.sanitizeServerUrl(serverUrl)
+            ?: return Result.failure(IllegalArgumentException("Enter a valid server URL (https://… or http://…)"))
+        return runCatching {
+            prefs.saveServerUrl(normalized)
+            val person = api.login(LoginRequest(email = email.trim(), password = password))
+            prefs.setHasSignedIn(true)
+            credentialStore.save(normalized, email.trim(), password)
+            person
+        }
+    }
+
+    suspend fun logout() {
+        runCatching { api.logout() }
+        credentialStore.clear()
+        cookieJar.clear()
+        prefs.clearSession()
+        prefs.setHasSignedIn(false)
+    }
+
+    /**
+     * Points the client at a different FinOS instance. Host-scoped cookies make the old
+     * session unusable, so the user is signed out and sent back to login.
+     */
+    suspend fun switchServer(serverUrl: String): Boolean {
+        if (!prefs.saveServerUrl(serverUrl)) return false
+        credentialStore.clear()
+        cookieJar.clear()
+        prefs.clearForServerSwitch()
+        return true
+    }
+
+    /** Drops local auth state after an unrecoverable 401 without calling the API. */
+    suspend fun clearExpiredSession() {
+        credentialStore.clear()
+        cookieJar.clear()
+        prefs.clearSession()
+    }
+}

@@ -1,0 +1,195 @@
+package com.finsure.mobile.core.designsystem
+
+import android.os.Build
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.ArrowDropUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.finsure.mobile.core.util.CurrencyFormatter
+
+/**
+ * Applies a smooth pro blur over sensitive numbers without changing layout bounds,
+ * preventing any UI shifting when toggling privacy mode.
+ */
+fun Modifier.privacyBlur(
+    isMasked: Boolean,
+    blurRadius: Dp = 10.dp,
+): Modifier = composed {
+    val animatedRadius by animateDpAsState(
+        targetValue = if (isMasked) blurRadius else 0.dp,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        label = "privacyBlur",
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (animatedRadius > 0.2.dp) {
+            this.blur(radius = animatedRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+        } else {
+            this
+        }
+    } else {
+        val fallbackAlpha = if (isMasked) 0.92f else 0f
+        val maskColor = FinTheme.colors.surfaceTertiary
+        this.drawWithContent {
+            drawContent()
+            if (fallbackAlpha > 0f) {
+                drawRoundRect(
+                    color = maskColor.copy(alpha = fallbackAlpha),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun FinAmountText(
+    amount: Double,
+    isMasked: Boolean,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = FinTheme.colors.textPrimary,
+    showDecimals: Boolean = false,
+    showPlusSign: Boolean = false,
+) {
+    val displayText = CurrencyFormatter.formatInr(
+        amount = amount,
+        showDecimals = showDecimals,
+        showPlusSign = showPlusSign,
+    )
+    val spokenText = if (isMasked) "Balance hidden" else displayText
+    Text(
+        text = displayText,
+        style = style,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .privacyBlur(isMasked)
+            // When masked the visible text is still the real figure: replace semantics entirely
+            // so TalkBack never reads the balance aloud. Otherwise leave the text as-is.
+            .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spokenText } else Modifier),
+    )
+}
+
+@Composable
+fun DeltaPill(
+    deltaAmount: Double?,
+    deltaPercent: Double?,
+    isMasked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = FinTheme.colors
+    val isPositive = (deltaAmount ?: deltaPercent ?: 0.0) >= 0.0
+    val fg = if (isPositive) colors.gain else colors.loss
+    val bg = if (isPositive) colors.gainSubtle else colors.lossSubtle
+
+    val text = buildString {
+        if (deltaAmount != null) {
+            append(CurrencyFormatter.formatInr(deltaAmount, showPlusSign = true))
+        }
+        if (deltaPercent != null) {
+            if (deltaAmount != null) append(" (")
+            append(CurrencyFormatter.formatPercent(deltaPercent))
+            if (deltaAmount != null) append(")")
+        }
+    }
+
+    val spoken = if (isMasked) {
+        "Change hidden"
+    } else {
+        val dir = if (isPositive) "Up" else "Down"
+        "$dir $text"
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spoken } else Modifier),
+    ) {
+        Icon(
+            imageVector = if (isPositive) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = text,
+            style = FinLabelSmall,
+            color = fg,
+            maxLines = 1,
+            modifier = Modifier.privacyBlur(isMasked, blurRadius = 7.dp),
+        )
+    }
+}
+
+@Composable
+fun FinShimmerBox(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 12.dp,
+) {
+    val colors = FinTheme.colors
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val shift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "shimmerShift",
+    )
+    val brush = Brush.linearGradient(
+        colors = listOf(
+            colors.surfaceSecondary,
+            colors.surfaceTertiary,
+            colors.surfaceSecondary,
+        ),
+        start = Offset(shift - 300f, 0f),
+        end = Offset(shift, 200f),
+    )
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(brush),
+    )
+}

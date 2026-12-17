@@ -1,0 +1,151 @@
+package com.finsure.mobile.feature.app
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.finsure.mobile.core.haptics.HapticIntensity
+import com.finsure.mobile.core.network.SessionPreferences
+import com.finsure.mobile.core.session.SessionEvent
+import com.finsure.mobile.core.session.SessionEventBus
+import com.finsure.mobile.data.model.PersonInfo
+import com.finsure.mobile.data.repository.AuthRepository
+import com.finsure.mobile.data.repository.PreferencesRepository
+import com.finsure.mobile.data.repository.SessionState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed interface AuthGate {
+    data object Checking : AuthGate
+    data class Login(val reason: String? = null) : AuthGate
+    data object Unreachable : AuthGate
+    data class Authenticated(val person: PersonInfo) : AuthGate
+}
+
+@HiltViewModel
+class AppViewModel @Inject constructor(
+    private val authRepository: AuthRepository,
+    private val preferences: SessionPreferences,
+    private val preferencesRepository: PreferencesRepository,
+    private val sessionEventBus: SessionEventBus,
+) : ViewModel() {
+
+    private val _gate = MutableStateFlow<AuthGate>(AuthGate.Checking)
+    val gate: StateFlow<AuthGate> = _gate.asStateFlow()
+
+    val serverUrl: StateFlow<String> = authRepository.serverUrlState
+
+    val isDarkTheme: StateFlow<Boolean?> = preferences.isDarkThemeFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
+
+    val isAmoledTheme: StateFlow<Boolean> = preferences.isAmoledThemeFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
+    val isScreenPrivacyEnabled: StateFlow<Boolean> = preferences.isScreenPrivacyFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
+    val isHapticsEnabled: StateFlow<Boolean> = preferencesRepository.isHapticsEnabledFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
+    val hapticIntensity: StateFlow<HapticIntensity> = preferencesRepository.hapticIntensityFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = HapticIntensity.BALANCED,
+    )
+
+    private var isChecking = false
+    private var handlingUnauthorized = false
+
+    init {
+        viewModelScope.launch {
+            sessionEventBus.events.collect { event ->
+                if (event is SessionEvent.Unauthorized) {
+                    handleUnauthorized()
+                }
+            }
+        }
+        checkSession()
+    }
+
+    fun checkSession() {
+        if (isChecking) return
+        isChecking = true
+        _gate.value = AuthGate.Checking
+        viewModelScope.launch {
+            when (val state = authRepository.checkExistingSession()) {
+                is SessionState.Authenticated -> _gate.value = AuthGate.Authenticated(state.person)
+                SessionState.Unauthenticated -> _gate.value = AuthGate.Login()
+                SessionState.Unreachable -> _gate.value = AuthGate.Unreachable
+            }
+            isChecking = false
+        }
+    }
+
+    fun onLoginSuccess(person: PersonInfo) {
+        _gate.value = AuthGate.Authenticated(person)
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            authRepository.logout()
+            _gate.value = AuthGate.Login()
+        }
+    }
+
+    fun changeServer(serverUrl: String) {
+        viewModelScope.launch {
+            if (authRepository.switchServer(serverUrl)) {
+                _gate.value = AuthGate.Login(reason = "Server changed. Sign in to continue.")
+            }
+        }
+    }
+
+    fun setDarkTheme(isDark: Boolean) {
+        viewModelScope.launch { preferences.setDarkTheme(isDark) }
+    }
+
+    fun setAmoledTheme(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAmoledTheme(enabled) }
+    }
+
+    fun goToLogin() {
+        _gate.value = AuthGate.Login()
+    }
+
+    private fun handleUnauthorized() {
+        if (handlingUnauthorized) return
+        if (_gate.value is AuthGate.Login) return
+        handlingUnauthorized = true
+        viewModelScope.launch {
+            when (val renewed = authRepository.trySilentReLogin()) {
+                is SessionState.Authenticated -> {
+                    _gate.value = AuthGate.Authenticated(renewed.person)
+                }
+                SessionState.Unreachable -> {
+                    _gate.value = AuthGate.Unreachable
+                }
+                SessionState.Unauthenticated -> {
+                    authRepository.clearExpiredSession()
+                    _gate.value = AuthGate.Login(reason = "Your session expired. Please sign in again.")
+                }
+            }
+            handlingUnauthorized = false
+        }
+    }
+}
