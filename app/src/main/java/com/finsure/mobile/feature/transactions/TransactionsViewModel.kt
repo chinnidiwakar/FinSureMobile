@@ -279,13 +279,10 @@ class TransactionsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.delete(id).fold(
                 onSuccess = {
-                    _uiState.update { s ->
-                        s.copy(
-                            items = s.items.filterNot { it.id == id },
-                            total = (s.total - 1).coerceAtLeast(0),
-                            savingTxnId = null,
-                        )
-                    }
+                    // Deleting a transfer leg deletes its pair too, so reload rather
+                    // than guessing how many rows left the list.
+                    _uiState.update { it.copy(savingTxnId = null) }
+                    refresh()
                 },
                 onFailure = { err ->
                     _uiState.update { s -> s.copy(savingTxnId = null, actionError = err.userMessage()) }

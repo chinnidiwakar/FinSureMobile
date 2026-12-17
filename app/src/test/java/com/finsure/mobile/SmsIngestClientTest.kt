@@ -72,13 +72,35 @@ class SmsIngestClientTest {
     }
 
     @Test
-    fun noSendersLeavesTheInboxUnread() {
+    fun otpsAndSecretsNeverLeaveThePhone() {
+        server.enqueue(MockResponse().setBody("""{"senders":[{"pattern":"hdfcbk","provider":"HDFC","kind":"bank"}]}"""))
+        server.enqueue(MockResponse().setBody("""{"status":"inserted","id":"e1"}"""))
+        val inbox = listOf(
+            InboxSms("VM-HDFCBK-S", "Rs 500 debited from a/c XX1234", 1_700_000_000_000L),
+            InboxSms("VM-HDFCBK-S", "123456 is your OTP for txn. Do not share.", 1_700_000_050_000L),
+            InboxSms("VM-HDFCBK-S", "Your verification code is 998877", 1_700_000_060_000L),
+        )
+
+        val result = runBlocking {
+            SmsIngestClient(repository).ingest(inbox, apiKey = "k-123")
+        }
+
+        assertEquals(1, result.matched) // only the debit
+        assertEquals(1, result.forwarded)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun aFailedSenderFetchUsesTheDeviceFallback() {
         server.enqueue(MockResponse().setResponseCode(401))
+        server.enqueue(MockResponse().setBody("""{"status":"inserted","id":"e1"}"""))
         val result = runBlocking {
             SmsIngestClient(repository).ingest(messages, apiKey = "bad")
         }
-        assertEquals(0, result.forwarded)
-        assertTrue(result.error != null)
+        // hdfcbk is in the fallback list, so the HDFC SMS still goes; the other one never does.
+        assertEquals(1, result.matched)
+        assertEquals(1, result.forwarded)
+        assertEquals(0, result.failed)
     }
 
     @Test
@@ -91,5 +113,38 @@ class SmsIngestClientTest {
         assertEquals(1, result.matched)
         assertEquals(0, result.forwarded)
         assertEquals(1, result.failed)
+    }
+
+    @Test
+    fun aBlankPatternNeverMatchesEverything() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"senders":[{"pattern":"","provider":"x","kind":"bank"},{"pattern":"hdfcbk","provider":"HDFC","kind":"bank"}]}""",
+            ),
+        )
+        server.enqueue(MockResponse().setBody("""{"status":"inserted","id":"e1"}"""))
+
+        val result = runBlocking {
+            SmsIngestClient(repository).ingest(messages, apiKey = "k-123")
+        }
+
+        // Only the one HDFC SMS leaves the phone; the "order shipped" one does not.
+        assertEquals(1, result.matched)
+        assertEquals(1, result.forwarded)
+        assertEquals(2, server.requestCount) // senders fetch + one post
+    }
+
+    @Test
+    fun anEmptyServerListSendsNothing() {
+        // The server answered, and it has no sender rules: that is a "no", not a "use the device list".
+        server.enqueue(MockResponse().setBody("""{"senders":[]}"""))
+
+        val result = runBlocking {
+            SmsIngestClient(repository).ingest(messages, apiKey = "k-123")
+        }
+
+        assertEquals(0, result.matched)
+        assertEquals(0, result.forwarded)
+        assertEquals(1, server.requestCount) // only the senders fetch
     }
 }

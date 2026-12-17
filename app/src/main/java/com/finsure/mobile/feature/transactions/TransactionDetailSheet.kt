@@ -234,7 +234,7 @@ fun TransactionDetailSheet(
                 if (confirmDelete) {
                     Text(
                         if (transaction.txnType == "transfer") {
-                            "Delete? This removes only this leg; delete the paired one separately."
+                            "Delete? Both legs of this transfer will be removed. This can't be undone."
                         } else {
                             "Delete? This can't be undone."
                         },

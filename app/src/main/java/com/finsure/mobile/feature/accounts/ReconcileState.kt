@@ -61,6 +61,7 @@ suspend fun reconcileWalletBalance(
     enteredBalance: Double,
     asOfDate: String,
     logDifference: Boolean,
+    latestBalanceDate: String? = null,
 ): ReconcileOutcome {
     val difference = if (logDifference) reconcile(currentBalance, enteredBalance) else null
     var logError: String? = null
@@ -79,7 +80,10 @@ suspend fun reconcileWalletBalance(
             onFailure = { logError = it.userMessage() },
         )
     }
-    val saveError = holdings.addValuation(accountId, enteredBalance, asOfDate)
+    // A pin dated before the wallet's latest balance never becomes current, so the
+    // correction would be lost: pin on the later of the two dates.
+    val pinDate = listOfNotNull(asOfDate, latestBalanceDate).max()
+    val saveError = holdings.addValuation(accountId, enteredBalance, pinDate)
         .exceptionOrNull()?.userMessage()
     return ReconcileOutcome(loggedDelta = loggedDelta, logError = logError, saveError = saveError)
 }

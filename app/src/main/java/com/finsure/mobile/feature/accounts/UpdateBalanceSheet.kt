@@ -38,11 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.designsystem.FinBodyMedium
+import com.finsure.mobile.core.designsystem.FinAmountText
 import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleMedium
-import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -52,6 +52,7 @@ import java.time.LocalDate
 fun UpdateBalanceSheet(
     holding: HoldingDto,
     isSaving: Boolean,
+    isPrivacyMasked: Boolean,
     errorMessage: String?,
     onDismiss: () -> Unit,
     onSave: (value: String, asOfDate: String, logDifference: Boolean) -> Unit,
@@ -147,9 +148,14 @@ fun UpdateBalanceSheet(
                             style = FinBodyMedium,
                             color = colors.textPrimary,
                         )
+                        FinAmountText(
+                            amount = difference.amount,
+                            isMasked = isPrivacyMasked,
+                            style = FinLabelSmall,
+                            color = colors.textSecondary,
+                        )
                         Text(
-                            "${CurrencyFormatter.formatInr(difference.amount, showPlusSign = false)} will be recorded as " +
-                                if (difference.delta < 0) "an expense" else "income",
+                            "will be recorded as " + if (difference.delta < 0) "an expense" else "income",
                             style = FinLabelSmall,
                             color = colors.textSecondary,
                         )

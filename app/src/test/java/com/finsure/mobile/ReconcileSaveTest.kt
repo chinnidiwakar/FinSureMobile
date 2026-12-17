@@ -138,4 +138,31 @@ class ReconcileSaveTest {
 
         assertNotNull(outcome.saveError)
     }
+
+    @Test
+    fun backdatedReconcileStillBecomesTheCurrentBalance() {
+        // The wallet's latest balance is 2026-12-17. A pin at an older date would never
+        // show up as the current balance, so the correction would be silently lost.
+        server.enqueue(MockResponse().setBody(createdTxn))
+        server.enqueue(MockResponse().setBody(wallet))
+
+        val outcome = runBlocking {
+            reconcileWalletBalance(
+                transactions = transactions,
+                holdings = holdings,
+                accountId = "w-cash",
+                currentBalance = 2000.0,
+                enteredBalance = 450.0,
+                asOfDate = "2026-12-10",
+                latestBalanceDate = "2026-12-17",
+                logDifference = true,
+            )
+        }
+
+        server.takeRequest() // the log
+        val pin = server.takeRequest()
+        assertEquals("/v1/holdings/w-cash/valuations", pin.path)
+        assertTrue(pin.body.readUtf8().contains("2026-12-17")) // not the older date
+        assertNull(outcome.saveError)
+    }
 }

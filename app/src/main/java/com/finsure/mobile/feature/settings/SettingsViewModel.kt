@@ -2,10 +2,11 @@ package com.finsure.mobile.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
 import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.network.userMessage
-import com.finsure.mobile.core.sms.InboxSms
 import com.finsure.mobile.core.sms.SmsIngestClient
+import com.finsure.mobile.core.sms.readRecentInbox
 import com.finsure.mobile.data.model.ApplyCategorizationResultDto
 import com.finsure.mobile.data.model.CategoryRuleDto
 import com.finsure.mobile.data.model.ProviderCardDto
@@ -16,6 +17,7 @@ import com.finsure.mobile.data.repository.SettingsRepository
 import com.finsure.mobile.data.repository.SmsIngestRepository
 import com.finsure.mobile.data.repository.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class SettingsUiState(
@@ -36,7 +39,6 @@ data class SettingsUiState(
     val busyId: String? = null,
     val isApplyingRules: Boolean = false,
     val isRetryingSms: Boolean = false,
-    val smsSenderCount: Int = 0,
     val feedbackMessage: String? = null,
     val errorMessage: String? = null,
 )
@@ -281,32 +283,27 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Counts the backend's sender patterns so the row can say what will be forwarded. */
-    fun loadSmsSenderCount() {
-        viewModelScope.launch {
-            val key = smsIngest.token().getOrNull() ?: return@launch
-            smsIngest.senderPatterns(key).onSuccess { patterns ->
-                _uiState.update { it.copy(smsSenderCount = patterns.size) }
-            }
+    fun onSmsPermissionDenied() {
+        _uiState.update {
+            it.copy(errorMessage = "SMS permission is needed to re-send bank SMS to FinOS.")
         }
     }
 
     /**
-     * Backfills the last [days] of inbox SMS. The caller owns the READ_SMS permission
-     * prompt and passes an already-read inbox; an empty list still reports honestly
-     * rather than pretending something was sent.
+     * Backfills the last 7 days of inbox SMS. The caller owns the READ_SMS permission
+     * prompt; the inbox is read here, off the main thread, only after this is called.
      */
-    fun retryRecentSms(messages: List<InboxSms>, days: Int = 7) {
-        if (_uiState.value.isRetryingSms) return
+    fun retryRecentSms(context: Context, days: Int = 7) {        if (_uiState.value.isRetryingSms) return
         _uiState.update { it.copy(isRetryingSms = true, errorMessage = null, feedbackMessage = null) }
         viewModelScope.launch {
+            val messages = withContext(Dispatchers.IO) { readRecentInbox(context, days) }
             val key = smsIngest.token().getOrElse { err ->
                 _uiState.update { it.copy(isRetryingSms = false, errorMessage = err.userMessage()) }
                 return@launch
             }
             if (messages.isEmpty()) {
                 _uiState.update {
-                    it.copy(isRetryingSms = false, feedbackMessage = "No bank SMS in the last $days days.")
+                    it.copy(isRetryingSms = false, feedbackMessage = "No SMS in the last $days days.")
                 }
                 return@launch
             }

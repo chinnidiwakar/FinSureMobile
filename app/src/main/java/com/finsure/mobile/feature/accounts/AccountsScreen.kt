@@ -272,6 +272,7 @@ fun AccountsScreen(
         UpdateBalanceSheet(
             holding = balanceHolding,
             isSaving = state.isSaving,
+            isPrivacyMasked = isMasked,
             errorMessage = state.actionError,
             onDismiss = {
                 balanceId = null

@@ -190,6 +190,7 @@ class AccountsViewModel @Inject constructor(
                 enteredBalance = value,
                 asOfDate = asOf ?: LocalDate.now().toString(),
                 logDifference = logDifference,
+                latestBalanceDate = holding.balanceAsOf,
             )
             val logged = outcome.loggedDelta
             _uiState.update {

@@ -117,7 +117,6 @@ fun SettingsScreen(
     var showServerDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { viewModel.loadSmsSenderCount() }
 
     val activeConns = state.providers.sumOf { it.connections.size }
     val host = serverUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
@@ -423,7 +422,7 @@ fun SettingsScreen(
                     val smsPermission = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestPermission(),
                     ) { granted ->
-                        if (granted) viewModel.retryRecentSms(readRecentInbox(context, days = 7))
+                        if (granted) viewModel.retryRecentSms(context) else viewModel.onSmsPermissionDenied()
                     }
                     SettingsNavRow(
                         icon = Icons.Rounded.Sms,
@@ -431,13 +430,13 @@ fun SettingsScreen(
                         subtitle = when {
                             state.isRetryingSms -> "Sending…"
                             state.feedbackMessage != null -> state.feedbackMessage!!
-                            else -> "Re-send your bank SMS to FinOS (${state.smsSenderCount} sender patterns)"
+                            else -> "Re-send your bank SMS to FinOS"
                         },
                         onClick = {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
                                 PackageManager.PERMISSION_GRANTED
                             ) {
-                                viewModel.retryRecentSms(readRecentInbox(context, days = 7))
+                                viewModel.retryRecentSms(context)
                             } else {
                                 smsPermission.launch(Manifest.permission.READ_SMS)
                             }
@@ -445,7 +444,7 @@ fun SettingsScreen(
                     )
                     // The ask, in plain words, right where the permission is requested.
                     Text(
-                        "FinOS reads only your bank SMS, only when you tap this, and forwards them to your own server.",
+                        "Reads your recent SMS on this tap only, and sends just the ones from bank senders to your own FinOS server.",
                         style = FinLabelSmall,
                         color = colors.textMuted,
                         modifier = Modifier.padding(top = 4.dp, start = 4.dp),

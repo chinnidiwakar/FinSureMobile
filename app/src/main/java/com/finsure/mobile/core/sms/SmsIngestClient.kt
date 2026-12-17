@@ -20,11 +20,18 @@ class SmsIngestClient @Inject constructor(
         "sbi", "sbicrd", "onecrd", "fedbnk",
     )
 
+    // The original app's filter: one-time codes come from bank senders too, and must
+    // never leave the phone. Kept here, not only server-side, so the secret never travels.
+    private val secretWords = listOf("password", "otp", "verification", "activation", "passcode", "osp", "netsecure")
+
     suspend fun ingest(messages: List<InboxSms>, apiKey: String): SmsBackfillResult {
+        // A blank pattern would match every sender, so it is dropped before matching.
+        // An empty *successful* answer means the server has no senders: send nothing.
+        // The device fallback is only for when the list could not be fetched at all.
         val patterns = repository.senderPatterns(apiKey).fold(
-            onSuccess = { it },
-            onFailure = { return SmsBackfillResult(error = "Could not load sender patterns") },
-        ).ifEmpty { fallbackPatterns }
+            onSuccess = { it.map { p -> p.trim() }.filter { it.isNotEmpty() } },
+            onFailure = { fallbackPatterns },
+        )
 
         var matched = 0
         var forwarded = 0
@@ -32,6 +39,8 @@ class SmsIngestClient @Inject constructor(
         for (sms in messages) {
             val sender = sms.sender.lowercase()
             if (patterns.none { sender.contains(it) }) continue
+            val body = sms.body.lowercase()
+            if (secretWords.any { body.contains(it) }) continue
             matched++
             repository.ingest(apiKey, sms.sender, sms.body, sms.dateMillis).fold(
                 onSuccess = { forwarded++ },
