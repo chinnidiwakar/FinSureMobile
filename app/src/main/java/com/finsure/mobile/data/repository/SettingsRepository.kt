@@ -6,6 +6,7 @@ import com.finsure.mobile.core.network.safeApiCall
 import com.finsure.mobile.data.model.ChangePasswordRequest
 import com.finsure.mobile.data.model.DobRequest
 import com.finsure.mobile.data.model.StatementSecretsStatusDto
+import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,11 +30,11 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setStatementDob(dobIso: String): Result<Unit> = safeApiCall {
         val resp = api.setStatementDob(DobRequest(dobIso.trim()))
-        if (!resp.isSuccessful) error("HTTP ${resp.code()}")
+        if (!resp.isSuccessful) throw HttpException(resp)
     }
 
     suspend fun clearStatementDob(): Result<Unit> = safeApiCall {
         val resp = api.clearStatementDob()
-        if (!resp.isSuccessful) error("HTTP ${resp.code()}")
+        if (!resp.isSuccessful) throw HttpException(resp)
     }
 }

@@ -84,12 +84,16 @@ class AuthRepository @Inject constructor(
     ): Result<PersonInfo> {
         val normalized = SessionPreferences.sanitizeServerUrl(serverUrl)
             ?: return Result.failure(IllegalArgumentException("Enter a valid server URL (https://… or http://…)"))
-        return runCatching {
+        return try {
             prefs.saveServerUrl(normalized)
             val person = api.login(LoginRequest(email = email.trim(), password = password))
             prefs.setHasSignedIn(true)
             credentialStore.save(normalized, email.trim(), password)
-            person
+            Result.success(person)
+        } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 

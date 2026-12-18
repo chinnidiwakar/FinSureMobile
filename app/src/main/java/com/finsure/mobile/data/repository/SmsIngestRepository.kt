@@ -19,7 +19,6 @@ import javax.inject.Singleton
 @Singleton
 class SmsIngestRepository @Inject constructor(
     private val api: FinosApiService,
-    private val transactions: TransactionsRepository,
 ) {
     // session cookie is attached by the cookie jar; the key only guards the ingest endpoints
     suspend fun token(): Result<String> = safeApiCall { api.getSmsIngestToken().token }

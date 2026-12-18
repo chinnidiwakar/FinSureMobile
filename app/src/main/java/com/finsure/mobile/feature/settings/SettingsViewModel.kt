@@ -111,7 +111,12 @@ class SettingsViewModel @Inject constructor(
                         rules = rules.getOrNull() ?: it.rules,
                         standardCategories = standard.getOrNull() ?: it.standardCategories,
                         isLoading = false,
-                        errorMessage = connections.exceptionOrNull()?.userMessage(),
+                        errorMessage = listOfNotNull(
+                            connections.exceptionOrNull(),
+                            secrets.exceptionOrNull(),
+                            rules.exceptionOrNull(),
+                            standard.exceptionOrNull(),
+                        ).firstOrNull()?.userMessage(),
                     )
                 }
             }
@@ -293,7 +298,8 @@ class SettingsViewModel @Inject constructor(
      * Backfills the last 7 days of inbox SMS. The caller owns the READ_SMS permission
      * prompt; the inbox is read here, off the main thread, only after this is called.
      */
-    fun retryRecentSms(context: Context, days: Int = 7) {        if (_uiState.value.isRetryingSms) return
+    fun retryRecentSms(context: Context, days: Int = 7) {
+        if (_uiState.value.isRetryingSms) return
         _uiState.update { it.copy(isRetryingSms = true, errorMessage = null, feedbackMessage = null) }
         viewModelScope.launch {
             val messages = withContext(Dispatchers.IO) { readRecentInbox(context, days) }

@@ -5,6 +5,7 @@ import com.finsure.mobile.core.network.safeApiCall
 import com.finsure.mobile.data.model.ApplyCategorizationResultDto
 import com.finsure.mobile.data.model.CategoryRuleCreateRequest
 import com.finsure.mobile.data.model.CategoryRuleDto
+import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -36,7 +37,7 @@ class CategoriesRepository @Inject constructor(
 
     suspend fun deleteRule(ruleId: String): Result<Unit> = safeApiCall {
         val resp = api.deleteCategoryRule(ruleId)
-        if (!resp.isSuccessful) error("HTTP ${resp.code()}")
+        if (!resp.isSuccessful) throw HttpException(resp)
     }
 
     suspend fun applyRules(useLlm: Boolean = true): Result<ApplyCategorizationResultDto> =

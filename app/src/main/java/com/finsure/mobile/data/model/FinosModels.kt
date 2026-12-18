@@ -210,8 +210,10 @@ data class TransactionDto(
     val amount: Double = 0.0,
     /** Foreign-currency card alert: original currency/value (null for INR rows). */
     @SerialName("fx_currency") val fxCurrency: String? = null,
+    @Serializable(with = FlexibleDoubleSerializer::class)
     @SerialName("fx_amount") val fxAmount: Double? = null,
     /** Settled INR, set once the statement posts the row. */
+    @Serializable(with = FlexibleDoubleSerializer::class)
     @SerialName("fx_inr_amount") val fxInrAmount: Double? = null,
     @SerialName("txn_type") val txnType: String = "standard",
     @SerialName("description_raw") val descriptionRaw: String = "",
@@ -578,7 +580,8 @@ data class AutoSyncUpdateRequest(
 
 @Serializable
 data class StatementSecretsStatusDto(
-    @SerialName("has_dob") val hasDob: Boolean = false,
+    @SerialName("dob_set") val hasDob: Boolean = false,
+    @SerialName("overrides_count") val overridesCount: Int = 0,
 )
 
 @Serializable
