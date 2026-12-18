@@ -208,6 +208,11 @@ data class TransactionDto(
     @SerialName("txn_time") val txnTime: String? = null,
     @Serializable(with = FlexibleDoubleSerializer::class)
     val amount: Double = 0.0,
+    /** Foreign-currency card alert: original currency/value (null for INR rows). */
+    @SerialName("fx_currency") val fxCurrency: String? = null,
+    @SerialName("fx_amount") val fxAmount: Double? = null,
+    /** Settled INR, set once the statement posts the row. */
+    @SerialName("fx_inr_amount") val fxInrAmount: Double? = null,
     @SerialName("txn_type") val txnType: String = "standard",
     @SerialName("description_raw") val descriptionRaw: String = "",
     @SerialName("merchant_clean") val merchantClean: String? = null,

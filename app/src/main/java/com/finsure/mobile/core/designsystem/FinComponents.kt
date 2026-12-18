@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -86,25 +87,48 @@ fun FinAmountText(
     color: Color = FinTheme.colors.textPrimary,
     showDecimals: Boolean = false,
     showPlusSign: Boolean = false,
+    /** Foreign value from a card alert; when set and [fxInrAmount] is null the
+     *  INR is not known yet and the foreign value is shown instead. */
+    fxCurrency: String? = null,
+    fxAmount: Double? = null,
+    fxInrAmount: Double? = null,
 ) {
-    val displayText = CurrencyFormatter.formatInr(
-        amount = amount,
-        showDecimals = showDecimals,
-        showPlusSign = showPlusSign,
-    )
+    val foreign = fxCurrency != null && fxAmount != null
+    val settled = fxInrAmount != null
+    val fxText = if (foreign) CurrencyFormatter.formatFx(fxAmount!!, fxCurrency!!) else null
+    val displayText = when {
+        foreign && !settled -> fxText!!
+        else -> CurrencyFormatter.formatInr(
+            amount = amount,
+            showDecimals = showDecimals,
+            showPlusSign = showPlusSign,
+        )
+    }
     val spokenText = if (isMasked) "Balance hidden" else displayText
-    Text(
-        text = displayText,
-        style = style,
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .privacyBlur(isMasked)
-            // When masked the visible text is still the real figure: replace semantics entirely
-            // so TalkBack never reads the balance aloud. Otherwise leave the text as-is.
-            .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spokenText } else Modifier),
-    )
+    Column(modifier = modifier, horizontalAlignment = Alignment.End) {
+        Text(
+            text = displayText,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .privacyBlur(isMasked)
+                // When masked the visible text is still the real figure: replace semantics entirely
+                // so TalkBack never reads the balance aloud. Otherwise leave the text as-is.
+                .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spokenText } else Modifier),
+        )
+        if (foreign && settled) {
+            Text(
+                text = "$fxText $fxCurrency",
+                style = FinLabelSmall,
+                color = FinTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.privacyBlur(isMasked),
+            )
+        }
+    }
 }
 
 @Composable

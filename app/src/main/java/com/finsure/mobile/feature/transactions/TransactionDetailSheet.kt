@@ -118,6 +118,9 @@ fun TransactionDetailSheet(
                 style = FinTitleLarge,
                 showPlusSign = transaction.isCredit,
                 color = if (transaction.isCredit) colors.gain else colors.textPrimary,
+                fxCurrency = transaction.fxCurrency,
+                fxAmount = transaction.fxAmount,
+                fxInrAmount = transaction.fxInrAmount,
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -130,6 +130,9 @@ fun TransactionRow(
             style = FinBodyLarge,
             showPlusSign = isCredit,
             color = if (excluded) flow.tint else if (isCredit) colors.gain else colors.loss,
+            fxCurrency = txn.fxCurrency,
+            fxAmount = txn.fxAmount,
+            fxInrAmount = txn.fxInrAmount,
         )
     }
 }

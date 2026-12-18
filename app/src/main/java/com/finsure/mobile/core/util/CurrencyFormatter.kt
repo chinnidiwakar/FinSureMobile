@@ -33,6 +33,21 @@ object CurrencyFormatter {
         }
     }
 
+    /**
+     * A foreign-currency value, e.g. "$25.00". Falls back to the code prefix
+     * ("USD 25.00") when the JVM has no symbol for it.
+     */
+    fun formatFx(amount: Double, currencyCode: String): String {
+        val symbol = try {
+            java.util.Currency.getInstance(currencyCode.uppercase(Locale.US)).symbol
+        } catch (_: Exception) {
+            "${currencyCode.uppercase(Locale.US)} "
+        }
+        val value = String.format(Locale.US, "%,.2f", abs(amount))
+        val sign = if (amount < 0) "\u2212" else ""
+        return "$sign$symbol$value"
+    }
+
     private fun formatIndianInteger(value: Long): String {
         val raw = value.toString()
         if (raw.length <= 3) return raw
