@@ -27,7 +27,7 @@ class SessionPreferences @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     companion object {
-        const val DEFAULT_SERVER_URL = "https://finos.chinni.uk"
+        const val DEFAULT_SERVER_URL = ""
         private val KEY_SERVER_URL = stringPreferencesKey("server_url")
         private val KEY_COOKIE_HEADER = stringPreferencesKey("cookie_header")
         private val KEY_PRIVACY_MASKED = booleanPreferencesKey("privacy_masked")

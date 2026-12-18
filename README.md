@@ -8,7 +8,7 @@ The Android client for **FinOS**, a self-hosted personal finance server. It show
 
 - Android 8.0+ (minSdk 26), built against API 35
 - JDK 17
-- A running FinOS backend (the app defaults to `https://finos.chinni.uk`; change it in Settings → FinOS Server)
+- A running FinOS backend (enter its URL on the login screen, or change it anytime in Settings → FinOS Server)
 
 ## Build
 

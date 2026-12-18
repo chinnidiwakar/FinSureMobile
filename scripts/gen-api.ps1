@@ -1,7 +1,7 @@
 # Regenerate the Kotlin API models from the FinOS OpenAPI spec.
 # Usage: ./scripts/gen-api.ps1 [-SpecUrl <url>] [-OutDir <dir>]
 param(
-    [string]$SpecUrl = $(if ($env:FINOS_OPENAPI_URL) { $env:FINOS_OPENAPI_URL } else { "https://finos.chinni.uk/api/openapi.json" }),
+    [string]$SpecUrl = $(if ($env:FINOS_OPENAPI_URL) { $env:FINOS_OPENAPI_URL } else { "http://localhost:8000/openapi.json" }),
     [string]$OutDir = "app/src/main/java/com/finsure/mobile/api"
 )
 
