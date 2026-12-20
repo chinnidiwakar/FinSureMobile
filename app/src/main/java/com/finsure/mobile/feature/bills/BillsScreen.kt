@@ -86,6 +86,7 @@ private val BILL_CATEGORIES = listOf(
     BillCategoryOption("gas", "Gas"),
     BillCategoryOption("wifi", "Wi-Fi"),
     BillCategoryOption("mobile", "Mobile"),
+    BillCategoryOption("rent", "Rent"),
     BillCategoryOption("subscription", "Subscription"),
     BillCategoryOption("other", "Other"),
 )

@@ -127,7 +127,12 @@ class BillsViewModel @Inject constructor(
                 amountDue = amount,
                 dueDate = dueDate,
                 category = category,
-                kind = if (category == "credit_card") "cc_statement" else "utility",
+                kind = when (category) {
+                    "credit_card" -> "cc_statement"
+                    "rent" -> "rent"
+                    "subscription" -> "subscription"
+                    else -> "utility"
+                },
             ).fold(
                 onSuccess = {
                     _uiState.update { it.copy(isAdding = false) }

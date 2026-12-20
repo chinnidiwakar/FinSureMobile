@@ -408,7 +408,11 @@ data class BillsSummaryDto(
 )
 
 @Serializable
-data class BillPatchRequest(val status: String)
+data class BillPatchRequest(
+    val status: String? = null,
+    val kind: String? = null,
+    val category: String? = null,
+)
 
 @Serializable
 data class BillCreateRequest(

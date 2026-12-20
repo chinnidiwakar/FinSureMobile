@@ -22,7 +22,11 @@ class BillsRepository @Inject constructor(
     suspend fun summary(): Result<BillsSummaryDto> = safeApiCall { api.getBillsSummary() }
 
     suspend fun setStatus(id: String, status: String): Result<BillDto> = safeApiCall {
-        api.patchBill(id, BillPatchRequest(status))
+        api.patchBill(id, BillPatchRequest(status = status))
+    }
+
+    suspend fun reclassify(id: String, kind: String, category: String?): Result<BillDto> = safeApiCall {
+        api.patchBill(id, BillPatchRequest(kind = kind, category = category))
     }
 
     suspend fun create(
