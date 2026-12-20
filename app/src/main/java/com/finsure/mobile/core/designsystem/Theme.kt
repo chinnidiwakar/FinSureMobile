@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.haptics.rememberHapticEngine
+import com.finsure.mobile.core.sound.LocalSoundEngine
+import com.finsure.mobile.core.sound.rememberSoundEngine
 
 object FinSpacing {
     val xs = 4.dp
@@ -48,12 +50,14 @@ fun FinSureTheme(
     amoled: Boolean = false,
     hapticsEnabled: Boolean = true,
     hapticIntensity: HapticIntensity = HapticIntensity.BALANCED,
+    soundEnabled: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val hapticEngine = rememberHapticEngine(
         enabled = hapticsEnabled,
         intensity = hapticIntensity,
     )
+    val soundEngine = rememberSoundEngine(enabled = soundEnabled)
     val reducedMotion = rememberIsReducedMotion()
     val target = when {
         !darkTheme -> LightFinColors
@@ -156,6 +160,7 @@ fun FinSureTheme(
     CompositionLocalProvider(
         LocalFinColors provides finColors,
         LocalHapticEngine provides hapticEngine,
+        LocalSoundEngine provides soundEngine,
         LocalReducedMotion provides reducedMotion,
     ) {
         MaterialTheme(

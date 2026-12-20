@@ -6,6 +6,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -129,6 +130,43 @@ fun FinAmountText(
             )
         }
     }
+}
+
+/**
+ * Living financial amount that smoothly interpolates toward real backend values
+ * on mount or when data changes, without ever continuously animating static values.
+ * Respects [LocalReducedMotion] and [privacyBlur].
+ */
+@Composable
+fun FinAnimatedAmountText(
+    amount: Double,
+    isMasked: Boolean,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = FinTheme.colors.textPrimary,
+    showDecimals: Boolean = false,
+    showPlusSign: Boolean = false,
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val animatedValue by animateFloatAsState(
+        targetValue = amount.toFloat(),
+        animationSpec = if (reducedMotion) {
+            tween(durationMillis = 0)
+        } else {
+            tween(durationMillis = FinMotion.ENTRANCE_MS + 120, easing = FinMotion.EnterEasing)
+        },
+        label = "finAnimatedAmount",
+    )
+    val displayAmount = if (reducedMotion) amount else animatedValue.toDouble()
+    FinAmountText(
+        amount = displayAmount,
+        isMasked = isMasked,
+        style = style,
+        color = color,
+        showDecimals = showDecimals,
+        showPlusSign = showPlusSign,
+        modifier = modifier,
+    )
 }
 
 @Composable

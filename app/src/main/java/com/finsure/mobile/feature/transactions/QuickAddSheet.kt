@@ -1,6 +1,15 @@
 package com.finsure.mobile.feature.transactions
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -31,11 +40,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.designsystem.FinBodyLarge
+import com.finsure.mobile.core.designsystem.FinDisplayHero
 import com.finsure.mobile.core.designsystem.FinLabelSmall
+import com.finsure.mobile.core.designsystem.FinMotion
 import com.finsure.mobile.core.designsystem.FinPillChip
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.core.designsystem.subtleShake
+import com.finsure.mobile.core.designsystem.tactilePress
+import com.finsure.mobile.core.haptics.LocalHapticEngine
+import com.finsure.mobile.core.sound.LocalSoundEngine
 
 /**
  * Bottom sheet for logging a cash / off-bank transaction. It only renders state:
@@ -57,11 +72,23 @@ fun QuickAddSheet(
     onSubmit: (QuickAddState) -> Unit,
 ) {
     val colors = FinTheme.colors
+    val haptics = LocalHapticEngine.current
+    val sound = LocalSoundEngine.current
     var state by rememberSaveable(stateSaver = QuickAddStateSaver) {
         mutableStateOf(QuickAddState())
     }
     // Keep the picker in sync once accounts arrive after the sheet opened.
     val current = state.copy(availableAccounts = accounts)
+    val modeAccent by animateColorAsState(
+        targetValue = when (current.mode) {
+            QuickAddMode.EXPENSE -> colors.loss
+            QuickAddMode.INCOME -> colors.gain
+            QuickAddMode.TRANSFER -> colors.flowTransfer
+        },
+        animationSpec = tween(FinMotion.STANDARD_MS),
+        label = "quickAddModeAccent",
+    )
+    val submitInteraction = remember { MutableInteractionSource() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -79,13 +106,27 @@ fun QuickAddSheet(
         ) {
             Text("Add transaction", style = FinTitleMedium, color = colors.textPrimary)
 
+            Text(
+                text = when (current.mode) {
+                    QuickAddMode.EXPENSE -> "−₹${current.amountInput.ifBlank { "0" }}"
+                    QuickAddMode.INCOME -> "+₹${current.amountInput.ifBlank { "0" }}"
+                    QuickAddMode.TRANSFER -> "₹${current.amountInput.ifBlank { "0" }}"
+                },
+                style = FinDisplayHero,
+                color = modeAccent,
+            )
+
             // ── Mode ────────────────────────────────────────────────────────
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 QuickAddMode.entries.forEach { mode ->
                     FinPillChip(
                         label = mode.label,
                         selected = current.mode == mode,
-                        onClick = { state = current.copy(mode = mode) },
+                        onClick = {
+                            haptics.selection()
+                            sound.selectClick()
+                            state = current.copy(mode = mode)
+                        },
                     )
                 }
             }
@@ -97,7 +138,11 @@ fun QuickAddSheet(
                 selectedId = current.fromAccountId,
                 onSelect = { state = current.copy(fromAccountId = it) },
             )
-            if (current.mode == QuickAddMode.TRANSFER) {
+            AnimatedVisibility(
+                visible = current.mode == QuickAddMode.TRANSFER,
+                enter = fadeIn(tween(FinMotion.STANDARD_MS)) + expandVertically(),
+                exit = fadeOut(tween(FinMotion.MICRO_MS)) + shrinkVertically(),
+            ) {
                 AccountChipRow(
                     label = "TO",
                     accounts = accounts.filter { it.id != current.fromAccountId },
@@ -147,20 +192,30 @@ fun QuickAddSheet(
             }
 
             if (errorMessage != null) {
-                Text(errorMessage, style = FinBodyLarge, color = colors.loss)
+                Text(
+                    text = errorMessage,
+                    style = FinBodyLarge,
+                    color = colors.loss,
+                    modifier = Modifier.subtleShake(errorMessage),
+                )
             }
 
             Button(
-                onClick = { onSubmit(current) },
+                onClick = {
+                    haptics.mediumTap()
+                    onSubmit(current)
+                },
                 enabled = !isSubmitting,
+                interactionSource = submitInteraction,
                 shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.brandPrimary,
+                    containerColor = modeAccent,
                     contentColor = colors.brandOnPrimary,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(48.dp)
+                    .tactilePress(submitInteraction, enabled = !isSubmitting),
             ) {
                 if (isSubmitting) {
                     CircularProgressIndicator(

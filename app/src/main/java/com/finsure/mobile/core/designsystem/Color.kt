@@ -107,17 +107,17 @@ val DarkFinColors = FinColors(
 
 /**
  * Pure-black OLED variant: the canvas is true #000000 so pixels switch off entirely.
- * Surfaces are only as lifted as they need to be to still read as cards.
+ * Neutral near-black elevated surfaces (#101114 / #17191D) keep the app serious and crisp.
  */
 val AmoledFinColors = DarkFinColors.copy(
     isAmoled = true,
     bgCanvas = Color(0xFF000000),
-    surfacePrimary = Color(0xFF0C0B0E),
-    surfaceSecondary = Color(0xFF16141A),
-    surfaceTertiary = Color(0xFF221F27),
-    borderSubtle = Color(0x1FFFFFFF),
-    floatingNavBg = Color(0xFF0A090C),
-    chartMutedBar = Color(0xFF221F27),
+    surfacePrimary = Color(0xFF101114),
+    surfaceSecondary = Color(0xFF17191D),
+    surfaceTertiary = Color(0xFF22252B),
+    borderSubtle = Color(0x1EFFFFFF),
+    floatingNavBg = Color(0xFF0A0B0D),
+    chartMutedBar = Color(0xFF22252B),
 )
 
 val LocalFinColors = staticCompositionLocalOf { LightFinColors }

@@ -31,6 +31,7 @@ import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FloatingBottomNav
 import com.finsure.mobile.core.designsystem.FloatingNavItem
 import com.finsure.mobile.core.designsystem.LocalReducedMotion
+import com.finsure.mobile.core.sound.LocalSoundEngine
 import com.finsure.mobile.feature.accounts.AccountsScreen
 import com.finsure.mobile.feature.bills.BillsScreen
 import com.finsure.mobile.feature.dashboard.DashboardScreen
@@ -65,6 +66,7 @@ fun FinSureShell(
 ) {
     val colors = FinTheme.colors
     val reducedMotion = LocalReducedMotion.current
+    val sound = LocalSoundEngine.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -196,7 +198,10 @@ fun FinSureShell(
                 selectedIndex = selectedIndex,
                 onSelect = { index ->
                     val route = Routes.tabRoutes.getOrNull(index) ?: return@FloatingBottomNav
-                    if (route != currentRoute) navigateToRoute(route)
+                    if (route != currentRoute) {
+                        sound.navTick()
+                        navigateToRoute(route)
+                    }
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )

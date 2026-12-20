@@ -37,6 +37,7 @@ class SessionPreferences @Inject constructor(
         private val KEY_SCREEN_PRIVACY = booleanPreferencesKey("screen_privacy")
         private val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         private val KEY_HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
+        private val KEY_SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         private val KEY_ALERTS_ENABLED = booleanPreferencesKey("alerts_enabled")
         private val KEY_ALERTS_INITIALIZED = booleanPreferencesKey("alerts_initialized")
         private val KEY_SEEN_BILL_IDS = stringPreferencesKey("seen_bill_ids")
@@ -113,6 +114,10 @@ class SessionPreferences @Inject constructor(
 
     val hapticIntensityFlow: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[KEY_HAPTIC_INTENSITY] ?: "BALANCED"
+    }
+
+    val isSoundEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SOUND_ENABLED] ?: false
     }
 
     val alertsEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -211,6 +216,12 @@ class SessionPreferences @Inject constructor(
     suspend fun setHapticIntensity(intensity: String) {
         context.dataStore.edit { prefs ->
             prefs[KEY_HAPTIC_INTENSITY] = intensity
+        }
+    }
+
+    suspend fun setSoundEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_SOUND_ENABLED] = enabled
         }
     }
 

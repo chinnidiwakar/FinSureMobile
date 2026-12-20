@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
             val screenPrivacy by appViewModel.isScreenPrivacyEnabled.collectAsStateWithLifecycle()
             val hapticsEnabled by appViewModel.isHapticsEnabled.collectAsStateWithLifecycle()
             val hapticIntensity by appViewModel.hapticIntensity.collectAsStateWithLifecycle()
+            val soundEnabled by appViewModel.isSoundEnabled.collectAsStateWithLifecycle()
             val serverUrl by appViewModel.serverUrl.collectAsStateWithLifecycle()
             val isDark = darkPref ?: isSystemInDarkTheme()
 
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 amoled = amoledPref,
                 hapticsEnabled = hapticsEnabled,
                 hapticIntensity = hapticIntensity,
+                soundEnabled = soundEnabled,
             ) {
                 when (val state = gate) {
                     AuthGate.Checking -> LoadingGate()

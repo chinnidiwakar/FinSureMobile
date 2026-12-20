@@ -69,6 +69,12 @@ class AppViewModel @Inject constructor(
         initialValue = HapticIntensity.BALANCED,
     )
 
+    val isSoundEnabled: StateFlow<Boolean> = preferences.isSoundEnabledFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
     private var isChecking = false
     private var handlingUnauthorized = false
 

@@ -105,12 +105,14 @@ fun SettingsScreen(
 ) {
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val reducedMotion = com.finsure.mobile.core.designsystem.LocalReducedMotion.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val isPrivacyMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle()
     val isScreenPrivacy by viewModel.isScreenPrivacy.collectAsStateWithLifecycle()
     val isHapticsEnabled by viewModel.isHapticsEnabled.collectAsStateWithLifecycle()
     val hapticIntensity by viewModel.hapticIntensity.collectAsStateWithLifecycle()
+    val isSoundEnabled by viewModel.isSoundEnabled.collectAsStateWithLifecycle()
 
     var showChangePassword by rememberSaveable { mutableStateOf(false) }
     var showDobSheet by rememberSaveable { mutableStateOf(false) }
@@ -372,6 +374,46 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.md),
+                    )
+
+                    SettingsSwitchRow(
+                        title = "Sound Effects",
+                        subtitle = "Optional subtle audio chimes (respects silent mode)",
+                        checked = isSoundEnabled,
+                        onCheckedChange = { enabled ->
+                            haptics.toggle(enabled)
+                            viewModel.setSoundEnabled(enabled)
+                        },
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Reduced Motion", style = FinBodyLarge, color = colors.textPrimary)
+                            Text(
+                                text = "Follows Android accessibility animator scale",
+                                style = FinBodyMedium,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Text(
+                            text = if (reducedMotion) "Active" else "Off",
+                            style = FinLabelSmall,
+                            color = if (reducedMotion) colors.brandPrimary else colors.textMuted,
+                        )
                     }
                 }
             }

@@ -1,6 +1,11 @@
 package com.finsure.mobile.feature.spend
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,8 +31,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinLabelSmall
+import com.finsure.mobile.core.designsystem.FinMotion
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
+import com.finsure.mobile.core.designsystem.LocalReducedMotion
 import com.finsure.mobile.data.model.DailySpendDto
 import java.time.LocalDate
 
@@ -38,8 +45,21 @@ fun DailyBurnChart(
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
+    val reducedMotion = LocalReducedMotion.current
     val currentPoints = cumulativeByDay(current)
     val previousPoints = cumulativeByDay(previous)
+
+    val reveal = remember(current, previous, reducedMotion) {
+        Animatable(if (reducedMotion) 1f else 0f)
+    }
+    LaunchedEffect(current, previous, reducedMotion) {
+        if (!reducedMotion && reveal.value < 1f) {
+            reveal.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = FinMotion.ENTRANCE_MS + 160, easing = FinMotion.EnterEasing),
+            )
+        }
+    }
 
     if (currentPoints.isEmpty() && previousPoints.isEmpty()) {
         Text("No daily spend recorded for this month.", style = FinBodyMedium, color = colors.textSecondary)
@@ -113,8 +133,10 @@ fun DailyBurnChart(
                 )
             }
 
-            drawSeries(previousPoints, colors.textMuted, dashed = true)
-            drawSeries(currentPoints, colors.brandPrimary, dashed = false)
+            clipRect(right = size.width * reveal.value) {
+                drawSeries(previousPoints, colors.textMuted, dashed = true)
+                drawSeries(currentPoints, colors.brandPrimary, dashed = false)
+            }
         }
         Spacer(modifier = Modifier.height(FinSpacing.sm))
         Row(

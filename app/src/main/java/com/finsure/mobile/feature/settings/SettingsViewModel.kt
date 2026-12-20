@@ -86,6 +86,12 @@ class SettingsViewModel @Inject constructor(
         initialValue = HapticIntensity.BALANCED,
     )
 
+    val isSoundEnabled: StateFlow<Boolean> = preferences.isSoundEnabledFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
     init {
         refresh()
     }
@@ -145,6 +151,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setHapticIntensity(intensity: HapticIntensity) {
         viewModelScope.launch { preferences.setHapticIntensity(intensity) }
+    }
+
+    fun setSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setSoundEnabled(enabled) }
     }
 
     fun changePassword(
