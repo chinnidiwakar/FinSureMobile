@@ -22,10 +22,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,8 +37,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +72,7 @@ import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.TransactionDto
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionsScreen(
     userName: String,
@@ -81,6 +89,8 @@ fun TransactionsScreen(
     val listState = rememberLazyListState()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var showQuickAdd by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var swipeHint by remember { mutableStateOf<String?>(null) }
 
     val selected = state.items.firstOrNull { it.id == selectedId }
 
@@ -210,6 +220,15 @@ fun TransactionsScreen(
                     }
                 }
 
+                if (swipeHint != null) {
+                    item(key = "swipe_hint") {
+                        ActionErrorBanner(
+                            message = swipeHint!!,
+                            onDismiss = { swipeHint = null },
+                        )
+                    }
+                }
+
                 when {
                     state.isInitialLoading -> {
                         items(4) { FinSectionSkeleton(height = 64.dp) }
@@ -238,15 +257,73 @@ fun TransactionsScreen(
                                 )
                             }
                             items(dayTransactions, key = { it.id }) { txn ->
+                                val dismissState = rememberSwipeToDismissBoxState(
+                                    confirmValueChange = { value ->
+                                        when (value) {
+                                            SwipeToDismissBoxValue.StartToEnd -> {
+                                                haptics.softImpact()
+                                                selectedId = txn.id
+                                            }
+                                            SwipeToDismissBoxValue.EndToStart -> {
+                                                if (txn.source == "manual") {
+                                                    haptics.warning()
+                                                    pendingDeleteId = txn.id
+                                                } else {
+                                                    swipeHint = "Only manually added transactions can be deleted"
+                                                }
+                                            }
+                                            SwipeToDismissBoxValue.Settled -> Unit
+                                        }
+                                        false
+                                    },
+                                )
                                 Column {
-                                    TransactionRow(
-                                        transaction = txn,
-                                        isMasked = isMasked,
-                                        onClick = {
-                                            haptics.softImpact()
-                                            selectedId = txn.id
+                                    SwipeToDismissBox(
+                                        state = dismissState,
+                                        backgroundContent = {
+                                            val isEdit = dismissState.targetValue == SwipeToDismissBoxValue.StartToEnd
+                                            val isDelete = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(
+                                                        when {
+                                                            isEdit -> colors.gainSubtle
+                                                            isDelete -> colors.lossSubtle
+                                                            else -> colors.bgCanvas
+                                                        },
+                                                    )
+                                                    .padding(horizontal = FinSpacing.lg),
+                                                contentAlignment = if (isEdit) Alignment.CenterStart else Alignment.CenterEnd,
+                                            ) {
+                                                if (isEdit) {
+                                                    Icon(
+                                                        Icons.Rounded.Edit,
+                                                        contentDescription = "Edit transaction",
+                                                        tint = colors.gain,
+                                                    )
+                                                } else if (isDelete) {
+                                                    Icon(
+                                                        Icons.Rounded.Delete,
+                                                        contentDescription = "Delete transaction",
+                                                        tint = colors.loss,
+                                                    )
+                                                }
+                                            }
                                         },
-                                    )
+                                    ) {
+                                        Box(modifier = Modifier.background(colors.bgCanvas)) {
+                                            TransactionRow(
+                                                transaction = txn,
+                                                isMasked = isMasked,
+                                                onClick = {
+                                                    haptics.softImpact()
+                                                    selectedId = txn.id
+                                                },
+                                            )
+                                        }
+                                    }
                                     // Only rows the backend marks as a retryable ingest failure.
                                     txn.retryEventId?.let { eventId ->
                                         TextButton(
@@ -311,6 +388,36 @@ fun TransactionsScreen(
             errorMessage = quickAddState.errorMessage,
             onDismiss = { showQuickAdd = false },
             onSubmit = { quickAddViewModel.submit(it) { showQuickAdd = false } },
+        )
+    }
+
+    if (pendingDeleteId != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteId = null },
+            containerColor = colors.surfacePrimary,
+            titleContentColor = colors.textPrimary,
+            textContentColor = colors.textSecondary,
+            title = { Text("Delete transaction?") },
+            text = { Text("This removes the manual transaction (and its paired transfer leg if any).") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val id = pendingDeleteId
+                        pendingDeleteId = null
+                        if (id != null) {
+                            haptics.warning()
+                            viewModel.deleteManual(id)
+                        }
+                    },
+                ) {
+                    Text("Delete", color = colors.loss)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteId = null }) {
+                    Text("Cancel", color = colors.textSecondary)
+                }
+            },
         )
     }
 

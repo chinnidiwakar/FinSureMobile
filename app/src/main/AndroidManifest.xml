@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Read-only, only to forward your own bank SMS to your own FinOS server on demand. -->
     <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- Optional: alert when a new statement or transactions arrive from your FinOS server. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".FinSureApp"
@@ -24,5 +26,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".core.notifications.ActivityPollJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
     </application>
 </manifest>

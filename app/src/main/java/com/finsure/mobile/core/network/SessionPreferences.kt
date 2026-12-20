@@ -37,6 +37,10 @@ class SessionPreferences @Inject constructor(
         private val KEY_SCREEN_PRIVACY = booleanPreferencesKey("screen_privacy")
         private val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         private val KEY_HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
+        private val KEY_ALERTS_ENABLED = booleanPreferencesKey("alerts_enabled")
+        private val KEY_ALERTS_INITIALIZED = booleanPreferencesKey("alerts_initialized")
+        private val KEY_SEEN_BILL_IDS = stringPreferencesKey("seen_bill_ids")
+        private val KEY_SEEN_TXN_IDS = stringPreferencesKey("seen_txn_ids")
 
         /**
          * Returns a normalized `https://host[:port][/base-path]` (no trailing slash),
@@ -109,6 +113,35 @@ class SessionPreferences @Inject constructor(
 
     val hapticIntensityFlow: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[KEY_HAPTIC_INTENSITY] ?: "BALANCED"
+    }
+
+    val alertsEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_ALERTS_ENABLED] ?: true
+    }
+
+    suspend fun isAlertsInitialized(): Boolean =
+        context.dataStore.data.first()[KEY_ALERTS_INITIALIZED] ?: false
+
+    suspend fun getSeenBillIds(): Set<String> =
+        context.dataStore.data.first()[KEY_SEEN_BILL_IDS]
+            ?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+
+    suspend fun getSeenTxnIds(): Set<String> =
+        context.dataStore.data.first()[KEY_SEEN_TXN_IDS]
+            ?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+
+    suspend fun saveAlertBaseline(billIds: Set<String>, txnIds: Set<String>) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ALERTS_INITIALIZED] = true
+            prefs[KEY_SEEN_BILL_IDS] = billIds.take(200).joinToString(",")
+            prefs[KEY_SEEN_TXN_IDS] = txnIds.take(200).joinToString(",")
+        }
+    }
+
+    suspend fun setAlertsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ALERTS_ENABLED] = enabled
+        }
     }
 
     fun getServerUrlBlocking(): String = runBlocking {
@@ -192,6 +225,9 @@ class SessionPreferences @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs.remove(KEY_COOKIE_HEADER)
             prefs[KEY_HAS_SIGNED_IN] = false
+            prefs[KEY_ALERTS_INITIALIZED] = false
+            prefs.remove(KEY_SEEN_BILL_IDS)
+            prefs.remove(KEY_SEEN_TXN_IDS)
         }
     }
 }

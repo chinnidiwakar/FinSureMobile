@@ -40,7 +40,7 @@ class SmsIngestClientTest {
             )
             .build()
             .create(FinosApiService::class.java)
-        repository = SmsIngestRepository(api, TransactionsRepository(api))
+        repository = SmsIngestRepository(api)
     }
 
     @After
