@@ -10,6 +10,7 @@ import com.finsure.mobile.core.sms.SmsIngestClient
 import com.finsure.mobile.core.sms.readRecentInbox
 import com.finsure.mobile.data.model.ApplyCategorizationResultDto
 import com.finsure.mobile.data.model.CategoryRuleDto
+import com.finsure.mobile.data.model.IngestEventDto
 import com.finsure.mobile.data.model.ProviderCardDto
 import com.finsure.mobile.data.repository.CategoriesRepository
 import com.finsure.mobile.data.repository.ConnectionsRepository
@@ -40,6 +41,9 @@ data class SettingsUiState(
     val busyId: String? = null,
     val isApplyingRules: Boolean = false,
     val isRetryingSms: Boolean = false,
+    val isLoadingSmsActivity: Boolean = false,
+    val smsEvents: List<IngestEventDto> = emptyList(),
+    val cachedSmsToken: String? = null,
     val feedbackMessage: String? = null,
     val errorMessage: String? = null,
 )
@@ -102,6 +106,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         refresh()
+        _uiState.update { it.copy(cachedSmsToken = credentialStore.loadSmsToken()) }
     }
 
     fun refresh() {
@@ -324,6 +329,7 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
             credentialStore.saveSmsToken(key)
+            _uiState.update { it.copy(cachedSmsToken = key) }
             smsIngest.senderPatterns(key).onSuccess { patterns ->
                 credentialStore.saveSmsSenderPatterns(patterns)
             }
@@ -348,6 +354,7 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
             credentialStore.saveSmsToken(key)
+            _uiState.update { it.copy(cachedSmsToken = key) }
             smsIngest.senderPatterns(key).onSuccess { patterns ->
                 credentialStore.saveSmsSenderPatterns(patterns)
             }
@@ -368,6 +375,36 @@ class SettingsViewModel @Inject constructor(
                     errorMessage = result.error,
                 )
             }
+        }
+    }
+
+    fun loadSmsActivity() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingSmsActivity = true) }
+            smsIngest.activity(channel = "sms", limit = 40).fold(
+                onSuccess = { events ->
+                    _uiState.update { it.copy(isLoadingSmsActivity = false, smsEvents = events) }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(isLoadingSmsActivity = false, errorMessage = err.userMessage())
+                    }
+                },
+            )
+        }
+    }
+
+    fun retrySmsEvent(eventId: String) {
+        viewModelScope.launch {
+            smsIngest.retryEvent(eventId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(feedbackMessage = "Retried SMS event") }
+                    loadSmsActivity()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(errorMessage = err.userMessage()) }
+                },
+            )
         }
     }
 }

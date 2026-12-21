@@ -4,6 +4,7 @@ import com.finsure.mobile.core.network.FinosApiService
 import com.finsure.mobile.core.network.safeApiCall
 import com.finsure.mobile.core.sms.SmsBackfillResult
 import com.finsure.mobile.core.util.CurrencyFormatter
+import com.finsure.mobile.data.model.IngestEventDto
 import com.finsure.mobile.data.model.SmsIngestRequest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +45,9 @@ class SmsIngestRepository @Inject constructor(
         // accepted or refused, the post succeeded; duplicates are expected on a backfill
         res.status != "error"
     }
+
+    suspend fun activity(channel: String? = "sms", limit: Int = 50): Result<List<IngestEventDto>> =
+        safeApiCall { api.getIngestActivity(channel = channel, limit = limit) }
 
     suspend fun retryEvent(eventId: String): Result<Unit> = safeApiCall {
         api.retryIngestEvent(eventId)

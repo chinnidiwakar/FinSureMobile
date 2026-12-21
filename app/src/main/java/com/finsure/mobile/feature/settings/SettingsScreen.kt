@@ -123,6 +123,9 @@ fun SettingsScreen(
     var showDobSheet by rememberSaveable { mutableStateOf(false) }
     var showServerDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
+    var showSmsActivity by rememberSaveable { mutableStateOf(false) }
+    var showSmsToken by rememberSaveable { mutableStateOf(false) }
+    var showFormatsDialog by rememberSaveable { mutableStateOf(false) }
 
 
     val activeConns = state.providers.sumOf { it.connections.size }
@@ -561,6 +564,48 @@ fun SettingsScreen(
                         color = colors.textMuted,
                         modifier = Modifier.padding(top = 4.dp, start = 4.dp),
                     )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Sms,
+                        title = "SMS Activity Log",
+                        subtitle = if (state.smsEvents.isNotEmpty()) "${state.smsEvents.size} recent event(s)" else "Inspect parsed, skipped & failed SMS",
+                        onClick = {
+                            viewModel.loadSmsActivity()
+                            showSmsActivity = true
+                        },
+                    )
+
+                    if (state.cachedSmsToken != null) {
+                        HorizontalDivider(
+                            color = colors.borderSubtle,
+                            modifier = Modifier.padding(vertical = FinSpacing.sm),
+                        )
+                        val tok = state.cachedSmsToken!!
+                        val maskedTok = if (tok.length > 8) "${tok.take(4)}••••${tok.takeLast(4)}" else "••••••••"
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Key,
+                            title = "SMS Ingest Key",
+                            subtitle = if (showSmsToken) tok else "$maskedTok (tap to reveal)",
+                            onClick = { showSmsToken = !showSmsToken },
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Info,
+                        title = "Supported Statement Formats",
+                        subtitle = "Bank PDF, CSV, XLSX & TXT formats (upload via FinSureUI web)",
+                        onClick = { showFormatsDialog = true },
+                    )
                 }
             }
 
@@ -656,6 +701,106 @@ fun SettingsScreen(
             },
             onClear = {
                 viewModel.clearDob(onDone = { showDobSheet = false })
+            },
+        )
+    }
+
+    if (showSmsActivity) {
+        AlertDialog(
+            onDismissRequest = { showSmsActivity = false },
+            containerColor = colors.surfacePrimary,
+            title = { Text("SMS Activity Log", style = FinTitleMedium) },
+            text = {
+                when {
+                    state.isLoadingSmsActivity -> Text("Loading recent SMS events…", style = FinBodyMedium, color = colors.textSecondary)
+                    state.smsEvents.isEmpty() -> Text("No SMS ingest events found.", style = FinBodyMedium, color = colors.textSecondary)
+                    else -> {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().height(340.dp),
+                        ) {
+                            items(state.smsEvents.size) { idx ->
+                                val ev = state.smsEvents[idx]
+                                Surface(
+                                    color = colors.bgCanvas,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(
+                                                ev.sender.ifBlank { "SMS" },
+                                                style = FinLabelSmall,
+                                                color = colors.textPrimary,
+                                            )
+                                            Text(
+                                                ev.status,
+                                                style = FinLabelSmall,
+                                                color = when (ev.status) {
+                                                    "parsed", "ok" -> colors.gain
+                                                    "error" -> colors.loss
+                                                    else -> colors.textSecondary
+                                                },
+                                            )
+                                        }
+                                        val snippet = ev.reason ?: ev.rawBody?.take(120) ?: ""
+                                        if (snippet.isNotBlank()) {
+                                            Text(
+                                                snippet,
+                                                style = FinLabelSmall,
+                                                color = colors.textMuted,
+                                                modifier = Modifier.padding(top = 4.dp),
+                                            )
+                                        }
+                                        if (ev.status in listOf("skipped", "unresolved_account", "error")) {
+                                            TextButton(
+                                                onClick = { viewModel.retrySmsEvent(ev.id) },
+                                                contentPadding = PaddingValues(0.dp),
+                                            ) {
+                                                Text("Retry", style = FinLabelSmall, color = colors.textPrimary)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSmsActivity = false }) {
+                    Text("Close", color = colors.textPrimary)
+                }
+            },
+        )
+    }
+
+    if (showFormatsDialog) {
+        AlertDialog(
+            onDismissRequest = { showFormatsDialog = false },
+            containerColor = colors.surfacePrimary,
+            title = { Text("Supported Statement Formats", style = FinTitleMedium) },
+            text = {
+                Text(
+                    "• Axis Bank: Savings (PDF/CSV), Credit Card (XLSX)\n" +
+                        "• HDFC Bank: Savings (TXT/PDF), CC (CSV), PPF (PDF)\n" +
+                        "• SBI, Kotak, IDBI, UCO: Savings (PDF)\n" +
+                        "• YES Bank & Federal OneCard: CC Statement (PDF)\n" +
+                        "• Protean NPS (PDF) & MMTC-PAMP Gold/Silver (PDF)\n" +
+                        "• HDFC ERGO & LIC policy PDFs\n\n" +
+                        "Upload statements in FinSureUI web → Settings → Ingest.",
+                    style = FinBodyMedium,
+                    color = colors.textSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showFormatsDialog = false }) {
+                    Text("Done", color = colors.textPrimary)
+                }
             },
         )
     }

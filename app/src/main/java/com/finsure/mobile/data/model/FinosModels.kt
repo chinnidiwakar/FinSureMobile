@@ -651,3 +651,15 @@ data class SmsIngestResultDto(
     val status: String = "skipped",
     val id: String? = null,
 )
+
+@Serializable
+data class IngestEventDto(
+    val id: String,
+    val channel: String = "sms",
+    val sender: String = "",
+    val subject: String? = null,
+    @SerialName("raw_body") val rawBody: String? = null,
+    val status: String = "",
+    val reason: String? = null,
+    @SerialName("received_at") val receivedAt: String? = null,
+)

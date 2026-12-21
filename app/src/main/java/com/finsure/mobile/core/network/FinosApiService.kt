@@ -18,6 +18,7 @@ import com.finsure.mobile.data.model.HoldingCreateRequest
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.HoldingUpdateRequest
 import com.finsure.mobile.data.model.HoldingValuationRequest
+import com.finsure.mobile.data.model.IngestEventDto
 import com.finsure.mobile.data.model.LoginRequest
 import com.finsure.mobile.data.model.ManualTransactionRequest
 import com.finsure.mobile.data.model.NetWorthPointDto
@@ -242,6 +243,12 @@ interface FinosApiService {
         @Header("X-API-Key") apiKey: String,
         @Body request: SmsIngestRequest,
     ): SmsIngestResultDto
+
+    @GET("/v1/ingest/activity")
+    suspend fun getIngestActivity(
+        @Query("channel") channel: String? = null,
+        @Query("limit") limit: Int = 50,
+    ): List<IngestEventDto>
 
     @POST("/v1/ingest/events/{eventId}/retry")
     suspend fun retryIngestEvent(@Path("eventId") eventId: String): JsonElement
