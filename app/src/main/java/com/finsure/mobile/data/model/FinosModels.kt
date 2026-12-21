@@ -663,3 +663,12 @@ data class IngestEventDto(
     val reason: String? = null,
     @SerialName("received_at") val receivedAt: String? = null,
 )
+
+@Serializable
+data class ConnectorStatusDto(
+    val configured: Boolean = false,
+    @SerialName("token_connected") val tokenConnected: Boolean = false,
+    @SerialName("holdings_count") val holdingsCount: Int = 0,
+    @SerialName("pan_masked") val panMasked: String? = null,
+    @SerialName("last_synced_at") val lastSyncedAt: String? = null,
+)

@@ -10,6 +10,7 @@ import com.finsure.mobile.core.sms.SmsIngestClient
 import com.finsure.mobile.core.sms.readRecentInbox
 import com.finsure.mobile.data.model.ApplyCategorizationResultDto
 import com.finsure.mobile.data.model.CategoryRuleDto
+import com.finsure.mobile.data.model.ConnectorStatusDto
 import com.finsure.mobile.data.model.IngestEventDto
 import com.finsure.mobile.data.model.ProviderCardDto
 import com.finsure.mobile.data.repository.CategoriesRepository
@@ -35,6 +36,7 @@ import javax.inject.Inject
 data class SettingsUiState(
     val hasDob: Boolean = false,
     val providers: List<ProviderCardDto> = emptyList(),
+    val connectors: Map<String, ConnectorStatusDto> = emptyMap(),
     val rules: List<CategoryRuleDto> = emptyList(),
     val standardCategories: List<String> = emptyList(),
     val isLoading: Boolean = true,
@@ -117,16 +119,25 @@ class SettingsViewModel @Inject constructor(
                 val connectionsD = async { connectionsRepository.connections() }
                 val rulesD = async { categoriesRepository.rules() }
                 val standardD = async { categoriesRepository.standard() }
+                val growwD = async { connectionsRepository.connectorStatus("groww") }
+                val mfcD = async { connectionsRepository.connectorStatus("mfcentral") }
+                val zerodhaD = async { connectionsRepository.connectorStatus("zerodha") }
 
                 val secrets = secretsD.await()
                 val connections = connectionsD.await()
                 val rules = rulesD.await()
                 val standard = standardD.await()
+                val loadedConnectors = buildMap {
+                    growwD.await().getOrNull()?.let { put("groww", it) }
+                    mfcD.await().getOrNull()?.let { put("mfcentral", it) }
+                    zerodhaD.await().getOrNull()?.let { put("zerodha", it) }
+                }
 
                 _uiState.update {
                     it.copy(
                         hasDob = secrets.getOrNull()?.hasDob ?: it.hasDob,
                         providers = connections.getOrNull()?.providers ?: it.providers,
+                        connectors = if (loadedConnectors.isNotEmpty()) loadedConnectors else it.connectors,
                         rules = rules.getOrNull() ?: it.rules,
                         standardCategories = standard.getOrNull() ?: it.standardCategories,
                         isLoading = false,
@@ -249,6 +260,36 @@ class SettingsViewModel @Inject constructor(
             connectionsRepository.disconnect(connectionId).fold(
                 onSuccess = {
                     _uiState.update { it.copy(busyId = null, feedbackMessage = "Connection removed") }
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(busyId = null, errorMessage = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun syncConnector(key: String, label: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyId = "conn_$key", errorMessage = null) }
+            connectionsRepository.syncConnector(key).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(busyId = null, feedbackMessage = "$label synced") }
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(busyId = null, errorMessage = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun disconnectConnector(key: String, label: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyId = "conn_$key", errorMessage = null) }
+            connectionsRepository.disconnectConnector(key).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(busyId = null, feedbackMessage = "$label disconnected") }
                     refresh()
                 },
                 onFailure = { err ->

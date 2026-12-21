@@ -226,6 +226,92 @@ fun ConnectionsScreen(
                     }
                 }
             }
+
+            item {
+                Text(
+                    "Investment Connectors",
+                    style = FinTitleMedium,
+                    color = colors.textPrimary,
+                    modifier = Modifier.padding(top = FinSpacing.sm),
+                )
+            }
+
+            val connectorDefs = listOf(
+                Triple("groww", "Groww", "Stocks & mutual funds (TOTP API)"),
+                Triple("mfcentral", "MFCentral", "CAS mutual fund sync"),
+                Triple("zerodha", "Zerodha (Kite)", "Stocks, ETFs & Coin mutual funds"),
+            )
+            items(connectorDefs, key = { it.first }) { (key, label, desc) ->
+                val status = state.connectors[key]
+                val isBusy = state.busyId == "conn_$key"
+                val statusText = when {
+                    status?.tokenConnected == true -> "Connected"
+                    status?.configured == true && key == "groww" -> "Configured"
+                    status?.configured == true -> "Login required"
+                    else -> "Not configured"
+                }
+                val statusColor = when {
+                    status?.tokenConnected == true || (status?.configured == true && key == "groww") -> colors.gain
+                    status?.configured == true -> colors.textPrimary
+                    else -> colors.textMuted
+                }
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(label, style = FinTitleMedium, color = colors.textPrimary)
+                            Text(
+                                buildString {
+                                    append(desc)
+                                    if (status != null && status.holdingsCount > 0) {
+                                        append(" · ${status.holdingsCount} holdings")
+                                    }
+                                    if (!status?.panMasked.isNullOrBlank()) {
+                                        append(" · PAN ${status?.panMasked}")
+                                    }
+                                },
+                                style = FinBodyMedium,
+                                color = colors.textSecondary,
+                            )
+                            if (status?.lastSyncedAt != null) {
+                                val (syncLabel, _) = CurrencyFormatter.formatRelativeSync(status.lastSyncedAt)
+                                Text("Last sync: $syncLabel", style = FinLabelSmall, color = colors.textMuted)
+                            }
+                        }
+                        Text(statusText, style = FinLabelSmall, color = statusColor)
+                    }
+                    if (status?.configured == true) {
+                        Spacer(modifier = Modifier.height(FinSpacing.sm))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (isBusy) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                if (key == "groww" || status.tokenConnected) {
+                                    TextButton(onClick = { viewModel.syncConnector(key, label) }) {
+                                        Text("Sync now", color = colors.brandPrimary)
+                                    }
+                                }
+                                TextButton(onClick = { viewModel.disconnectConnector(key, label) }) {
+                                    Text("Disconnect", color = colors.loss)
+                                }
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "Configure credentials in FinSureUI web → Settings → Connections.",
+                            style = FinLabelSmall,
+                            color = colors.textMuted,
+                        )
+                    }
+                }
+            }
         }
     }
 

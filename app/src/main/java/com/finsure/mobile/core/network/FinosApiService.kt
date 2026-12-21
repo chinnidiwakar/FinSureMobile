@@ -12,6 +12,7 @@ import com.finsure.mobile.data.model.CategoryRuleDto
 import com.finsure.mobile.data.model.ChangePasswordRequest
 import com.finsure.mobile.data.model.ConnectionReadDto
 import com.finsure.mobile.data.model.ConnectionsResponseDto
+import com.finsure.mobile.data.model.ConnectorStatusDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
 import com.finsure.mobile.data.model.DobRequest
 import com.finsure.mobile.data.model.HoldingCreateRequest
@@ -218,6 +219,17 @@ interface FinosApiService {
 
     @DELETE("/v1/connections/{id}")
     suspend fun deleteConnection(@Path("id") id: String): JsonElement
+
+    // ── Investment Connectors ───────────────────────────────────────────────
+
+    @GET("/v1/connectors/{key}")
+    suspend fun getConnectorStatus(@Path("key") key: String): ConnectorStatusDto
+
+    @POST("/v1/connectors/{key}/sync")
+    suspend fun syncConnector(@Path("key") key: String): JsonElement
+
+    @DELETE("/v1/connectors/{key}")
+    suspend fun deleteConnector(@Path("key") key: String): JsonElement
 
     // ── Statement Secrets ───────────────────────────────────────────────────
     @GET("/v1/statement-secrets/")

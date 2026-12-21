@@ -5,6 +5,7 @@ import com.finsure.mobile.core.network.safeApiCall
 import com.finsure.mobile.data.model.AutoSyncUpdateRequest
 import com.finsure.mobile.data.model.ConnectionReadDto
 import com.finsure.mobile.data.model.ConnectionsResponseDto
+import com.finsure.mobile.data.model.ConnectorStatusDto
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,5 +26,17 @@ class ConnectionsRepository @Inject constructor(
 
     suspend fun disconnect(connectionId: String): Result<Unit> = safeApiCall {
         api.deleteConnection(connectionId)
+    }
+
+    suspend fun connectorStatus(key: String): Result<ConnectorStatusDto> = safeApiCall {
+        api.getConnectorStatus(key)
+    }
+
+    suspend fun syncConnector(key: String): Result<Unit> = safeApiCall {
+        api.syncConnector(key)
+    }
+
+    suspend fun disconnectConnector(key: String): Result<Unit> = safeApiCall {
+        api.deleteConnector(key)
     }
 }
