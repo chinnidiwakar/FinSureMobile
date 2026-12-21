@@ -1,7 +1,11 @@
 package com.finsure.mobile.feature.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -485,6 +489,38 @@ fun SettingsScreen(
                             ) {
                                 viewModel.setAutoForwardSms(true)
                             } else {
+                                receiveSmsPermission.launch(Manifest.permission.RECEIVE_SMS)
+                            }
+                        },
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
+                    val batteryUnrestricted = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+                    val receiveGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
+                        PackageManager.PERMISSION_GRANTED
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Sms,
+                        title = "Background SMS & Battery",
+                        subtitle = buildString {
+                            append(if (receiveGranted) "SMS listener: allowed" else "SMS listener: not granted")
+                            append(" · ")
+                            append(if (batteryUnrestricted) "Battery: unrestricted" else "Tap to allow unrestricted")
+                        },
+                        onClick = {
+                            if (!batteryUnrestricted) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                            data = Uri.parse("package:${context.packageName}")
+                                        },
+                                    )
+                                }
+                            } else if (!receiveGranted) {
                                 receiveSmsPermission.launch(Manifest.permission.RECEIVE_SMS)
                             }
                         },

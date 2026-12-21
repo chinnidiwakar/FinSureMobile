@@ -22,6 +22,7 @@ import java.util.Locale
 object FinSureNotifier {
     const val CHANNEL_STATEMENTS = "finsure_statements"
     const val CHANNEL_TRANSACTIONS = "finsure_transactions"
+    const val CHANNEL_BILLS_DUE = "finsure_bills_due"
 
     private val DUE_DATE_FMT = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 
@@ -41,8 +42,16 @@ object FinSureNotifier {
         ).apply {
             description = "Alerts when new transactions are fetched by FinOS"
         }
+        val billsDue = NotificationChannel(
+            CHANNEL_BILLS_DUE,
+            "Bills due today",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "Daily reminders for open bills due today"
+        }
         manager.createNotificationChannel(statements)
         manager.createNotificationChannel(transactions)
+        manager.createNotificationChannel(billsDue)
     }
 
     private fun canNotify(context: Context): Boolean {
@@ -85,6 +94,24 @@ object FinSureNotifier {
             .build()
 
         NotificationManagerCompat.from(context).notify(bill.id.hashCode(), notification)
+    }
+
+    fun notifyBillDueToday(context: Context, bill: BillDto) {
+        if (!canNotify(context)) return
+        ensureChannels(context)
+        val formattedAmount = CurrencyFormatter.formatInr(bill.amountDue, showDecimals = true)
+        val body = "$formattedAmount is due today for ${bill.biller}."
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_BILLS_DUE)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Bill due today")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context, ("due_" + bill.id).hashCode()))
+            .build()
+
+        NotificationManagerCompat.from(context).notify(("due_" + bill.id).hashCode(), notification)
     }
 
     fun notifyNewTransactions(context: Context, accountId: String, accountLabel: String, count: Int) {

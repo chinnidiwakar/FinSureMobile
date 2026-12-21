@@ -43,6 +43,8 @@ class SessionPreferences @Inject constructor(
         private val KEY_ALERTS_INITIALIZED = booleanPreferencesKey("alerts_initialized")
         private val KEY_SEEN_BILL_IDS = stringPreferencesKey("seen_bill_ids")
         private val KEY_SEEN_TXN_IDS = stringPreferencesKey("seen_txn_ids")
+        private val KEY_DUE_NOTIFIED_DATE = stringPreferencesKey("due_notified_date")
+        private val KEY_DUE_NOTIFIED_IDS = stringPreferencesKey("due_notified_ids")
 
         /**
          * Returns a normalized `https://host[:port][/base-path]` (no trailing slash),
@@ -139,6 +141,19 @@ class SessionPreferences @Inject constructor(
     suspend fun getSeenTxnIds(): Set<String> =
         context.dataStore.data.first()[KEY_SEEN_TXN_IDS]
             ?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+
+    suspend fun getNotifiedDueBillIds(todayIso: String): Set<String> {
+        val p = context.dataStore.data.first()
+        if (p[KEY_DUE_NOTIFIED_DATE] != todayIso) return emptySet()
+        return p[KEY_DUE_NOTIFIED_IDS]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+    }
+
+    suspend fun saveNotifiedDueBillIds(todayIso: String, ids: Set<String>) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_DUE_NOTIFIED_DATE] = todayIso
+            prefs[KEY_DUE_NOTIFIED_IDS] = ids.take(200).joinToString(",")
+        }
+    }
 
     suspend fun saveAlertBaseline(billIds: Set<String>, txnIds: Set<String>) {
         context.dataStore.edit { prefs ->

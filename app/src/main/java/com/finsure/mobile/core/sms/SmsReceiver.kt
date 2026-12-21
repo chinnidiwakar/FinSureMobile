@@ -73,12 +73,21 @@ class SmsReceiver : BroadcastReceiver() {
                                 Log.d(TAG, "Forwarded incoming SMS from $sender (${parts.size} part(s))")
                             },
                             onFailure = { err ->
-                                val code = ((err as? ApiException)?.error as? ApiError.Http)?.code
-                                if (code == 401 || (err as? ApiException)?.error == ApiError.Unauthorized) {
-                                    Log.w(TAG, "401 on live SMS forward — clearing stale SMS key")
-                                    credentialStore.clearSmsToken()
-                                } else {
-                                    Log.w(TAG, "Failed forwarding SMS from $sender: ${err.message}")
+                                val apiErr = (err as? ApiException)?.error
+                                when {
+                                    apiErr == ApiError.Unauthorized ||
+                                        (apiErr is ApiError.Http && apiErr.code == 401) -> {
+                                        Log.w(TAG, "401 on live SMS forward — clearing stale SMS key")
+                                        credentialStore.clearSmsToken()
+                                    }
+                                    apiErr is ApiError.Network ||
+                                        (apiErr is ApiError.Http && apiErr.code >= 500) -> {
+                                        Log.w(TAG, "Transient failure forwarding SMS from $sender — queueing retry")
+                                        SmsForwardJobService.enqueue(context, sender, body, timestampMillis)
+                                    }
+                                    else -> {
+                                        Log.w(TAG, "Failed forwarding SMS from $sender: ${err.message}")
+                                    }
                                 }
                             },
                         )

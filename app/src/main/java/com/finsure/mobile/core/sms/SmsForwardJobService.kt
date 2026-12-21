@@ -1,0 +1,111 @@
+package com.finsure.mobile.core.sms
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.os.PersistableBundle
+import android.util.Log
+import com.finsure.mobile.core.network.ApiError
+import com.finsure.mobile.core.network.ApiException
+import com.finsure.mobile.core.network.SecureCredentialStore
+import com.finsure.mobile.data.repository.SmsIngestRepository
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Retries forwarding a single bank SMS using Android's built-in JobScheduler
+ * with exponential backoff whenever the device is offline or the server returns 5xx.
+ */
+@AndroidEntryPoint
+class SmsForwardJobService : JobService() {
+
+    @Inject lateinit var credentialStore: SecureCredentialStore
+    @Inject lateinit var repository: SmsIngestRepository
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onStartJob(params: JobParameters?): Boolean {
+        val extras = params?.extras ?: return false
+        val sender = extras.getString(KEY_SENDER) ?: return false
+        val body = extras.getString(KEY_BODY) ?: return false
+        val timestampMillis = extras.getLong(KEY_TIMESTAMP, 0L)
+        if (timestampMillis <= 0L) return false
+
+        scope.launch {
+            var shouldReschedule = false
+            try {
+                val token = credentialStore.loadSmsToken()
+                if (token == null) {
+                    Log.w(TAG, "No cached SMS key; aborting queued retry for $sender")
+                    return@launch
+                }
+                repository.ingest(token, sender, body, timestampMillis).fold(
+                    onSuccess = {
+                        Log.d(TAG, "Retry forwarded SMS from $sender")
+                    },
+                    onFailure = { err ->
+                        val apiErr = (err as? ApiException)?.error
+                        when {
+                            apiErr == ApiError.Unauthorized ||
+                                (apiErr is ApiError.Http && apiErr.code == 401) -> {
+                                Log.w(TAG, "401 on queued SMS retry — clearing stale key")
+                                credentialStore.clearSmsToken()
+                            }
+                            apiErr is ApiError.Network ||
+                                (apiErr is ApiError.Http && apiErr.code >= 500) -> {
+                                Log.w(TAG, "Transient failure retrying SMS from $sender — rescheduling")
+                                shouldReschedule = true
+                            }
+                            else -> {
+                                Log.w(TAG, "Permanent failure retrying SMS from $sender: ${err.message}")
+                            }
+                        }
+                    },
+                )
+            } finally {
+                jobFinished(params, shouldReschedule)
+            }
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters?): Boolean {
+        scope.cancel()
+        return true
+    }
+
+    companion object {
+        private const val TAG = "SmsForwardJobService"
+        private const val KEY_SENDER = "sender"
+        private const val KEY_BODY = "body"
+        private const val KEY_TIMESTAMP = "timestamp"
+        private const val BASE_JOB_ID = 5200
+        private const val MAX_SLOTS = 200
+
+        fun enqueue(context: Context, sender: String, body: String, timestampMillis: Long) {
+            val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+            val component = ComponentName(context, SmsForwardJobService::class.java)
+            val extras = PersistableBundle().apply {
+                putString(KEY_SENDER, sender)
+                putString(KEY_BODY, body)
+                putLong(KEY_TIMESTAMP, timestampMillis)
+            }
+            val slot = ((sender.hashCode() xor timestampMillis.toInt()) and 0x7fffffff) % MAX_SLOTS
+            val info = JobInfo.Builder(BASE_JOB_ID + slot, component)
+                .setExtras(extras)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .setPersisted(false)
+                .build()
+            scheduler.schedule(info)
+        }
+    }
+}

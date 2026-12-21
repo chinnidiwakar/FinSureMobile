@@ -1,12 +1,15 @@
 package com.finsure.mobile.core.notifications
 
 import android.content.Context
+import com.finsure.mobile.core.network.SecureCredentialStore
 import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.data.repository.BillsRepository
 import com.finsure.mobile.data.repository.HoldingsRepository
+import com.finsure.mobile.data.repository.SmsIngestRepository
 import com.finsure.mobile.data.repository.TransactionsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,6 +23,8 @@ import javax.inject.Singleton
 class ActivityAlertChecker @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prefs: SessionPreferences,
+    private val credentialStore: SecureCredentialStore,
+    private val smsIngestRepository: SmsIngestRepository,
     private val billsRepository: BillsRepository,
     private val transactionsRepository: TransactionsRepository,
     private val holdingsRepository: HoldingsRepository,
@@ -27,11 +32,32 @@ class ActivityAlertChecker @Inject constructor(
     suspend fun check() {
         val signedIn = prefs.hasSignedInFlow.first()
         val alertsEnabled = prefs.alertsEnabledFlow.first()
+        val autoForwardSms = prefs.isAutoForwardSmsFlow.first()
         val serverUrl = prefs.currentServerUrl()
-        if (!signedIn || !alertsEnabled || serverUrl.isBlank()) return
+        if (!signedIn || serverUrl.isBlank()) return
+
+        // Keep cached SMS sender allowlist fresh in the background when live SMS is enabled.
+        if (autoForwardSms) {
+            credentialStore.loadSmsToken()?.let { token ->
+                smsIngestRepository.senderPatterns(token).onSuccess { patterns ->
+                    credentialStore.saveSmsSenderPatterns(patterns)
+                }
+            }
+        }
+
+        if (!alertsEnabled) return
 
         val bills = billsRepository.list().getOrNull() ?: return
         val txns = transactionsRepository.list(page = 1, pageSize = 50).getOrNull()?.items ?: return
+
+        // Daily due-today bill reminders (deduped once per calendar day per bill).
+        val todayIso = LocalDate.now().toString()
+        val alreadyNotifiedDue = prefs.getNotifiedDueBillIds(todayIso)
+        val dueToday = bills.filter { it.status == "open" && it.dueDate == todayIso && it.id !in alreadyNotifiedDue }
+        if (dueToday.isNotEmpty()) {
+            dueToday.take(5).forEach { bill -> FinSureNotifier.notifyBillDueToday(context, bill) }
+            prefs.saveNotifiedDueBillIds(todayIso, alreadyNotifiedDue + dueToday.map { it.id })
+        }
 
         val openCcStatements = bills.filter { it.kind == "cc_statement" && it.status == "open" }
         val nonManualTxns = txns.filter { it.source != "manual" }
