@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Context
 import com.finsure.mobile.core.haptics.HapticIntensity
+import com.finsure.mobile.core.network.SecureCredentialStore
 import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.core.sms.SmsIngestClient
 import com.finsure.mobile.core.sms.readRecentInbox
@@ -51,6 +52,7 @@ class SettingsViewModel @Inject constructor(
     private val preferences: PreferencesRepository,
     private val smsIngest: SmsIngestRepository,
     private val smsClient: SmsIngestClient,
+    private val credentialStore: SecureCredentialStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -87,6 +89,12 @@ class SettingsViewModel @Inject constructor(
     )
 
     val isSoundEnabled: StateFlow<Boolean> = preferences.isSoundEnabledFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
+    val isAutoForwardSms: StateFlow<Boolean> = preferences.isAutoForwardSmsFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = false,
@@ -300,7 +308,29 @@ class SettingsViewModel @Inject constructor(
 
     fun onSmsPermissionDenied() {
         _uiState.update {
-            it.copy(errorMessage = "SMS permission is needed to re-send bank SMS to FinOS.")
+            it.copy(errorMessage = "SMS permission is needed to forward bank SMS to FinOS.")
+        }
+    }
+
+    fun setAutoForwardSms(enabled: Boolean) {
+        viewModelScope.launch {
+            if (!enabled) {
+                preferences.setAutoForwardSms(false)
+                _uiState.update { it.copy(feedbackMessage = "Auto-forward bank SMS disabled") }
+                return@launch
+            }
+            val key = smsIngest.token().getOrElse { err ->
+                _uiState.update { it.copy(errorMessage = "Couldn't enable live SMS: ${err.userMessage()}") }
+                return@launch
+            }
+            credentialStore.saveSmsToken(key)
+            smsIngest.senderPatterns(key).onSuccess { patterns ->
+                credentialStore.saveSmsSenderPatterns(patterns)
+            }
+            preferences.setAutoForwardSms(true)
+            _uiState.update {
+                it.copy(feedbackMessage = "Auto-forward enabled for incoming bank SMS", errorMessage = null)
+            }
         }
     }
 
@@ -316,6 +346,10 @@ class SettingsViewModel @Inject constructor(
             val key = smsIngest.token().getOrElse { err ->
                 _uiState.update { it.copy(isRetryingSms = false, errorMessage = err.userMessage()) }
                 return@launch
+            }
+            credentialStore.saveSmsToken(key)
+            smsIngest.senderPatterns(key).onSuccess { patterns ->
+                credentialStore.saveSmsSenderPatterns(patterns)
             }
             if (messages.isEmpty()) {
                 _uiState.update {

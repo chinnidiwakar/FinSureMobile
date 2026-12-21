@@ -77,7 +77,7 @@ class ApiContractTest {
         val result = safeApiCall { api.getDashboardSummary() }
         assertTrue(result.isFailure)
         val error = (result.exceptionOrNull() as ApiException).error
-        assertEquals(ApiError.Network, error)
+        assertTrue(error is ApiError.Network)
     }
 
     @Test

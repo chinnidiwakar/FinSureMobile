@@ -83,6 +83,7 @@ import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
+import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.data.repository.ThemeMode
 
@@ -123,6 +124,11 @@ fun SettingsScreen(
     val activeConns = state.providers.sumOf { it.connections.size }
     val host = serverUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
 
+    TactilePullToRefreshBox(
+        isRefreshing = state.isLoading,
+        onRefresh = { viewModel.refresh() },
+        modifier = Modifier.background(colors.bgCanvas),
+    ) {
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = Modifier
@@ -461,6 +467,34 @@ fun SettingsScreen(
                     )
 
                     val context = LocalContext.current
+                    val autoForwardSms by viewModel.isAutoForwardSms.collectAsStateWithLifecycle()
+                    val receiveSmsPermission = rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission(),
+                    ) { granted ->
+                        if (granted) viewModel.setAutoForwardSms(true) else viewModel.onSmsPermissionDenied()
+                    }
+                    SettingsSwitchRow(
+                        title = "Auto-forward bank SMS",
+                        subtitle = "Automatically send incoming bank alerts to FinOS (OTPs stay on device)",
+                        checked = autoForwardSms,
+                        onCheckedChange = { enable ->
+                            if (!enable) {
+                                viewModel.setAutoForwardSms(false)
+                            } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                viewModel.setAutoForwardSms(true)
+                            } else {
+                                receiveSmsPermission.launch(Manifest.permission.RECEIVE_SMS)
+                            }
+                        },
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
                     val smsPermission = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestPermission(),
                     ) { granted ->
@@ -560,6 +594,7 @@ fun SettingsScreen(
                 }
             }
         }
+    }
     }
 
     if (showChangePassword) {

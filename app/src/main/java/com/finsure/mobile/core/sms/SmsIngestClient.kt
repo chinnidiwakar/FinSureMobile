@@ -14,15 +14,17 @@ import javax.inject.Singleton
 class SmsIngestClient @Inject constructor(
     private val repository: SmsIngestRepository,
 ) {
-    // Same device-side fallback the original app keeps, for when the list can't be fetched.
-    private val fallbackPatterns = listOf(
-        "jd-axisbk-s", "icicibk", "hdfcbk", "axisbk", "kotakb", "idbi", "idbibk", "yesbnk", "yesbk",
-        "sbi", "sbicrd", "onecrd", "fedbnk",
-    )
+    companion object {
+        // Same device-side fallback the original app keeps, for when the list can't be fetched.
+        val FALLBACK_PATTERNS = listOf(
+            "jd-axisbk-s", "icicibk", "hdfcbk", "axisbk", "kotakb", "idbi", "idbibk", "yesbnk", "yesbk",
+            "sbi", "sbicrd", "onecrd", "fedbnk",
+        )
 
-    // The original app's filter: one-time codes come from bank senders too, and must
-    // never leave the phone. Kept here, not only server-side, so the secret never travels.
-    private val secretWords = listOf("password", "otp", "verification", "activation", "passcode", "osp", "netsecure")
+        // The original app's filter: one-time codes come from bank senders too, and must
+        // never leave the phone. Kept here, not only server-side, so the secret never travels.
+        val SECRET_WORDS = listOf("password", "otp", "verification", "activation", "passcode", "osp", "netsecure")
+    }
 
     suspend fun ingest(messages: List<InboxSms>, apiKey: String): SmsBackfillResult {
         // A blank pattern would match every sender, so it is dropped before matching.
@@ -30,7 +32,7 @@ class SmsIngestClient @Inject constructor(
         // The device fallback is only for when the list could not be fetched at all.
         val patterns = repository.senderPatterns(apiKey).fold(
             onSuccess = { it.map { p -> p.trim() }.filter { it.isNotEmpty() } },
-            onFailure = { fallbackPatterns },
+            onFailure = { FALLBACK_PATTERNS },
         )
 
         var matched = 0
@@ -40,7 +42,7 @@ class SmsIngestClient @Inject constructor(
             val sender = sms.sender.lowercase()
             if (patterns.none { sender.contains(it) }) continue
             val body = sms.body.lowercase()
-            if (secretWords.any { body.contains(it) }) continue
+            if (SECRET_WORDS.any { body.contains(it) }) continue
             matched++
             repository.ingest(apiKey, sms.sender, sms.body, sms.dateMillis).fold(
                 onSuccess = { forwarded++ },

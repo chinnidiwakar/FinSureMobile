@@ -38,6 +38,7 @@ class SessionPreferences @Inject constructor(
         private val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         private val KEY_HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
         private val KEY_SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        private val KEY_AUTO_FORWARD_SMS = booleanPreferencesKey("auto_forward_sms")
         private val KEY_ALERTS_ENABLED = booleanPreferencesKey("alerts_enabled")
         private val KEY_ALERTS_INITIALIZED = booleanPreferencesKey("alerts_initialized")
         private val KEY_SEEN_BILL_IDS = stringPreferencesKey("seen_bill_ids")
@@ -118,6 +119,10 @@ class SessionPreferences @Inject constructor(
 
     val isSoundEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_SOUND_ENABLED] ?: false
+    }
+
+    val isAutoForwardSmsFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_AUTO_FORWARD_SMS] ?: false
     }
 
     val alertsEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -222,6 +227,12 @@ class SessionPreferences @Inject constructor(
     suspend fun setSoundEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_SOUND_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setAutoForwardSms(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_AUTO_FORWARD_SMS] = enabled
         }
     }
 

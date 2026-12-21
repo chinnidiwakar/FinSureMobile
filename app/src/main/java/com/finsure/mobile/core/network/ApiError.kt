@@ -2,7 +2,7 @@ package com.finsure.mobile.core.network
 
 sealed interface ApiError {
     data object Unauthorized : ApiError
-    data object Network : ApiError
+    data class Network(val detail: String? = null) : ApiError
     data class Http(val code: Int, val body: String? = null) : ApiError
     data object Unknown : ApiError
 }
@@ -14,7 +14,7 @@ class ApiException(
 
 private fun messageFor(error: ApiError): String = when (error) {
     ApiError.Unauthorized -> "Your session expired. Please sign in again."
-    ApiError.Network -> "Can't reach the server. Check your connection."
+    is ApiError.Network -> error.detail ?: "Can't reach the server. Check your connection."
     is ApiError.Http -> when (error.code) {
         400 -> "Check the details and try again."
         403 -> "You don't have access to this."

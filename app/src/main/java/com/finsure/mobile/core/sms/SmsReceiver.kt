@@ -1,0 +1,91 @@
+package com.finsure.mobile.core.sms
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.provider.Telephony
+import android.util.Log
+import com.finsure.mobile.core.network.ApiError
+import com.finsure.mobile.core.network.ApiException
+import com.finsure.mobile.core.network.SecureCredentialStore
+import com.finsure.mobile.core.network.SessionPreferences
+import com.finsure.mobile.data.repository.SmsIngestRepository
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Listens for incoming bank SMS when the user enables live SMS forwarding in Settings.
+ * Reassembles multi-part messages per sender, strips OTP/password content on-device,
+ * and forwards matching messages to the user's configured FinOS server via [SmsIngestRepository].
+ */
+@AndroidEntryPoint
+class SmsReceiver : BroadcastReceiver() {
+
+    companion object {
+        private const val TAG = "SmsReceiver"
+    }
+
+    @Inject lateinit var prefs: SessionPreferences
+    @Inject lateinit var credentialStore: SecureCredentialStore
+    @Inject lateinit var repository: SmsIngestRepository
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
+        if (messages.isEmpty()) return
+
+        val pendingResult = goAsync()
+        scope.launch {
+            try {
+                if (!prefs.isAutoForwardSmsFlow.first()) return@launch
+                val token = credentialStore.loadSmsToken() ?: run {
+                    Log.w(TAG, "No cached SMS ingest key; open Settings to re-enable auto-forward")
+                    return@launch
+                }
+                val patterns = credentialStore.loadSmsSenderPatterns()
+                    ?: SmsIngestClient.FALLBACK_PATTERNS
+
+                messages
+                    .filter { it.originatingAddress != null }
+                    .groupBy { it.originatingAddress!! }
+                    .forEach { (sender, parts) ->
+                        val senderLower = sender.lowercase()
+                        if (patterns.none { senderLower.contains(it) }) return@forEach
+
+                        val body = parts.joinToString(separator = "") { it.messageBody ?: "" }
+                        if (body.isBlank()) return@forEach
+                        val bodyLower = body.lowercase()
+                        if (SmsIngestClient.SECRET_WORDS.any { bodyLower.contains(it) }) {
+                            Log.d(TAG, "Skipping sensitive SMS from $sender")
+                            return@forEach
+                        }
+
+                        val timestampMillis = parts.first().timestampMillis
+                        repository.ingest(token, sender, body, timestampMillis).fold(
+                            onSuccess = {
+                                Log.d(TAG, "Forwarded incoming SMS from $sender (${parts.size} part(s))")
+                            },
+                            onFailure = { err ->
+                                val code = ((err as? ApiException)?.error as? ApiError.Http)?.code
+                                if (code == 401 || (err as? ApiException)?.error == ApiError.Unauthorized) {
+                                    Log.w(TAG, "401 on live SMS forward — clearing stale SMS key")
+                                    credentialStore.clearSmsToken()
+                                } else {
+                                    Log.w(TAG, "Failed forwarding SMS from $sender: ${err.message}")
+                                }
+                            },
+                        )
+                    }
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+}

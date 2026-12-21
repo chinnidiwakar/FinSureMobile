@@ -28,6 +28,8 @@ class SecureCredentialStore @Inject constructor(
         const val KEY_SERVER_URL = "server_url"
         const val KEY_EMAIL = "email"
         const val KEY_PASSWORD = "password"
+        const val KEY_SMS_TOKEN = "sms_ingest_token"
+        const val KEY_SMS_SENDERS = "sms_sender_patterns"
     }
 
     private val prefs: SharedPreferences? by lazy {
@@ -60,6 +62,27 @@ class SecureCredentialStore @Inject constructor(
         val password = p.getString(KEY_PASSWORD, null) ?: return null
         if (url.isBlank() || email.isBlank() || password.isBlank()) return null
         return StoredCredentials(url, email, password)
+    }
+
+    fun saveSmsToken(token: String) {
+        prefs?.edit()?.putString(KEY_SMS_TOKEN, token.trim())?.apply()
+    }
+
+    fun loadSmsToken(): String? =
+        prefs?.getString(KEY_SMS_TOKEN, null)?.takeIf { it.isNotBlank() }
+
+    fun clearSmsToken() {
+        prefs?.edit()?.remove(KEY_SMS_TOKEN)?.apply()
+    }
+
+    fun saveSmsSenderPatterns(patterns: List<String>) {
+        val cleaned = patterns.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+        prefs?.edit()?.putString(KEY_SMS_SENDERS, cleaned.joinToString("\n"))?.apply()
+    }
+
+    fun loadSmsSenderPatterns(): List<String>? {
+        val raw = prefs?.getString(KEY_SMS_SENDERS, null) ?: return null
+        return raw.lineSequence().map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toList()
     }
 
     fun clear() {
