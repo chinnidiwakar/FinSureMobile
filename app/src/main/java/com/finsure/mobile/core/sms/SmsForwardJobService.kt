@@ -15,8 +15,8 @@ import com.finsure.mobile.data.repository.SmsIngestRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -31,6 +31,7 @@ class SmsForwardJobService : JobService() {
     @Inject lateinit var repository: SmsIngestRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var activeJob: Job? = null
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val extras = params?.extras ?: return false
@@ -39,7 +40,7 @@ class SmsForwardJobService : JobService() {
         val timestampMillis = extras.getLong(KEY_TIMESTAMP, 0L)
         if (timestampMillis <= 0L) return false
 
-        scope.launch {
+        activeJob = scope.launch {
             var shouldReschedule = false
             try {
                 val token = credentialStore.loadSmsToken()
@@ -78,7 +79,7 @@ class SmsForwardJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        scope.cancel()
+        activeJob?.cancel()
         return true
     }
 

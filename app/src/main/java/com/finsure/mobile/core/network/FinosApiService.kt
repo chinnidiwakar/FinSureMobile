@@ -38,6 +38,7 @@ import com.finsure.mobile.data.model.StatementSecretsStatusDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.model.UpdateCategoryRequest
 import com.finsure.mobile.data.model.UpdateNotesRequest
+import com.finsure.mobile.data.model.ZerodhaLoginUrlDto
 import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
 import retrofit2.http.Body
@@ -224,6 +225,9 @@ interface FinosApiService {
 
     @GET("/v1/connectors/{key}")
     suspend fun getConnectorStatus(@Path("key") key: String): ConnectorStatusDto
+
+    @GET("/v1/connectors/zerodha/login-url")
+    suspend fun getZerodhaLoginUrl(): ZerodhaLoginUrlDto
 
     @POST("/v1/connectors/{key}/sync")
     suspend fun syncConnector(@Path("key") key: String): JsonElement

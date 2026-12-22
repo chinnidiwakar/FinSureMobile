@@ -672,3 +672,8 @@ data class ConnectorStatusDto(
     @SerialName("pan_masked") val panMasked: String? = null,
     @SerialName("last_synced_at") val lastSyncedAt: String? = null,
 )
+
+@Serializable
+data class ZerodhaLoginUrlDto(
+    val url: String,
+)

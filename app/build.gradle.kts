@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -14,15 +16,37 @@ android {
     defaultConfig {
         applicationId = "com.finsure.mobile"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
+        targetSdk = 36
+        versionCode = 3
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            val propsFile = rootProject.file("keystore.properties")
+            val props = Properties().apply {
+                if (propsFile.isFile) propsFile.inputStream().use(::load)
+            }
+            val storePath = props.getProperty("storeFile") ?: System.getenv("RELEASE_STORE_FILE")
+            val storePwd = props.getProperty("storePassword") ?: System.getenv("RELEASE_STORE_PASSWORD")
+            val alias = props.getProperty("keyAlias") ?: System.getenv("RELEASE_KEY_ALIAS")
+            val keyPwd = props.getProperty("keyPassword") ?: System.getenv("RELEASE_KEY_PASSWORD")
+            if (!storePath.isNullOrBlank() && !storePwd.isNullOrBlank() && !alias.isNullOrBlank() && !keyPwd.isNullOrBlank()) {
+                storeFile = rootProject.file(storePath)
+                storePassword = storePwd
+                keyAlias = alias
+                keyPassword = keyPwd
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null) {
+                signingConfig = releaseSigning
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

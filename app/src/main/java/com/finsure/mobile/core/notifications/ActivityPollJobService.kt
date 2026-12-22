@@ -9,8 +9,8 @@ import android.content.Context
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -24,9 +24,10 @@ class ActivityPollJobService : JobService() {
     @Inject lateinit var alertChecker: ActivityAlertChecker
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var activeJob: Job? = null
 
     override fun onStartJob(params: JobParameters?): Boolean {
-        scope.launch {
+        activeJob = scope.launch {
             try {
                 alertChecker.check()
             } finally {
@@ -37,7 +38,7 @@ class ActivityPollJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        scope.cancel()
+        activeJob?.cancel()
         return true
     }
 

@@ -1,6 +1,9 @@
 package com.finsure.mobile.feature.settings
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
@@ -104,6 +108,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenConnections: () -> Unit,
     onOpenCategoryRules: () -> Unit,
+    onOpenSmsActivity: () -> Unit = {},
     onChangeServer: (String) -> Unit,
     onLoggedOut: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -409,24 +414,38 @@ fun SettingsScreen(
                         modifier = Modifier.padding(vertical = FinSpacing.sm),
                     )
 
+                    val motionContext = LocalContext.current
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                runCatching {
+                                    motionContext.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                }
+                            }
+                            .padding(vertical = 4.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text("Reduced Motion", style = FinBodyLarge, color = colors.textPrimary)
                             Text(
-                                text = "Follows Android accessibility animator scale",
+                                text = "Turns off extra animations & transitions when Android's animation scale is reduced. Tap to open Accessibility settings.",
                                 style = FinBodyMedium,
                                 color = colors.textSecondary,
                             )
                         }
-                        Text(
-                            text = if (reducedMotion) "Active" else "Off",
-                            style = FinLabelSmall,
-                            color = if (reducedMotion) colors.brandPrimary else colors.textMuted,
-                        )
+                        Surface(
+                            color = if (reducedMotion) colors.gainSubtle else colors.bgCanvas,
+                            shape = RoundedCornerShape(999.dp),
+                        ) {
+                            Text(
+                                text = if (reducedMotion) "On" else "Off",
+                                style = FinLabelSmall,
+                                color = if (reducedMotion) colors.gain else colors.textMuted,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -502,32 +521,69 @@ fun SettingsScreen(
                         modifier = Modifier.padding(vertical = FinSpacing.sm),
                     )
 
-                    val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
-                    val batteryUnrestricted = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
-                    val receiveGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
-                        PackageManager.PERMISSION_GRANTED
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Sms,
-                        title = "Background SMS & Battery",
-                        subtitle = buildString {
-                            append(if (receiveGranted) "SMS listener: allowed" else "SMS listener: not granted")
-                            append(" · ")
-                            append(if (batteryUnrestricted) "Battery: unrestricted" else "Tap to allow unrestricted")
-                        },
-                        onClick = {
-                            if (!batteryUnrestricted) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                            data = Uri.parse("package:${context.packageName}")
-                                        },
-                                    )
+                    val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    var batteryRefreshTick by rememberSaveable { mutableStateOf(0) }
+                    com.finsure.mobile.core.util.RefreshOnResume { batteryRefreshTick++ }
+                    val batteryUnrestricted = remember(batteryRefreshTick) {
+                        powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
+                    }
+                    val receiveGranted = remember(batteryRefreshTick) {
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
+                            PackageManager.PERMISSION_GRANTED
+                    }
+                    val allReady = receiveGranted && batteryUnrestricted
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (!batteryUnrestricted) {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            },
+                                        )
+                                    }
+                                } else if (!receiveGranted) {
+                                    receiveSmsPermission.launch(Manifest.permission.RECEIVE_SMS)
+                                } else {
+                                    viewModel.showFeedback("Background SMS is active and unrestricted.")
                                 }
-                            } else if (!receiveGranted) {
-                                receiveSmsPermission.launch(Manifest.permission.RECEIVE_SMS)
                             }
-                        },
-                    )
+                            .padding(vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Sms,
+                            contentDescription = null,
+                            tint = if (allReady) colors.gain else colors.textSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Background SMS & Battery", style = FinBodyLarge, color = colors.textPrimary)
+                            Text(
+                                text = buildString {
+                                    append(if (receiveGranted) "SMS listener: allowed" else "SMS listener: not granted")
+                                    append(" · ")
+                                    append(if (batteryUnrestricted) "Battery: unrestricted" else "Tap to allow unrestricted")
+                                },
+                                style = FinBodyMedium,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Surface(
+                            color = if (allReady) colors.gainSubtle else colors.bgCanvas,
+                            shape = RoundedCornerShape(999.dp),
+                        ) {
+                            Text(
+                                text = if (allReady) "Active" else "Action",
+                                style = FinLabelSmall,
+                                color = if (allReady) colors.gain else colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
 
                     HorizontalDivider(
                         color = colors.borderSubtle,
@@ -573,11 +629,8 @@ fun SettingsScreen(
                     SettingsNavRow(
                         icon = Icons.Rounded.Sms,
                         title = "SMS Activity Log",
-                        subtitle = if (state.smsEvents.isNotEmpty()) "${state.smsEvents.size} recent event(s)" else "Inspect parsed, skipped & failed SMS",
-                        onClick = {
-                            viewModel.loadSmsActivity()
-                            showSmsActivity = true
-                        },
+                        subtitle = "Open full screen to inspect parsed, skipped & failed SMS",
+                        onClick = onOpenSmsActivity,
                     )
 
                     if (state.cachedSmsToken != null) {
@@ -587,12 +640,44 @@ fun SettingsScreen(
                         )
                         val tok = state.cachedSmsToken!!
                         val maskedTok = if (tok.length > 8) "${tok.take(4)}••••${tok.takeLast(4)}" else "••••••••"
-                        SettingsNavRow(
-                            icon = Icons.Rounded.Key,
-                            title = "SMS Ingest Key",
-                            subtitle = if (showSmsToken) tok else "$maskedTok (tap to reveal)",
-                            onClick = { showSmsToken = !showSmsToken },
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showSmsToken = !showSmsToken }
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Key,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("SMS Ingest Key", style = FinBodyLarge, color = colors.textPrimary)
+                                Text(
+                                    text = if (showSmsToken) tok else "$maskedTok (tap to reveal)",
+                                    style = FinBodyMedium,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("FinOS SMS Ingest Key", tok))
+                                    haptics.toggle(true)
+                                    viewModel.showFeedback("SMS ingest key copied to clipboard.")
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy SMS ingest key",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
 
                     HorizontalDivider(

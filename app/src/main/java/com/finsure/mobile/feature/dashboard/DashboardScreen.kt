@@ -571,8 +571,8 @@ private fun NetWorthBentoHero(
                             text = tf.label,
                             style = FinLabelSmall,
                             color = if (selected) {
-                                // The pill is always heroInk (cream), so its label is always dark ink.
-                                Color(0xFF16110D)
+                                // Invert against the heroInk pill so contrast stays crisp in both light and dark modes.
+                                if (colors.isDark) Color(0xFF16110D) else colors.surfaceSecondary
                             } else {
                                 colors.heroInk.copy(alpha = 0.78f)
                             },

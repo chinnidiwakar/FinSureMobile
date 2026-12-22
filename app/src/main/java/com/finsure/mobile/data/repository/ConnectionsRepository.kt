@@ -36,6 +36,10 @@ class ConnectionsRepository @Inject constructor(
         api.syncConnector(key)
     }
 
+    suspend fun zerodhaLoginUrl(): Result<String> = safeApiCall {
+        api.getZerodhaLoginUrl().url
+    }
+
     suspend fun disconnectConnector(key: String): Result<Unit> = safeApiCall {
         api.deleteConnector(key)
     }

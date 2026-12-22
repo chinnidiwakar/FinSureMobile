@@ -14,6 +14,10 @@
 -keepclasseswithmembers class com.finsure.mobile.data.model.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep,includedescriptorclasses class com.finsure.mobile.core.network.PersistentCookieJar$StoredCookie** { *; }
+-keepclassmembers class com.finsure.mobile.core.network.PersistentCookieJar$StoredCookie {
+    *** Companion;
+}
 
 # Retrofit
 -dontwarn retrofit2.**

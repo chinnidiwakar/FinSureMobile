@@ -1,5 +1,7 @@
 package com.finsure.mobile.feature.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +53,7 @@ import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.core.util.CurrencyFormatter
+import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.ConnectionReadDto
 
 @Composable
@@ -58,8 +62,11 @@ fun ConnectionsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val colors = FinTheme.colors
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDisconnect by remember { mutableStateOf<ConnectionReadDto?>(null) }
+
+    RefreshOnResume { viewModel.refresh() }
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -244,13 +251,16 @@ fun ConnectionsScreen(
             items(connectorDefs, key = { it.first }) { (key, label, desc) ->
                 val status = state.connectors[key]
                 val isBusy = state.busyId == "conn_$key"
+                val isZerodhaExpired = key == "zerodha" && state.zerodhaSessionExpired
                 val statusText = when {
+                    isZerodhaExpired -> "Session expired"
                     status?.tokenConnected == true -> "Connected"
                     status?.configured == true && key == "groww" -> "Configured"
                     status?.configured == true -> "Login required"
                     else -> "Not configured"
                 }
                 val statusColor = when {
+                    isZerodhaExpired -> colors.loss
                     status?.tokenConnected == true || (status?.configured == true && key == "groww") -> colors.gain
                     status?.configured == true -> colors.textPrimary
                     else -> colors.textMuted
@@ -292,7 +302,22 @@ fun ConnectionsScreen(
                             if (isBusy) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             } else {
-                                if (key == "groww" || status.tokenConnected) {
+                                if (key == "zerodha") {
+                                    TextButton(
+                                        onClick = {
+                                            viewModel.signInToZerodha { loginUrl ->
+                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(loginUrl))
+                                                context.startActivity(intent)
+                                            }
+                                        },
+                                    ) {
+                                        Text(
+                                            text = if (isZerodhaExpired || !status.tokenConnected) "Sign in to Kite" else "Reconnect",
+                                            color = if (isZerodhaExpired || !status.tokenConnected) colors.brandPrimary else colors.textSecondary,
+                                        )
+                                    }
+                                }
+                                if (key == "groww" || (status.tokenConnected && !isZerodhaExpired)) {
                                     TextButton(onClick = { viewModel.syncConnector(key, label) }) {
                                         Text("Sync now", color = colors.brandPrimary)
                                     }

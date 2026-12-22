@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Context
 import com.finsure.mobile.core.haptics.HapticIntensity
+import com.finsure.mobile.core.network.ApiError
+import com.finsure.mobile.core.network.ApiException
 import com.finsure.mobile.core.network.SecureCredentialStore
 import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.core.sms.SmsIngestClient
@@ -46,6 +48,7 @@ data class SettingsUiState(
     val isLoadingSmsActivity: Boolean = false,
     val smsEvents: List<IngestEventDto> = emptyList(),
     val cachedSmsToken: String? = null,
+    val zerodhaSessionExpired: Boolean = false,
     val feedbackMessage: String? = null,
     val errorMessage: String? = null,
 )
@@ -155,6 +158,10 @@ class SettingsViewModel @Inject constructor(
 
     fun clearFeedback() {
         _uiState.update { it.copy(feedbackMessage = null, errorMessage = null) }
+    }
+
+    fun showFeedback(message: String) {
+        _uiState.update { it.copy(feedbackMessage = message, errorMessage = null) }
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -274,8 +281,45 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(busyId = "conn_$key", errorMessage = null) }
             connectionsRepository.syncConnector(key).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(busyId = null, feedbackMessage = "$label synced") }
+                    _uiState.update {
+                        it.copy(
+                            busyId = null,
+                            zerodhaSessionExpired = if (key == "zerodha") false else it.zerodhaSessionExpired,
+                            feedbackMessage = "$label synced",
+                        )
+                    }
                     refresh()
+                },
+                onFailure = { err ->
+                    val isUnauthorized = (err as? ApiException)?.error == ApiError.Unauthorized
+                    if (key == "zerodha" && isUnauthorized) {
+                        _uiState.update { state ->
+                            val updatedConnectors = state.connectors.toMutableMap()
+                            updatedConnectors["zerodha"]?.let { current ->
+                                updatedConnectors["zerodha"] = current.copy(tokenConnected = false)
+                            }
+                            state.copy(
+                                busyId = null,
+                                zerodhaSessionExpired = true,
+                                connectors = updatedConnectors,
+                                errorMessage = "Zerodha Kite session expired — tap Sign in to Kite to renew.",
+                            )
+                        }
+                    } else {
+                        _uiState.update { it.copy(busyId = null, errorMessage = err.userMessage()) }
+                    }
+                },
+            )
+        }
+    }
+
+    fun signInToZerodha(onOpenUrl: (String) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyId = "conn_zerodha", errorMessage = null, feedbackMessage = null) }
+            connectionsRepository.zerodhaLoginUrl().fold(
+                onSuccess = { url ->
+                    _uiState.update { it.copy(busyId = null) }
+                    onOpenUrl(url)
                 },
                 onFailure = { err ->
                     _uiState.update { it.copy(busyId = null, errorMessage = err.userMessage()) }

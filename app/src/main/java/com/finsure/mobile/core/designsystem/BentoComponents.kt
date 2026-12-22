@@ -2,6 +2,7 @@ package com.finsure.mobile.core.designsystem
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,9 +90,9 @@ fun BentoCard(
 }
 
 /**
- * Hero surface in the style the app follows: a deep graphite-to-ink gradient with a single
- * soft highlight sweeping off the top-right corner, a hairline top edge catching light,
- * and one rounded fin glyph as an embossed mark. Deliberately quiet — the balance is the star.
+ * Hero surface: theme-aware subtle gradient with a soft top-right accent highlight,
+ * hairline top edge, and a quiet embossed rupee mark.
+ * Uses a light pearl surface in Light mode, deep graphite in Dark mode, and near-black in AMOLED.
  */
 @Composable
 fun GradientHeroCard(
@@ -98,18 +100,21 @@ fun GradientHeroCard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = FinTheme.colors
+    val shape = RoundedCornerShape(28.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(shape)
+            .then(
+                if (!colors.isDark) Modifier.border(1.dp, colors.borderSubtle, shape) else Modifier,
+            )
             .drawBehind {
-                // Graphite -> ink base, lit from the top-left.
                 drawRect(
                     brush = Brush.linearGradient(
-                        colors = if (colors.isAmoled) {
-                            listOf(Color(0xFF141317), Color(0xFF0A090C), Color(0xFF000000))
-                        } else {
-                            listOf(Color(0xFF2A2630), Color(0xFF1B1820), Color(0xFF121016))
+                        colors = when {
+                            !colors.isDark -> listOf(Color(0xFFFFFFFF), Color(0xFFF6F4F9), Color(0xFFEDEAF2))
+                            colors.isAmoled -> listOf(Color(0xFF141317), Color(0xFF0A090C), Color(0xFF000000))
+                            else -> listOf(Color(0xFF2A2630), Color(0xFF1B1820), Color(0xFF121016))
                         },
                         start = Offset.Zero,
                         end = Offset(size.width, size.height),
@@ -119,7 +124,13 @@ fun GradientHeroCard(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            colors.brandPrimary.copy(alpha = if (colors.isAmoled) 0.20f else 0.26f),
+                            colors.brandPrimary.copy(
+                                alpha = when {
+                                    !colors.isDark -> 0.14f
+                                    colors.isAmoled -> 0.20f
+                                    else -> 0.26f
+                                },
+                            ),
                             Color.Transparent,
                         ),
                         center = Offset(size.width * 0.88f, size.height * 0.06f),
@@ -130,7 +141,7 @@ fun GradientHeroCard(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF8FB4D9).copy(alpha = 0.07f),
+                            Color(0xFF8FB4D9).copy(alpha = if (colors.isDark) 0.07f else 0.08f),
                             Color.Transparent,
                         ),
                         center = Offset(size.width * 0.10f, size.height * 0.92f),
@@ -141,12 +152,13 @@ fun GradientHeroCard(
             .drawWithContent {
                 drawContent()
                 // Hairline top edge that catches the light, like a polished bezel.
+                val edgeColor = if (colors.isDark) Color.White else Color.White
                 drawLine(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0f),
-                            Color.White.copy(alpha = 0.22f),
-                            Color.White.copy(alpha = 0f),
+                            edgeColor.copy(alpha = 0f),
+                            edgeColor.copy(alpha = if (colors.isDark) 0.22f else 0.70f),
+                            edgeColor.copy(alpha = 0f),
                         ),
                     ),
                     start = Offset(size.width * 0.10f, 1f),
@@ -159,7 +171,11 @@ fun GradientHeroCard(
         Icon(
             imageVector = Icons.Rounded.CurrencyRupee,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.045f),
+            tint = if (colors.isDark) {
+                Color.White.copy(alpha = 0.045f)
+            } else {
+                colors.textPrimary.copy(alpha = 0.045f)
+            },
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = 18.dp, y = (-10).dp)
@@ -427,6 +443,7 @@ fun ProgressRing(
 data class FloatingNavItem(
     val label: String,
     val icon: ImageVector,
+    val selectedIcon: ImageVector = icon,
 )
 
 @Composable
@@ -434,18 +451,21 @@ fun FloatingBottomNav(
     items: List<FloatingNavItem>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    isCompact: Boolean = false,
+    onExpandRequest: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val reducedMotion = LocalReducedMotion.current
 
     val glassBrush = if (colors.isDark) {
         Brush.verticalGradient(
-            colors = listOf(Color(0xB3282330), Color(0x8C18151D)),
+            colors = listOf(Color(0xC2282330), Color(0xA618151D)),
         )
     } else {
         Brush.verticalGradient(
-            colors = listOf(Color(0xC2FFFFFF), Color(0x94F7F6F9)),
+            colors = listOf(Color(0xD9FFFFFF), Color(0xB3F7F6F9)),
         )
     }
     val glassBorder = if (colors.isDark) Color(0x38FFFFFF) else Color(0x8AFFFFFF)
@@ -458,24 +478,46 @@ fun FloatingBottomNav(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         Surface(
             color = Color.Transparent,
             shape = RoundedCornerShape(999.dp),
             border = BorderStroke(1.dp, glassBorder),
             modifier = Modifier
-                .widthIn(max = 440.dp)
+                .then(
+                    if (isCompact) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                    }
+                )
+                .animateContentSize(
+                    animationSpec = if (reducedMotion) {
+                        spring(stiffness = Spring.StiffnessHigh)
+                    } else {
+                        spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium)
+                    }
+                )
                 .clip(RoundedCornerShape(999.dp))
                 .background(glassBrush),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = if (isCompact) {
+                    Arrangement.Center
+                } else {
+                    Arrangement.SpaceBetween
+                },
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .then(if (isCompact) Modifier else Modifier.fillMaxWidth())
+                    .padding(horizontal = if (isCompact) 6.dp else 8.dp, vertical = 6.dp),
             ) {
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
+                    val showTab = !isCompact || selected
                     val pillBg by animateColorAsState(
                         targetValue = if (selected) activePillColor else Color.Transparent,
                         animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
@@ -487,54 +529,67 @@ fun FloatingBottomNav(
                         label = "navTint",
                     )
                     val horizPadding by animateDpAsState(
-                        targetValue = if (selected) 12.dp else 10.dp,
+                        targetValue = if (selected) 14.dp else 12.dp,
                         animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
                         label = "navPad",
                     )
 
-                    val tabInteraction = remember { MutableInteractionSource() }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .height(40.dp)
-                            .tactilePress(interactionSource = tabInteraction, pressedScale = 0.94f)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(pillBg)
-                            .clickable(
-                                interactionSource = tabInteraction,
-                                indication = null,
-                            ) {
-                                if (selectedIndex != index) {
-                                    haptics.navigationSelection()
-                                    onSelect(index)
-                                }
-                            }
-                            .padding(horizontal = horizPadding),
+                    AnimatedVisibility(
+                        visible = showTab,
+                        enter = expandHorizontally(
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
+                        ) + fadeIn(),
+                        exit = shrinkHorizontally(
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
+                        ) + fadeOut(),
                     ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = contentTint,
-                            modifier = Modifier.size(19.dp),
-                        )
-                        AnimatedVisibility(
-                            visible = selected,
-                            enter = expandHorizontally(
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
-                            ) + fadeIn(),
-                            exit = shrinkHorizontally(
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
-                            ) + fadeOut(),
+                        val tabInteraction = remember { MutableInteractionSource() }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .height(42.dp)
+                                .tactilePress(interactionSource = tabInteraction, pressedScale = 0.94f)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(pillBg)
+                                .clickable(
+                                    interactionSource = tabInteraction,
+                                    indication = null,
+                                ) {
+                                    if (isCompact) {
+                                        haptics.navigationSelection()
+                                        onExpandRequest()
+                                    } else if (selectedIndex != index) {
+                                        haptics.navigationSelection()
+                                        onSelect(index)
+                                    }
+                                }
+                                .padding(horizontal = horizPadding),
                         ) {
-                            Row {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = item.label,
-                                    style = FinLabelSmall,
-                                    color = contentTint,
-                                    maxLines = 1,
-                                )
+                            Icon(
+                                imageVector = if (selected) item.selectedIcon else item.icon,
+                                contentDescription = item.label,
+                                tint = contentTint,
+                                modifier = Modifier.size(if (selected) 21.dp else 20.dp),
+                            )
+                            AnimatedVisibility(
+                                visible = selected,
+                                enter = expandHorizontally(
+                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+                                ) + fadeIn(),
+                                exit = shrinkHorizontally(
+                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+                                ) + fadeOut(),
+                            ) {
+                                Row {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = item.label,
+                                        style = FinLabelSmall,
+                                        color = contentTint,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }

@@ -13,15 +13,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PieChartOutline
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Receipt
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -38,17 +55,38 @@ import com.finsure.mobile.feature.dashboard.DashboardScreen
 import com.finsure.mobile.feature.settings.CategoryRulesScreen
 import com.finsure.mobile.feature.settings.ConnectionsScreen
 import com.finsure.mobile.feature.settings.SettingsScreen
+import com.finsure.mobile.feature.settings.SmsActivityScreen
 import com.finsure.mobile.feature.spend.SpendScreen
 import com.finsure.mobile.feature.transactions.TransactionsScreen
 import com.finsure.mobile.feature.wealth.WealthScreen
 import com.finsure.mobile.navigation.Routes
 
 private val BENTO_NAV_ITEMS = listOf(
-    FloatingNavItem("Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
-    FloatingNavItem("Spend", Icons.Rounded.BarChart),
-    FloatingNavItem("Home", Icons.Rounded.Home),
-    FloatingNavItem("Bills", Icons.Rounded.Receipt),
-    FloatingNavItem("Wealth", Icons.AutoMirrored.Rounded.ShowChart),
+    FloatingNavItem(
+        label = "Activity",
+        icon = Icons.Rounded.SwapHoriz,
+        selectedIcon = Icons.Rounded.SwapHoriz,
+    ),
+    FloatingNavItem(
+        label = "Spend",
+        icon = Icons.Outlined.PieChartOutline,
+        selectedIcon = Icons.Rounded.PieChart,
+    ),
+    FloatingNavItem(
+        label = "Home",
+        icon = Icons.Outlined.Home,
+        selectedIcon = Icons.Rounded.Home,
+    ),
+    FloatingNavItem(
+        label = "Bills",
+        icon = Icons.Outlined.EventRepeat,
+        selectedIcon = Icons.Rounded.EventRepeat,
+    ),
+    FloatingNavItem(
+        label = "Wealth",
+        icon = Icons.Outlined.AccountBalanceWallet,
+        selectedIcon = Icons.Rounded.AccountBalanceWallet,
+    ),
 )
 
 @Composable
@@ -72,6 +110,31 @@ fun FinSureShell(
     val currentRoute = backStackEntry?.destination?.route
     val selectedIndex = Routes.tabRoutes.indexOf(currentRoute).takeIf { it >= 0 } ?: 2
 
+    val scope = rememberCoroutineScope()
+    var isNavCompact by remember { mutableStateOf(false) }
+    var navSettleJob by remember { mutableStateOf<Job?>(null) }
+
+    LaunchedEffect(currentRoute) {
+        navSettleJob?.cancel()
+        isNavCompact = false
+    }
+
+    val navScrollConnection = remember(scope) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && abs(available.y) > 4f) {
+                    isNavCompact = true
+                    navSettleJob?.cancel()
+                    navSettleJob = scope.launch {
+                        delay(450L)
+                        isNavCompact = false
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
     val navigateToRoute: (String) -> Unit = { route ->
         navController.navigate(route) {
             popUpTo(Routes.DASHBOARD) { saveState = true }
@@ -87,7 +150,8 @@ fun FinSureShell(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bgCanvas)
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .nestedScroll(navScrollConnection),
     ) {
         NavHost(
             navController = navController,
@@ -180,6 +244,7 @@ fun FinSureShell(
                     onBack = { navController.popBackStack() },
                     onOpenConnections = { navController.navigate(Routes.CONNECTIONS) },
                     onOpenCategoryRules = { navController.navigate(Routes.CATEGORY_RULES) },
+                    onOpenSmsActivity = { navController.navigate(Routes.SMS_ACTIVITY) },
                     onChangeServer = onChangeServer,
                     onLoggedOut = onLoggedOut,
                 )
@@ -190,12 +255,20 @@ fun FinSureShell(
             composable(Routes.CATEGORY_RULES) {
                 CategoryRulesScreen(onBack = { navController.popBackStack() })
             }
+            composable(Routes.SMS_ACTIVITY) {
+                SmsActivityScreen(onBack = { navController.popBackStack() })
+            }
         }
 
         if (currentRoute in Routes.tabRoutes) {
             FloatingBottomNav(
                 items = BENTO_NAV_ITEMS,
                 selectedIndex = selectedIndex,
+                isCompact = isNavCompact,
+                onExpandRequest = {
+                    navSettleJob?.cancel()
+                    isNavCompact = false
+                },
                 onSelect = { index ->
                     val route = Routes.tabRoutes.getOrNull(index) ?: return@FloatingBottomNav
                     if (route != currentRoute) {

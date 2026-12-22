@@ -58,7 +58,9 @@ object NetworkModule {
                     path.endsWith("/v1/auth/logout")
                 val isApiKeyEndpoint = path.endsWith("/v1/ingest/sms") ||
                     path.endsWith("/v1/ingest/sms/senders")
-                if (!isAuthEndpoint && !isApiKeyEndpoint) {
+                val isConnectorSyncEndpoint = path.contains("/v1/connectors/") &&
+                    path.endsWith("/sync")
+                if (!isAuthEndpoint && !isApiKeyEndpoint && !isConnectorSyncEndpoint) {
                     sessionEventBus.notifyUnauthorized()
                 }
             }

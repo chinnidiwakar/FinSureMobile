@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /**
@@ -68,9 +69,15 @@ class SmsReceiver : BroadcastReceiver() {
                         }
 
                         val timestampMillis = parts.first().timestampMillis
-                        repository.ingest(token, sender, body, timestampMillis).fold(
+                        val result = withTimeoutOrNull(4_500L) {
+                            repository.ingest(token, sender, body, timestampMillis)
+                        }
+                        if (result == null) {
+                            Log.w(TAG, "SMS forward timed out inside receiver — queueing retry")
+                            SmsForwardJobService.enqueue(context, sender, body, timestampMillis)
+                        } else result.fold(
                             onSuccess = {
-                                Log.d(TAG, "Forwarded incoming SMS from $sender (${parts.size} part(s))")
+                                Log.d(TAG, "Forwarded incoming SMS (${parts.size} part(s))")
                             },
                             onFailure = { err ->
                                 val apiErr = (err as? ApiException)?.error
@@ -82,11 +89,11 @@ class SmsReceiver : BroadcastReceiver() {
                                     }
                                     apiErr is ApiError.Network ||
                                         (apiErr is ApiError.Http && apiErr.code >= 500) -> {
-                                        Log.w(TAG, "Transient failure forwarding SMS from $sender — queueing retry")
+                                        Log.w(TAG, "Transient failure forwarding SMS — queueing retry")
                                         SmsForwardJobService.enqueue(context, sender, body, timestampMillis)
                                     }
                                     else -> {
-                                        Log.w(TAG, "Failed forwarding SMS from $sender: ${err.message}")
+                                        Log.w(TAG, "Failed forwarding SMS: ${err.message}")
                                     }
                                 }
                             },

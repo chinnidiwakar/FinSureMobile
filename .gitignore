@@ -27,3 +27,5 @@ Thumbs.db
 *.jks
 *.keystore
 keystore.properties
+FinSureMobileKeyStore
+app/release/

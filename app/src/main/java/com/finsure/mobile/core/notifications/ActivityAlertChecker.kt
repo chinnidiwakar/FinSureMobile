@@ -1,6 +1,8 @@
 package com.finsure.mobile.core.notifications
 
 import android.content.Context
+import com.finsure.mobile.core.network.ApiError
+import com.finsure.mobile.core.network.ApiException
 import com.finsure.mobile.core.network.SecureCredentialStore
 import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.data.repository.BillsRepository
@@ -39,9 +41,15 @@ class ActivityAlertChecker @Inject constructor(
         // Keep cached SMS sender allowlist fresh in the background when live SMS is enabled.
         if (autoForwardSms) {
             credentialStore.loadSmsToken()?.let { token ->
-                smsIngestRepository.senderPatterns(token).onSuccess { patterns ->
-                    credentialStore.saveSmsSenderPatterns(patterns)
-                }
+                smsIngestRepository.senderPatterns(token).fold(
+                    onSuccess = { patterns -> credentialStore.saveSmsSenderPatterns(patterns) },
+                    onFailure = { err ->
+                        val apiErr = (err as? ApiException)?.error
+                        if (apiErr == ApiError.Unauthorized || (apiErr is ApiError.Http && apiErr.code == 401)) {
+                            credentialStore.clearSmsToken()
+                        }
+                    },
+                )
             }
         }
 

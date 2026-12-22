@@ -2,6 +2,7 @@ package com.finsure.mobile.core.network
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -32,19 +33,31 @@ class SecureCredentialStore @Inject constructor(
         const val KEY_SMS_SENDERS = "sms_sender_patterns"
     }
 
+    private fun createEncryptedPrefs(): SharedPreferences {
+        val masterKey = MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        return EncryptedSharedPreferences.create(
+            context,
+            PREFS_NAME,
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }
+
     private val prefs: SharedPreferences? by lazy {
-        runCatching {
-            val masterKey = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            EncryptedSharedPreferences.create(
-                context,
-                PREFS_NAME,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-            )
-        }.getOrNull()
+        try {
+            createEncryptedPrefs()
+        } catch (e: Exception) {
+            Log.e("SecureCredentialStore", "Keystore init failed (${e.javaClass.simpleName}); resetting store")
+            runCatching {
+                context.deleteSharedPreferences(PREFS_NAME)
+                createEncryptedPrefs()
+            }.onFailure { err ->
+                Log.e("SecureCredentialStore", "Keystore recovery failed (${err.javaClass.simpleName})")
+            }.getOrNull()
+        }
     }
 
     fun save(serverUrl: String, email: String, password: String) {
