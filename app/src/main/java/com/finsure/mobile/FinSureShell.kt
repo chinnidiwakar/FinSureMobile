@@ -122,11 +122,11 @@ fun FinSureShell(
     val navScrollConnection = remember(scope) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && abs(available.y) > 4f) {
+                if (source == NestedScrollSource.UserInput && abs(available.y) > 8f) {
                     isNavCompact = true
                     navSettleJob?.cancel()
                     navSettleJob = scope.launch {
-                        delay(450L)
+                        delay(500L)
                         isNavCompact = false
                     }
                 }

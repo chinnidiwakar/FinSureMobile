@@ -11,6 +11,11 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
@@ -94,6 +100,7 @@ import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.data.repository.ThemeMode
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,7 +137,22 @@ fun SettingsScreen(
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
     var showSmsActivity by rememberSaveable { mutableStateOf(false) }
     var showSmsToken by rememberSaveable { mutableStateOf(false) }
+    var smsKeyCopied by remember { mutableStateOf(false) }
     var showFormatsDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(smsKeyCopied) {
+        if (smsKeyCopied) {
+            delay(2_000L)
+            smsKeyCopied = false
+        }
+    }
+
+    LaunchedEffect(state.feedbackMessage) {
+        if (state.feedbackMessage != null) {
+            delay(3_000L)
+            viewModel.clearFeedback()
+        }
+    }
 
 
     val activeConns = state.providers.sumOf { it.connections.size }
@@ -174,32 +196,6 @@ fun SettingsScreen(
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Settings", style = FinTitleLarge, color = colors.textPrimary)
-                }
-            }
-
-            if (state.feedbackMessage != null || state.errorMessage != null) {
-                item {
-                    val isError = state.errorMessage != null
-                    Surface(
-                        color = if (isError) colors.lossSubtle else colors.gainSubtle,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = FinSpacing.lg, vertical = FinSpacing.sm),
-                        ) {
-                            Text(
-                                text = state.errorMessage ?: state.feedbackMessage.orEmpty(),
-                                style = FinBodyMedium,
-                                color = if (isError) colors.loss else colors.gain,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = viewModel::clearFeedback) {
-                                Text("Dismiss", style = FinLabelSmall)
-                            }
-                        }
-                    }
                 }
             }
 
@@ -598,10 +594,10 @@ fun SettingsScreen(
                     SettingsNavRow(
                         icon = Icons.Rounded.Sms,
                         title = "Retry last 7 days SMS",
-                        subtitle = when {
-                            state.isRetryingSms -> "Sending…"
-                            state.feedbackMessage != null -> state.feedbackMessage!!
-                            else -> "Re-send your bank SMS to FinOS"
+                        subtitle = if (state.isRetryingSms) {
+                            "Sending…"
+                        } else {
+                            "Re-send your bank SMS to FinOS"
                         },
                         onClick = {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
@@ -667,13 +663,14 @@ fun SettingsScreen(
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                     cm?.setPrimaryClip(ClipData.newPlainText("FinOS SMS Ingest Key", tok))
                                     haptics.toggle(true)
+                                    smsKeyCopied = true
                                     viewModel.showFeedback("SMS ingest key copied to clipboard.")
                                 },
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.ContentCopy,
-                                    contentDescription = "Copy SMS ingest key",
-                                    tint = colors.textPrimary,
+                                    imageVector = if (smsKeyCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                    contentDescription = if (smsKeyCopied) "Copied" else "Copy SMS ingest key",
+                                    tint = if (smsKeyCopied) colors.gain else colors.textPrimary,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -757,6 +754,41 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Sign Out", style = FinBodyLarge)
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = state.feedbackMessage != null || state.errorMessage != null,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = FinSpacing.lg, vertical = FinSpacing.md)
+                .widthIn(max = 560.dp),
+        ) {
+            val isError = state.errorMessage != null
+            Surface(
+                color = colors.surfacePrimary,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, if (isError) colors.loss.copy(alpha = 0.45f) else colors.gain.copy(alpha = 0.45f)),
+                shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = FinSpacing.lg, vertical = FinSpacing.sm),
+                ) {
+                    Text(
+                        text = state.errorMessage ?: state.feedbackMessage.orEmpty(),
+                        style = FinBodyMedium,
+                        color = if (isError) colors.loss else colors.gain,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = viewModel::clearFeedback) {
+                        Text("Dismiss", style = FinLabelSmall)
+                    }
                 }
             }
         }

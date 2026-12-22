@@ -473,51 +473,73 @@ fun FloatingBottomNav(
     val activeContentColor = if (colors.isDark) Color(0xFF0B0605) else Color(0xFFFFFFFF)
     val inactiveContentColor = if (colors.isDark) Color(0xFFB8B0AC) else Color(0xFF66534F)
 
+    val animSpec = if (reducedMotion) {
+        spring<androidx.compose.ui.unit.Dp>(stiffness = Spring.StiffnessHigh)
+    } else {
+        spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium)
+    }
+    val outerHorizontalPadding by animateDpAsState(
+        targetValue = if (isCompact) 52.dp else 20.dp,
+        animationSpec = animSpec,
+        label = "navOuterHPad",
+    )
+    val outerVerticalPadding by animateDpAsState(
+        targetValue = if (isCompact) 8.dp else 14.dp,
+        animationSpec = animSpec,
+        label = "navOuterVPad",
+    )
+    val innerHorizontalPadding by animateDpAsState(
+        targetValue = if (isCompact) 6.dp else 8.dp,
+        animationSpec = animSpec,
+        label = "navInnerHPad",
+    )
+    val innerVerticalPadding by animateDpAsState(
+        targetValue = if (isCompact) 4.dp else 6.dp,
+        animationSpec = animSpec,
+        label = "navInnerVPad",
+    )
+    val tabHeight by animateDpAsState(
+        targetValue = if (isCompact) 34.dp else 42.dp,
+        animationSpec = animSpec,
+        label = "navTabHeight",
+    )
+    val iconSizeSelected by animateDpAsState(
+        targetValue = if (isCompact) 18.dp else 21.dp,
+        animationSpec = animSpec,
+        label = "navIconSel",
+    )
+    val iconSizeIdle by animateDpAsState(
+        targetValue = if (isCompact) 17.dp else 20.dp,
+        animationSpec = animSpec,
+        label = "navIconIdle",
+    )
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = outerHorizontalPadding, vertical = outerVerticalPadding),
     ) {
         Surface(
             color = Color.Transparent,
             shape = RoundedCornerShape(999.dp),
             border = BorderStroke(1.dp, glassBorder),
             modifier = Modifier
-                .then(
-                    if (isCompact) {
-                        Modifier
-                    } else {
-                        Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 520.dp)
-                    }
-                )
-                .animateContentSize(
-                    animationSpec = if (reducedMotion) {
-                        spring(stiffness = Spring.StiffnessHigh)
-                    } else {
-                        spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium)
-                    }
-                )
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(glassBrush),
         ) {
             Row(
-                horizontalArrangement = if (isCompact) {
-                    Arrangement.Center
-                } else {
-                    Arrangement.SpaceBetween
-                },
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .then(if (isCompact) Modifier else Modifier.fillMaxWidth())
-                    .padding(horizontal = if (isCompact) 6.dp else 8.dp, vertical = 6.dp),
+                    .fillMaxWidth()
+                    .padding(horizontal = innerHorizontalPadding, vertical = innerVerticalPadding),
             ) {
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
-                    val showTab = !isCompact || selected
                     val pillBg by animateColorAsState(
                         targetValue = if (selected) activePillColor else Color.Transparent,
                         animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
@@ -529,67 +551,61 @@ fun FloatingBottomNav(
                         label = "navTint",
                     )
                     val horizPadding by animateDpAsState(
-                        targetValue = if (selected) 14.dp else 12.dp,
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+                        targetValue = when {
+                            isCompact -> 10.dp
+                            selected -> 14.dp
+                            else -> 12.dp
+                        },
+                        animationSpec = animSpec,
                         label = "navPad",
                     )
 
-                    AnimatedVisibility(
-                        visible = showTab,
-                        enter = expandHorizontally(
-                            animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
-                        ) + fadeIn(),
-                        exit = shrinkHorizontally(
-                            animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
-                        ) + fadeOut(),
-                    ) {
-                        val tabInteraction = remember { MutableInteractionSource() }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .height(42.dp)
-                                .tactilePress(interactionSource = tabInteraction, pressedScale = 0.94f)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(pillBg)
-                                .clickable(
-                                    interactionSource = tabInteraction,
-                                    indication = null,
-                                ) {
-                                    if (isCompact) {
-                                        haptics.navigationSelection()
-                                        onExpandRequest()
-                                    } else if (selectedIndex != index) {
-                                        haptics.navigationSelection()
-                                        onSelect(index)
-                                    }
-                                }
-                                .padding(horizontal = horizPadding),
-                        ) {
-                            Icon(
-                                imageVector = if (selected) item.selectedIcon else item.icon,
-                                contentDescription = item.label,
-                                tint = contentTint,
-                                modifier = Modifier.size(if (selected) 21.dp else 20.dp),
-                            )
-                            AnimatedVisibility(
-                                visible = selected,
-                                enter = expandHorizontally(
-                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
-                                ) + fadeIn(),
-                                exit = shrinkHorizontally(
-                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
-                                ) + fadeOut(),
+                    val tabInteraction = remember { MutableInteractionSource() }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .height(tabHeight)
+                            .tactilePress(interactionSource = tabInteraction, pressedScale = 0.94f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(pillBg)
+                            .clickable(
+                                interactionSource = tabInteraction,
+                                indication = null,
                             ) {
-                                Row {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = item.label,
-                                        style = FinLabelSmall,
-                                        color = contentTint,
-                                        maxLines = 1,
-                                    )
+                                if (isCompact) {
+                                    onExpandRequest()
                                 }
+                                if (selectedIndex != index) {
+                                    haptics.navigationSelection()
+                                    onSelect(index)
+                                }
+                            }
+                            .padding(horizontal = horizPadding),
+                    ) {
+                        Icon(
+                            imageVector = if (selected) item.selectedIcon else item.icon,
+                            contentDescription = item.label,
+                            tint = contentTint,
+                            modifier = Modifier.size(if (selected) iconSizeSelected else iconSizeIdle),
+                        )
+                        AnimatedVisibility(
+                            visible = selected && !isCompact,
+                            enter = expandHorizontally(
+                                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+                            ) + fadeIn(),
+                            exit = shrinkHorizontally(
+                                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+                            ) + fadeOut(),
+                        ) {
+                            Row {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = item.label,
+                                    style = FinLabelSmall,
+                                    color = contentTint,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }

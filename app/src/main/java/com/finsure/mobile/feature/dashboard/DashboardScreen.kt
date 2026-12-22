@@ -78,6 +78,10 @@ import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.repository.DashboardSnapshot
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import com.finsure.mobile.feature.transactions.QuickAddSheet
 import com.finsure.mobile.feature.transactions.QuickAddViewModel
 import com.finsure.mobile.navigation.Routes
@@ -325,6 +329,17 @@ fun DashboardScreen(
     }
 }
 
+internal fun dashboardGreeting(hour: Int, userName: String): String {
+    val prefix = when (hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        in 17..21 -> "Good evening"
+        else -> "Good night"
+    }
+    val firstName = userName.trim().substringBefore(" ")
+    return if (firstName.isNotBlank()) "$prefix, $firstName" else prefix
+}
+
 @Composable
 private fun DashboardHeader(
     userName: String,
@@ -339,35 +354,31 @@ private fun DashboardHeader(
 ) {
     val colors = FinTheme.colors
     val (holdingsLabel, isStale) = CurrencyFormatter.formatRelativeSync(syncedAt)
+    val hour = remember { LocalTime.now().hour }
+    val dateLabel = remember {
+        LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
+    }
     val statusText = when {
-        isRefreshing -> "Refreshing\u2026"
+        isRefreshing -> "$dateLabel \u00B7 Refreshing\u2026"
         lastFetchedAtMillis != null && isStale ->
-            "Updated just now \u00B7 Holdings ${holdingsLabel.removePrefix("Synced ").removePrefix("Updated ")}"
-        else -> holdingsLabel
+            "$dateLabel \u00B7 Holdings ${holdingsLabel.removePrefix("Synced ").removePrefix("Updated ")}"
+        else -> "$dateLabel \u00B7 $holdingsLabel"
     }
     val initial = userName.firstOrNull()?.uppercaseChar()?.toString() ?: "F"
-    val greeting = if (userName.isNotBlank()) "Hi, ${userName.substringBefore(" ")}" else "Dashboard"
+    val greeting = remember(hour, userName) { dashboardGreeting(hour, userName) }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Surface(
-            color = colors.surfacePrimary,
-            shape = CircleShape,
-            border = BorderStroke(1.dp, colors.borderSubtle),
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onOpenSettings),
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Text(text = initial, style = FinTitleMedium, color = colors.textPrimary)
-            }
-        }
-        Spacer(modifier = Modifier.width(FinSpacing.md))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = greeting, style = FinTitleLarge, color = colors.textPrimary)
+            Text(
+                text = greeting,
+                style = FinTitleLarge,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = statusText,
                 style = FinLabelSmall,
@@ -376,9 +387,15 @@ private fun DashboardHeader(
                     isStale -> colors.warning
                     else -> colors.textSecondary
                 },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(modifier = Modifier.width(FinSpacing.sm))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             SubtleHeaderIcon(
                 icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                 contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
@@ -391,6 +408,19 @@ private fun DashboardHeader(
                 tint = colors.textSecondary,
                 onClick = onTogglePrivacy,
             )
+            Surface(
+                color = colors.surfacePrimary,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, colors.borderSubtle),
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSettings),
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Text(text = initial, style = FinTitleMedium, color = colors.textPrimary)
+                }
+            }
         }
     }
 }
