@@ -137,10 +137,12 @@ class SettingsViewModel @Inject constructor(
                 }
 
                 _uiState.update {
+                    val zerodhaNowConnected = loadedConnectors["zerodha"]?.tokenConnected == true
                     it.copy(
                         hasDob = secrets.getOrNull()?.hasDob ?: it.hasDob,
                         providers = connections.getOrNull()?.providers ?: it.providers,
                         connectors = if (loadedConnectors.isNotEmpty()) loadedConnectors else it.connectors,
+                        zerodhaSessionExpired = if (zerodhaNowConnected) false else it.zerodhaSessionExpired,
                         rules = rules.getOrNull() ?: it.rules,
                         standardCategories = standard.getOrNull() ?: it.standardCategories,
                         isLoading = false,

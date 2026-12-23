@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PieChartOutline
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PieChart
@@ -84,8 +84,8 @@ private val BENTO_NAV_ITEMS = listOf(
     ),
     FloatingNavItem(
         label = "Wealth",
-        icon = Icons.Outlined.AccountBalanceWallet,
-        selectedIcon = Icons.Rounded.AccountBalanceWallet,
+        icon = Icons.AutoMirrored.Outlined.TrendingUp,
+        selectedIcon = Icons.AutoMirrored.Rounded.TrendingUp,
     ),
 )
 

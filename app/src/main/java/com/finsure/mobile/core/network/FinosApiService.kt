@@ -227,7 +227,7 @@ interface FinosApiService {
     suspend fun getConnectorStatus(@Path("key") key: String): ConnectorStatusDto
 
     @GET("/v1/connectors/zerodha/login-url")
-    suspend fun getZerodhaLoginUrl(): ZerodhaLoginUrlDto
+    suspend fun getZerodhaLoginUrl(@Query("client") client: String = "mobile"): ZerodhaLoginUrlDto
 
     @POST("/v1/connectors/{key}/sync")
     suspend fun syncConnector(@Path("key") key: String): JsonElement
