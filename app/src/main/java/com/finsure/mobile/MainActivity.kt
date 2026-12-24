@@ -107,6 +107,10 @@ class MainActivity : FragmentActivity() {
                         serverUrl = serverUrl,
                         onRetry = appViewModel::checkSession,
                         onChangeServer = appViewModel::goToLogin,
+                        onEnterDemoMode = {
+                            appUnlocked = true
+                            appViewModel.enterDemoMode()
+                        },
                     )
                     is AuthGate.Login -> LoginScreen(
                         reason = state.reason,
@@ -244,6 +248,7 @@ private fun UnreachableGate(
     serverUrl: String,
     onRetry: () -> Unit,
     onChangeServer: () -> Unit,
+    onEnterDemoMode: () -> Unit = {},
 ) {
     val colors = FinTheme.colors
     val host = serverUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
@@ -298,6 +303,16 @@ private fun UnreachableGate(
                 .height(48.dp),
         ) {
             Text("Change server", style = FinBodyLarge, color = colors.textPrimary)
+        }
+        Spacer(modifier = Modifier.height(FinSpacing.sm))
+        OutlinedButton(
+            onClick = onEnterDemoMode,
+            shape = RoundedCornerShape(999.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text("Explore Demo Mode", style = FinBodyLarge, color = colors.textSecondary)
         }
     }
 }

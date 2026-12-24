@@ -39,19 +39,26 @@ class AuthRepository @Inject constructor(
      * (`null` body or `401`), silently re-authenticates using Keystore-encrypted
      * credentials so the user stays logged in across days/restarts.
      */
-    suspend fun checkExistingSession(): SessionState = try {
-        val element = api.me()
-        if (element is JsonNull) {
-            trySilentReLogin()
-        } else {
-            SessionState.Authenticated(json.decodeFromJsonElement(PersonInfo.serializer(), element))
+    suspend fun checkExistingSession(): SessionState {
+        // Fresh install with no server URL configured → go straight to Login / Demo Mode,
+        // never to the "Can't reach FinOS" error screen.
+        if (prefs.currentServerUrl().isBlank()) {
+            return SessionState.Unauthenticated
         }
-    } catch (e: HttpException) {
-        if (e.code() == 401) trySilentReLogin() else SessionState.Unreachable
-    } catch (_: IOException) {
-        SessionState.Unreachable
-    } catch (_: Exception) {
-        trySilentReLogin()
+        return try {
+            val element = api.me()
+            if (element is JsonNull) {
+                trySilentReLogin()
+            } else {
+                SessionState.Authenticated(json.decodeFromJsonElement(PersonInfo.serializer(), element))
+            }
+        } catch (e: HttpException) {
+            if (e.code() == 401) trySilentReLogin() else SessionState.Unreachable
+        } catch (_: IOException) {
+            SessionState.Unreachable
+        } catch (_: Exception) {
+            trySilentReLogin()
+        }
     }
 
     suspend fun trySilentReLogin(): SessionState {
