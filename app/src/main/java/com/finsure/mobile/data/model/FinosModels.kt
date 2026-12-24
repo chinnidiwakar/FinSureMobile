@@ -52,6 +52,65 @@ data class PersonInfo(
     val email: String? = null,
     val role: String = "user",
     @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("mfa_enabled") val mfaEnabled: Boolean = false,
+)
+
+@Serializable
+data class MfaVerifyLoginRequest(
+    @SerialName("challenge_token") val challengeToken: String,
+    val code: String,
+)
+
+@Serializable
+data class LoanDto(
+    val id: String,
+    val name: String,
+    val lender: String? = null,
+    @SerialName("loan_type") val loanType: String = "personal",
+    @SerialName("principal_amount")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val principalAmount: Double = 0.0,
+    @SerialName("outstanding_balance")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val outstandingBalance: Double = 0.0,
+    @SerialName("annual_interest_rate")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val annualInterestRate: Double = 0.0,
+    @SerialName("tenure_months") val tenureMonths: Int = 0,
+    @SerialName("emi_amount")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val emiAmount: Double = 0.0,
+    @SerialName("emi_day") val emiDay: Int = 5,
+    @SerialName("paid_pct") val paidPct: Double = 0.0,
+    @SerialName("months_remaining") val monthsRemaining: Int = 0,
+    @SerialName("payoff_date") val payoffDate: String? = null,
+)
+
+@Serializable
+data class LoansSummaryDto(
+    val loans: List<LoanDto> = emptyList(),
+    @SerialName("total_outstanding")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val totalOutstanding: Double = 0.0,
+    @SerialName("total_monthly_emi")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val totalMonthlyEmi: Double = 0.0,
+)
+
+@Serializable
+data class RetirementProjectionDto(
+    @SerialName("years_to_retirement") val yearsToRetirement: Int = 0,
+    @SerialName("fire_number")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val fireNumber: Double = 0.0,
+    @SerialName("projected_corpus_at_retirement")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val projectedCorpusAtRetirement: Double = 0.0,
+    @SerialName("surplus_or_shortfall")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val surplusOrShortfall: Double = 0.0,
+    @SerialName("years_corpus_lasts") val yearsCorpusLasts: Int = 0,
+    @SerialName("on_track") val onTrack: Boolean = false,
 )
 
 // ── Dashboard ────────────────────────────────────────────────────────────────

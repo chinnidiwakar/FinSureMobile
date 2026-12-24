@@ -10,7 +10,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
@@ -67,7 +71,11 @@ class AuthRepository @Inject constructor(
         if (creds.serverUrl != currentServer) return SessionState.Unauthenticated
 
         return try {
-            val person = api.login(LoginRequest(email = creds.email, password = creds.password))
+            val raw = api.login(LoginRequest(email = creds.email, password = creds.password))
+            if (raw is JsonObject && raw["mfa_required"]?.jsonPrimitive?.booleanOrNull == true) {
+                return SessionState.Unauthenticated
+            }
+            val person = json.decodeFromJsonElement(PersonInfo.serializer(), raw)
             prefs.setHasSignedIn(true)
             SessionState.Authenticated(person)
         } catch (e: HttpException) {
@@ -93,7 +101,13 @@ class AuthRepository @Inject constructor(
             ?: return Result.failure(IllegalArgumentException("Enter a valid server URL (https://… or http://…)"))
         return try {
             prefs.saveServerUrl(normalized)
-            val person = api.login(LoginRequest(email = email.trim(), password = password))
+            val raw = api.login(LoginRequest(email = email.trim(), password = password))
+            if (raw is JsonObject && raw["mfa_required"]?.jsonPrimitive?.booleanOrNull == true) {
+                return Result.failure(
+                    IllegalStateException("Two-factor authentication (TOTP) is enabled on this account. Enter your code in the web app or disable MFA temporarily to sign in.")
+                )
+            }
+            val person = json.decodeFromJsonElement(PersonInfo.serializer(), raw)
             prefs.setHasSignedIn(true)
             credentialStore.save(normalized, email.trim(), password)
             Result.success(person)

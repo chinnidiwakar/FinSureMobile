@@ -20,8 +20,11 @@ import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.HoldingUpdateRequest
 import com.finsure.mobile.data.model.HoldingValuationRequest
 import com.finsure.mobile.data.model.IngestEventDto
+import com.finsure.mobile.data.model.LoanDto
+import com.finsure.mobile.data.model.LoansSummaryDto
 import com.finsure.mobile.data.model.LoginRequest
 import com.finsure.mobile.data.model.ManualTransactionRequest
+import com.finsure.mobile.data.model.MfaVerifyLoginRequest
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.PersonInfo
@@ -29,6 +32,7 @@ import com.finsure.mobile.data.model.PortfolioSummaryDto
 import com.finsure.mobile.data.model.RecurringListDto
 import com.finsure.mobile.data.model.RecurringSeriesDto
 import com.finsure.mobile.data.model.RecurringVerdictRequest
+import com.finsure.mobile.data.model.RetirementProjectionDto
 import com.finsure.mobile.data.model.SpendSummaryDto
 import com.finsure.mobile.data.model.SmsIngestRequest
 import com.finsure.mobile.data.model.SmsIngestResultDto
@@ -72,7 +76,16 @@ interface FinosApiService {
     // ── Auth ────────────────────────────────────────────────────────────────
 
     @POST("/v1/auth/login")
-    suspend fun login(@Body request: LoginRequest): PersonInfo
+    suspend fun login(@Body request: LoginRequest): JsonElement
+
+    @POST("/v1/auth/mfa/verify-login")
+    suspend fun verifyMfaLogin(@Body request: MfaVerifyLoginRequest): PersonInfo
+
+    @GET("/v1/loans")
+    suspend fun getLoans(): LoansSummaryDto
+
+    @GET("/v1/retirement/plan")
+    suspend fun getRetirementPlan(): RetirementProjectionDto
 
     /** The backend answers 200 with a literal `null` body when unauthenticated. */
     @GET("/v1/auth/me")
