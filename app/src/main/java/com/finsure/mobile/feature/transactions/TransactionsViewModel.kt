@@ -3,6 +3,7 @@ package com.finsure.mobile.feature.transactions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.finsure.mobile.core.network.userMessage
+import com.finsure.mobile.data.model.DuplicatePairDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.repository.CategoriesRepository
 import com.finsure.mobile.data.repository.PreferencesRepository
@@ -55,6 +56,7 @@ data class TransactionsUiState(
     val savingTxnId: String? = null,
     val usedCategories: List<String> = emptyList(),
     val standardCategories: List<String> = emptyList(),
+    val duplicates: List<DuplicatePairDto> = emptyList(),
 ) {
     val hasMore: Boolean get() = items.size < total
     val grouped: List<Pair<String, List<TransactionDto>>>
@@ -318,5 +320,38 @@ class TransactionsViewModel @Inject constructor(
 
     fun clearActionError() {
         _uiState.update { it.copy(actionError = null) }
+    }
+
+    fun loadDuplicates() {
+        viewModelScope.launch {
+            repository.duplicates().onSuccess { pairs ->
+                _uiState.update { it.copy(duplicates = pairs) }
+            }
+        }
+    }
+
+    fun mergeDuplicate(keepId: String, dropId: String) {
+        viewModelScope.launch {
+            repository.mergeDuplicate(keepId, dropId).fold(
+                onSuccess = {
+                    loadDuplicates()
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(actionError = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun dismissDuplicate(aId: String, bId: String) {
+        viewModelScope.launch {
+            repository.dismissDuplicate(aId, bId).fold(
+                onSuccess = { loadDuplicates() },
+                onFailure = { err ->
+                    _uiState.update { it.copy(actionError = err.userMessage()) }
+                },
+            )
+        }
     }
 }

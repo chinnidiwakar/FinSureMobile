@@ -5,6 +5,8 @@ import com.finsure.mobile.core.network.safeApiCall
 import com.finsure.mobile.data.model.ApplyCategorizationResultDto
 import com.finsure.mobile.data.model.CategoryRuleCreateRequest
 import com.finsure.mobile.data.model.CategoryRuleDto
+import com.finsure.mobile.data.model.RulePreviewRequest
+import com.finsure.mobile.data.model.RulePreviewResultDto
 import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,4 +44,20 @@ class CategoriesRepository @Inject constructor(
 
     suspend fun applyRules(useLlm: Boolean = true): Result<ApplyCategorizationResultDto> =
         safeApiCall { api.applyCategorization(useLlm) }
+
+    suspend fun previewRule(
+        pattern: String,
+        patternType: String = "contains",
+        merchantClean: String? = null,
+        limit: Int = 5,
+    ): Result<RulePreviewResultDto> = safeApiCall {
+        api.previewCategoryRule(
+            RulePreviewRequest(
+                pattern = pattern.trim(),
+                patternType = patternType,
+                merchantClean = merchantClean?.trim()?.takeIf { it.isNotEmpty() },
+                limit = limit,
+            ),
+        )
+    }
 }

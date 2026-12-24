@@ -1,6 +1,7 @@
 package com.finsure.mobile.feature.transactions
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,12 +58,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinEmptyState
 import com.finsure.mobile.core.designsystem.FinErrorState
 import com.finsure.mobile.core.designsystem.FinLabelSmall
 import com.finsure.mobile.core.designsystem.FinPillChip
 import com.finsure.mobile.core.designsystem.FinScreenHeader
+import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.core.designsystem.FinSectionSkeleton
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
@@ -91,7 +94,14 @@ fun TransactionsScreen(
 
     val selected = state.items.firstOrNull { it.id == selectedId }
 
-    RefreshOnResume { viewModel.refresh() }
+    RefreshOnResume {
+        viewModel.refresh()
+        viewModel.loadDuplicates()
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadDuplicates()
+    }
 
     // A saved manual transaction belongs at the top of the list: reload once.
     LaunchedEffect(externalSavedVersion) {
@@ -223,6 +233,71 @@ fun TransactionsScreen(
                             message = swipeHint!!,
                             onDismiss = { swipeHint = null },
                         )
+                    }
+                }
+
+                if (state.duplicates.isNotEmpty()) {
+                    item(key = "duplicates_banner") {
+                        var expanded by rememberSaveable { mutableStateOf(false) }
+                        BentoCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { expanded = !expanded },
+                            ) {
+                                Text(
+                                    text = "${state.duplicates.size} possible duplicate(s) to review",
+                                    style = FinTitleMedium,
+                                    color = colors.warning,
+                                )
+                                Text(
+                                    text = if (expanded) "Hide" else "Review",
+                                    style = FinLabelSmall,
+                                    color = colors.brandPrimary,
+                                )
+                            }
+                            if (expanded) {
+                                Spacer(modifier = Modifier.height(FinSpacing.sm))
+                                state.duplicates.forEach { pair ->
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = "${pair.reason} · ${pair.confidence.uppercase()}",
+                                            style = FinLabelSmall,
+                                            color = colors.textSecondary,
+                                        )
+                                        Text(
+                                            text = "Keep: ${pair.keep.displayName} (${pair.keep.txnDate}, ${CurrencyFormatter.formatInr(pair.keep.amount)})",
+                                            style = FinBodyMedium,
+                                            color = colors.textPrimary,
+                                        )
+                                        Text(
+                                            text = "Drop: ${pair.drop.displayName} (${pair.drop.txnDate}, ${CurrencyFormatter.formatInr(pair.drop.amount)})",
+                                            style = FinBodyMedium,
+                                            color = colors.textSecondary,
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            androidx.compose.material3.TextButton(
+                                                onClick = { viewModel.mergeDuplicate(pair.keep.id, pair.drop.id) },
+                                            ) {
+                                                Text("Merge", color = colors.brandPrimary)
+                                            }
+                                            androidx.compose.material3.TextButton(
+                                                onClick = { viewModel.dismissDuplicate(pair.keep.id, pair.drop.id) },
+                                            ) {
+                                                Text("Keep both", color = colors.textSecondary)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

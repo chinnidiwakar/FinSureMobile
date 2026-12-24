@@ -118,6 +118,7 @@ fun SettingsScreen(
     onOpenConnections: () -> Unit,
     onOpenCategoryRules: () -> Unit,
     onOpenSmsActivity: () -> Unit = {},
+    onOpenInviteCodes: () -> Unit = {},
     onChangeServer: (String) -> Unit,
     onLoggedOut: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -266,6 +267,19 @@ fun SettingsScreen(
                             viewModel.setScreenPrivacy(it)
                         },
                     )
+
+                    if (!isDemo && userRole.equals("admin", ignoreCase = true)) {
+                        HorizontalDivider(
+                            color = colors.borderSubtle,
+                            modifier = Modifier.padding(vertical = FinSpacing.sm),
+                        )
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Key,
+                            title = "Invite Codes & Signups",
+                            subtitle = "Generate/revoke codes & toggle signups on/off",
+                            onClick = onOpenInviteCodes,
+                        )
+                    }
 
                     if (!isDemo) {
                         val ctx = LocalContext.current
@@ -718,6 +732,56 @@ fun SettingsScreen(
                         subtitle = "Bank PDF, CSV, XLSX & TXT formats (upload via FinSureUI web)",
                         onClick = { showFormatsDialog = true },
                     )
+
+                    if (!isDemo) {
+                        val backupCtx = LocalContext.current
+                        var pendingExportBytes by remember { mutableStateOf<ByteArray?>(null) }
+                        val createZipLauncher = rememberLauncherForActivityResult(
+                            ActivityResultContracts.CreateDocument("application/zip"),
+                        ) { uri ->
+                            val bytes = pendingExportBytes
+                            pendingExportBytes = null
+                            if (uri != null && bytes != null) {
+                                backupCtx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                                viewModel.showFeedback("Backup ZIP saved.")
+                            }
+                        }
+                        val openZipLauncher = rememberLauncherForActivityResult(
+                            ActivityResultContracts.OpenDocument(),
+                        ) { uri ->
+                            if (uri != null) {
+                                val bytes = backupCtx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                if (bytes != null) {
+                                    viewModel.importBackupZip(bytes)
+                                }
+                            }
+                        }
+                        HorizontalDivider(
+                            color = colors.borderSubtle,
+                            modifier = Modifier.padding(vertical = FinSpacing.sm),
+                        )
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Key,
+                            title = "Export Backup (ZIP)",
+                            subtitle = "Save accounts, investments, txns, bills & rules",
+                            onClick = {
+                                viewModel.exportBackupZip { bytes ->
+                                    pendingExportBytes = bytes
+                                    createZipLauncher.launch("finsure-backup-${java.time.LocalDate.now()}.zip")
+                                }
+                            },
+                        )
+                        HorizontalDivider(
+                            color = colors.borderSubtle,
+                            modifier = Modifier.padding(vertical = FinSpacing.sm),
+                        )
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Key,
+                            title = "Restore from ZIP Backup",
+                            subtitle = "Import a FinSure backup archive idempotently",
+                            onClick = { openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                        )
+                    }
                 }
             }
 

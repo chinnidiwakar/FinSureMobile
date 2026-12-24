@@ -39,6 +39,22 @@ import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.model.UpdateCategoryRequest
 import com.finsure.mobile.data.model.UpdateNotesRequest
 import com.finsure.mobile.data.model.ZerodhaLoginUrlDto
+import com.finsure.mobile.data.model.DismissDuplicateRequest
+import com.finsure.mobile.data.model.DuplicatePairDto
+import com.finsure.mobile.data.model.ImportBackupResultDto
+import com.finsure.mobile.data.model.InviteCodeCreateRequest
+import com.finsure.mobile.data.model.InviteCodeCreatedDto
+import com.finsure.mobile.data.model.InviteCodeDto
+import com.finsure.mobile.data.model.MergeTransactionRequest
+import com.finsure.mobile.data.model.RulePreviewRequest
+import com.finsure.mobile.data.model.RulePreviewResultDto
+import com.finsure.mobile.data.model.SignupSettingsDto
+import com.finsure.mobile.data.model.SignupSettingsUpdateRequest
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
+import retrofit2.http.Streaming
 import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
 import retrofit2.http.Body
@@ -268,4 +284,50 @@ interface FinosApiService {
 
     @POST("/v1/ingest/events/{eventId}/retry")
     suspend fun retryIngestEvent(@Path("eventId") eventId: String): JsonElement
+
+    // ── #8 Duplicate Merge Review Queue ─────────────────────────────────────
+
+    @GET("/v1/transactions/duplicates")
+    suspend fun getDuplicateTransactions(@Query("limit") limit: Int = 50): List<DuplicatePairDto>
+
+    @POST("/v1/transactions/{keepId}/merge")
+    suspend fun mergeDuplicateTransaction(
+        @Path("keepId") keepId: String,
+        @Body request: MergeTransactionRequest,
+    ): TransactionDto
+
+    @POST("/v1/transactions/duplicates/dismiss")
+    suspend fun dismissDuplicatePair(@Body request: DismissDuplicateRequest): JsonElement
+
+    // ── #9 Invite Codes & Global Signup Toggle (Admin) ──────────────────────
+
+    @GET("/v1/invites/settings")
+    suspend fun getSignupSettings(): SignupSettingsDto
+
+    @PATCH("/v1/invites/settings")
+    suspend fun updateSignupSettings(@Body request: SignupSettingsUpdateRequest): SignupSettingsDto
+
+    @GET("/v1/invites")
+    suspend fun getInviteCodes(): List<InviteCodeDto>
+
+    @POST("/v1/invites")
+    suspend fun createInviteCode(@Body request: InviteCodeCreateRequest): InviteCodeCreatedDto
+
+    @DELETE("/v1/invites/{id}")
+    suspend fun revokeInviteCode(@Path("id") id: String): JsonElement
+
+    // ── #10 Full Data Export & Restore (ZIP) ────────────────────────────────
+
+    @Streaming
+    @GET("/v1/export/zip")
+    suspend fun exportBackupZip(): Response<ResponseBody>
+
+    @Multipart
+    @POST("/v1/export/import")
+    suspend fun importBackupZip(@Part file: MultipartBody.Part): ImportBackupResultDto
+
+    // ── #11 Category Rule Dry-Run Preview ───────────────────────────────────
+
+    @POST("/v1/categories/rules/preview")
+    suspend fun previewCategoryRule(@Body request: RulePreviewRequest): RulePreviewResultDto
 }

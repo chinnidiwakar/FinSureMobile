@@ -56,6 +56,7 @@ import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.data.model.RulePreviewResultDto
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -195,6 +196,8 @@ fun CategoryRulesScreen(
         var patternType by remember { mutableStateOf("contains") }
         var selectedCategory by remember { mutableStateOf(categories.first()) }
         var error by remember { mutableStateOf<String?>(null) }
+        var preview by remember { mutableStateOf<RulePreviewResultDto?>(null) }
+        var previewing by remember { mutableStateOf(false) }
 
         ModalBottomSheet(
             onDismissRequest = { showAddSheet = false },
@@ -242,24 +245,71 @@ fun CategoryRulesScreen(
                 if (error != null) {
                     Text(error!!, style = FinBodyMedium, color = colors.loss)
                 }
-                Button(
-                    onClick = {
-                        if (pattern.isBlank()) {
-                            error = "Pattern is required"
-                        } else {
-                            viewModel.createCategoryRule(
-                                pattern = pattern,
-                                category = selectedCategory,
-                                patternType = patternType,
-                                onDone = { showAddSheet = false },
-                                onError = { msg -> error = msg },
+                preview?.let { res ->
+                    Surface(
+                        color = colors.surfaceSecondary,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Matches ${res.matchCount} transaction(s)",
+                                style = FinLabelSmall,
+                                color = colors.textPrimary,
                             )
+                            res.samples.take(3).forEach { s ->
+                                Text(
+                                    text = "${s.txnDate} · ${s.merchantClean ?: s.descriptionRaw}",
+                                    style = FinBodyMedium,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                )
+                            }
                         }
-                    },
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Text("Save Rule")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        enabled = pattern.isNotBlank() && !previewing,
+                        onClick = {
+                            previewing = true
+                            error = null
+                            viewModel.previewCategoryRule(
+                                pattern = pattern,
+                                patternType = patternType,
+                                onResult = {
+                                    previewing = false
+                                    preview = it
+                                },
+                                onError = { msg ->
+                                    previewing = false
+                                    error = msg
+                                },
+                            )
+                        },
+                        modifier = Modifier.height(48.dp),
+                    ) {
+                        Text(if (previewing) "Checking…" else "Preview")
+                    }
+                    Button(
+                        onClick = {
+                            if (pattern.isBlank()) {
+                                error = "Pattern is required"
+                            } else {
+                                viewModel.createCategoryRule(
+                                    pattern = pattern,
+                                    category = selectedCategory,
+                                    patternType = patternType,
+                                    onDone = { showAddSheet = false },
+                                    onError = { msg -> error = msg },
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Text("Save Rule")
+                    }
                 }
                 Spacer(modifier = Modifier.height(FinSpacing.md))
             }

@@ -455,8 +455,10 @@ data class FloatingNavItem(
 )
 
 /**
- * Neutral, colorless iOS-style frosted glass surface.
- * Uses GPU-accelerated Haze blur on Android 12+ (API 31+) with a clean translucent fallback below.
+ * Apple iOS 26-inspired Liquid Glass surface:
+ * - Zero `Surface.shadowElevation` on transparent layers (eliminates muddy fill & polygon artifacts).
+ * - Crisp GPU-accelerated frosted refraction via Haze on Android 12+ with bright translucent fallback below.
+ * - Diagonal specular rim light catching the top-left edge for real optical lens curvature.
  */
 @Composable
 private fun Modifier.liquidGlass(
@@ -464,21 +466,52 @@ private fun Modifier.liquidGlass(
     isDark: Boolean,
     shape: Shape,
 ): Modifier {
-    val tintColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.42f)
-    val borderBrush = if (isDark) {
+    val tintBrush = if (isDark) {
         Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.07f)),
+            colors = listOf(
+                Color.White.copy(alpha = 0.14f),
+                Color.White.copy(alpha = 0.06f),
+            ),
         )
     } else {
         Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.09f)),
+            colors = listOf(
+                Color.White.copy(alpha = 0.68f),
+                Color.White.copy(alpha = 0.46f),
+            ),
+        )
+    }
+    val hazeTint = if (isDark) {
+        HazeTint(Color(0xFF1A1A1E).copy(alpha = 0.34f))
+    } else {
+        HazeTint(Color.White.copy(alpha = 0.52f))
+    }
+    val borderBrush = if (isDark) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.42f),
+                Color.White.copy(alpha = 0.10f),
+                Color.White.copy(alpha = 0.22f),
+            ),
+            start = Offset.Zero,
+            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.96f),
+                Color.Black.copy(alpha = 0.08f),
+                Color.White.copy(alpha = 0.72f),
+            ),
+            start = Offset.Zero,
+            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
         )
     }
     val style = HazeStyle(
-        backgroundColor = Color.Transparent,
-        tint = HazeTint(tintColor),
-        blurRadius = 22.dp,
-        noiseFactor = 0.04f,
+        backgroundColor = if (isDark) Color(0xFF0A0A0C) else Color(0xFFF6F5F8),
+        tint = hazeTint,
+        blurRadius = 28.dp,
+        noiseFactor = 0.015f,
     )
     return this
         .clip(shape)
@@ -486,9 +519,10 @@ private fun Modifier.liquidGlass(
             if (hazeState != null) {
                 Modifier.hazeEffect(state = hazeState, style = style)
             } else {
-                Modifier.background(tintColor)
+                Modifier
             },
         )
+        .background(tintBrush)
         .border(BorderStroke(1.dp, borderBrush), shape)
 }
 
@@ -509,7 +543,8 @@ fun FloatingBottomNav(
     val reducedMotion = LocalReducedMotion.current
 
     val pillShape = RoundedCornerShape(999.dp)
-    val activePillColor = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f)
+    val activePillColor = if (colors.isDark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.88f)
+    val activePillBorder = if (colors.isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.06f)
     val activeContentColor = if (colors.isDark) Color(0xFFFFFFFF) else Color(0xFF0B0605)
     val inactiveContentColor = if (colors.isDark) Color.White.copy(alpha = 0.62f) else Color(0xFF5A555E)
 
@@ -572,10 +607,7 @@ fun FloatingBottomNav(
             .navigationBarsPadding()
             .padding(horizontal = outerHorizontalPadding, vertical = outerVerticalPadding),
     ) {
-        Surface(
-            color = Color.Transparent,
-            shape = pillShape,
-            shadowElevation = if (colors.isDark) 0.dp else 8.dp,
+        Box(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .widthIn(max = 460.dp)
@@ -619,6 +651,13 @@ fun FloatingBottomNav(
                             .tactilePress(interactionSource = tabInteraction, pressedScale = 0.94f)
                             .clip(pillShape)
                             .background(pillBg)
+                            .then(
+                                if (selected) {
+                                    Modifier.border(BorderStroke(0.5.dp, activePillBorder), pillShape)
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clickable(
                                 interactionSource = tabInteraction,
                                 indication = null,
@@ -681,10 +720,8 @@ fun FloatingBottomNav(
             val fabInteraction = remember { MutableInteractionSource() }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(modifier = Modifier.width(10.dp))
-                Surface(
-                    color = Color.Transparent,
-                    shape = CircleShape,
-                    shadowElevation = if (colors.isDark) 0.dp else 8.dp,
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(fabSize)
                         .tactilePress(interactionSource = fabInteraction, pressedScale = 0.90f)
@@ -697,14 +734,12 @@ fun FloatingBottomNav(
                             onFabClick()
                         },
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = "Add transaction",
-                            tint = activeContentColor,
-                            modifier = Modifier.size(fabIconSize),
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Add transaction",
+                        tint = activeContentColor,
+                        modifier = Modifier.size(fabIconSize),
+                    )
                 }
             }
         }

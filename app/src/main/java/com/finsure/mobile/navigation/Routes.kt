@@ -11,6 +11,7 @@ object Routes {
     const val CONNECTIONS = "connections"
     const val CATEGORY_RULES = "category_rules"
     const val SMS_ACTIVITY = "sms_activity"
+    const val INVITE_CODES = "invite_codes"
 
     val tabRoutes = listOf(TRANSACTIONS, SPEND, DASHBOARD, BILLS, WEALTH)
 }

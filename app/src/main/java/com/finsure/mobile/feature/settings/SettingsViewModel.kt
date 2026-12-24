@@ -15,6 +15,8 @@ import com.finsure.mobile.data.model.CategoryRuleDto
 import com.finsure.mobile.data.model.ConnectorStatusDto
 import com.finsure.mobile.data.model.IngestEventDto
 import com.finsure.mobile.data.model.ProviderCardDto
+import com.finsure.mobile.data.model.RulePreviewResultDto
+import com.finsure.mobile.data.repository.AdminBackupRepository
 import com.finsure.mobile.data.repository.CategoriesRepository
 import com.finsure.mobile.data.repository.ConnectionsRepository
 import com.finsure.mobile.data.repository.PreferencesRepository
@@ -62,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     private val smsIngest: SmsIngestRepository,
     private val smsClient: SmsIngestClient,
     private val credentialStore: SecureCredentialStore,
+    private val adminBackupRepository: AdminBackupRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -501,6 +504,44 @@ class SettingsViewModel @Inject constructor(
                 onFailure = { err ->
                     _uiState.update { it.copy(errorMessage = err.userMessage()) }
                 },
+            )
+        }
+    }
+
+    fun previewCategoryRule(
+        pattern: String,
+        patternType: String,
+        onResult: (RulePreviewResultDto) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            categoriesRepository.previewRule(pattern, patternType).fold(
+                onSuccess = onResult,
+                onFailure = { err -> onError(err.userMessage()) },
+            )
+        }
+    }
+
+    fun exportBackupZip(onBytes: (ByteArray) -> Unit) {
+        viewModelScope.launch {
+            adminBackupRepository.downloadBackupZip().fold(
+                onSuccess = { bytes -> onBytes(bytes) },
+                onFailure = { err -> _uiState.update { it.copy(errorMessage = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun importBackupZip(bytes: ByteArray, fileName: String = "backup.zip") {
+        viewModelScope.launch {
+            adminBackupRepository.importBackupZip(bytes, fileName).fold(
+                onSuccess = { res ->
+                    _uiState.update {
+                        it.copy(
+                            feedbackMessage = "Restored ${res.accountsImported} accounts, ${res.transactionsImported} txns, ${res.billsImported} bills, ${res.rulesImported} rules.",
+                        )
+                    }
+                },
+                onFailure = { err -> _uiState.update { it.copy(errorMessage = err.userMessage()) } },
             )
         }
     }

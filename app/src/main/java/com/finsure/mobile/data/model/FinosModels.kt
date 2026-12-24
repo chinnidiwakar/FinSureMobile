@@ -677,3 +677,113 @@ data class ConnectorStatusDto(
 data class ZerodhaLoginUrlDto(
     val url: String,
 )
+
+// ── #8 Duplicate Merge Review Queue ──────────────────────────────────────────
+
+@Serializable
+data class DuplicatePairDto(
+    val id: String,
+    val keep: TransactionDto,
+    val drop: TransactionDto,
+    val confidence: String = "medium",
+    val reason: String = "",
+    @SerialName("amount_diff")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amountDiff: Double = 0.0,
+    @SerialName("date_diff_days") val dateDiffDays: Int = 0,
+)
+
+@Serializable
+data class MergeTransactionRequest(
+    @SerialName("drop_id") val dropId: String,
+)
+
+@Serializable
+data class DismissDuplicateRequest(
+    @SerialName("txn_a_id") val txnAId: String,
+    @SerialName("txn_b_id") val txnBId: String,
+)
+
+// ── #9 Invite Codes & Global Signup Toggle ───────────────────────────────────
+
+@Serializable
+data class InviteCodeDto(
+    val id: String,
+    @SerialName("code_prefix") val codePrefix: String,
+    val label: String? = null,
+    @SerialName("max_uses") val maxUses: Int = 5,
+    @SerialName("use_count") val useCount: Int = 0,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("revoked_at") val revokedAt: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    val status: String = "active",
+)
+
+@Serializable
+data class InviteCodeCreatedDto(
+    val id: String,
+    @SerialName("code_prefix") val codePrefix: String,
+    val label: String? = null,
+    @SerialName("max_uses") val maxUses: Int = 5,
+    @SerialName("use_count") val useCount: Int = 0,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    val status: String = "active",
+    val code: String = "",
+)
+
+@Serializable
+data class InviteCodeCreateRequest(
+    val label: String? = null,
+    @SerialName("max_uses") val maxUses: Int = 5,
+    @SerialName("expires_in_days") val expiresInDays: Int? = 7,
+)
+
+@Serializable
+data class SignupSettingsDto(
+    @SerialName("signups_enabled") val signupsEnabled: Boolean = true,
+    @SerialName("env_code_configured") val envCodeConfigured: Boolean = false,
+)
+
+@Serializable
+data class SignupSettingsUpdateRequest(
+    @SerialName("signups_enabled") val signupsEnabled: Boolean,
+)
+
+// ── #10 Full Data Export & Import (ZIP) ──────────────────────────────────────
+
+@Serializable
+data class ImportBackupResultDto(
+    @SerialName("accounts_imported") val accountsImported: Int = 0,
+    @SerialName("investments_imported") val investmentsImported: Int = 0,
+    @SerialName("transactions_imported") val transactionsImported: Int = 0,
+    @SerialName("transactions_skipped") val transactionsSkipped: Int = 0,
+    @SerialName("bills_imported") val billsImported: Int = 0,
+    @SerialName("rules_imported") val rulesImported: Int = 0,
+)
+
+// ── #11 Category Rule Dry-Run Preview ────────────────────────────────────────
+
+@Serializable
+data class RulePreviewRequest(
+    val pattern: String,
+    @SerialName("pattern_type") val patternType: String = "contains",
+    @SerialName("merchant_clean") val merchantClean: String? = null,
+    val limit: Int = 10,
+)
+
+@Serializable
+data class RulePreviewSampleDto(
+    val id: String,
+    @SerialName("txn_date") val txnDate: String,
+    @SerialName("description_raw") val descriptionRaw: String,
+    @SerialName("merchant_clean") val merchantClean: String? = null,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amount: Double = 0.0,
+    @SerialName("current_category") val currentCategory: String? = null,
+)
+
+@Serializable
+data class RulePreviewResultDto(
+    @SerialName("match_count") val matchCount: Int = 0,
+    val samples: List<RulePreviewSampleDto> = emptyList(),
+)

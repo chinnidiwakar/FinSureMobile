@@ -2,7 +2,10 @@ package com.finsure.mobile.data.repository
 
 import com.finsure.mobile.core.network.FinosApiService
 import com.finsure.mobile.core.network.safeApiCall
+import com.finsure.mobile.data.model.DismissDuplicateRequest
+import com.finsure.mobile.data.model.DuplicatePairDto
 import com.finsure.mobile.data.model.ManualTransactionRequest
+import com.finsure.mobile.data.model.MergeTransactionRequest
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.model.UpdateCategoryRequest
@@ -51,5 +54,17 @@ class TransactionsRepository @Inject constructor(
     suspend fun delete(id: String): Result<Unit> = safeApiCall {
         val response = api.deleteTransaction(id)
         if (!response.isSuccessful) throw HttpException(response)
+    }
+
+    suspend fun duplicates(limit: Int = 50): Result<List<DuplicatePairDto>> = safeApiCall {
+        api.getDuplicateTransactions(limit)
+    }
+
+    suspend fun mergeDuplicate(keepId: String, dropId: String): Result<TransactionDto> = safeApiCall {
+        api.mergeDuplicateTransaction(keepId, MergeTransactionRequest(dropId))
+    }
+
+    suspend fun dismissDuplicate(txnAId: String, txnBId: String): Result<Unit> = safeApiCall {
+        api.dismissDuplicatePair(DismissDuplicateRequest(txnAId, txnBId))
     }
 }

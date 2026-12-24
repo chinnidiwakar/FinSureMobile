@@ -61,6 +61,7 @@ import com.finsure.mobile.feature.bills.BillsScreen
 import com.finsure.mobile.feature.dashboard.DashboardScreen
 import com.finsure.mobile.feature.settings.CategoryRulesScreen
 import com.finsure.mobile.feature.settings.ConnectionsScreen
+import com.finsure.mobile.feature.settings.InviteCodesScreen
 import com.finsure.mobile.feature.settings.SettingsScreen
 import com.finsure.mobile.feature.settings.SmsActivityScreen
 import com.finsure.mobile.feature.spend.SpendScreen
@@ -261,6 +262,7 @@ fun FinSureShell(
                     onOpenConnections = { navController.navigate(Routes.CONNECTIONS) },
                     onOpenCategoryRules = { navController.navigate(Routes.CATEGORY_RULES) },
                     onOpenSmsActivity = { navController.navigate(Routes.SMS_ACTIVITY) },
+                    onOpenInviteCodes = { navController.navigate(Routes.INVITE_CODES) },
                     onChangeServer = onChangeServer,
                     onLoggedOut = onLoggedOut,
                 )
@@ -273,6 +275,9 @@ fun FinSureShell(
             }
             composable(Routes.SMS_ACTIVITY) {
                 SmsActivityScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.INVITE_CODES) {
+                InviteCodesScreen(onBack = { navController.popBackStack() })
             }
         }
 

@@ -176,6 +176,7 @@ class DemoDataStore {
             method == "GET" && clean == "/v1/dashboard/summary" -> 200 to dashboardSummary()
 
             method == "GET" && clean == "/v1/transactions" -> 200 to listTransactions(query)
+            method == "GET" && clean == "/v1/transactions/duplicates" -> 200 to "[]"
             method == "POST" && clean == "/v1/transactions" -> createTransaction(bodyObj)
             method == "PATCH" && clean.matches(Regex("/v1/transactions/[^/]+/category")) -> {
                 val id = clean.split("/")[3]
