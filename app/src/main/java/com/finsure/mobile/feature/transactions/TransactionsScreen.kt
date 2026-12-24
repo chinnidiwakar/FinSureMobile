@@ -77,18 +77,15 @@ import com.finsure.mobile.data.model.TransactionDto
 fun TransactionsScreen(
     userName: String,
     onOpenSettings: () -> Unit,
+    externalSavedVersion: Int = 0,
     viewModel: TransactionsViewModel = hiltViewModel(),
-    quickAddViewModel: QuickAddViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val quickAddState by quickAddViewModel.uiState.collectAsStateWithLifecycle()
-    val savedVersion by quickAddViewModel.savedVersion.collectAsStateWithLifecycle()
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val listState = rememberLazyListState()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var showQuickAdd by rememberSaveable { mutableStateOf(false) }
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var swipeHint by remember { mutableStateOf<String?>(null) }
 
@@ -97,8 +94,8 @@ fun TransactionsScreen(
     RefreshOnResume { viewModel.refresh() }
 
     // A saved manual transaction belongs at the top of the list: reload once.
-    LaunchedEffect(savedVersion) {
-        if (savedVersion > 0) viewModel.refresh()
+    LaunchedEffect(externalSavedVersion) {
+        if (externalSavedVersion > 0) viewModel.refresh()
     }
 
     LaunchedEffect(listState, state.items.size, state.hasMore) {
@@ -362,33 +359,7 @@ fun TransactionsScreen(
                     }
                 }
             }
-
-            FloatingActionButton(
-                onClick = {
-                    haptics.mediumTap()
-                    quickAddViewModel.clearError()
-                    showQuickAdd = true
-                },
-                containerColor = colors.brandPrimary,
-                contentColor = colors.brandOnPrimary,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 96.dp),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add transaction")
-            }
         }
-    }
-
-    if (showQuickAdd) {
-        QuickAddSheet(
-            accounts = quickAddState.accounts,
-            categories = state.allCategories,
-            isSubmitting = quickAddState.isSubmitting,
-            errorMessage = quickAddState.errorMessage,
-            onDismiss = { showQuickAdd = false },
-            onSubmit = { quickAddViewModel.submit(it) { showQuickAdd = false } },
-        )
     }
 
     if (pendingDeleteId != null) {

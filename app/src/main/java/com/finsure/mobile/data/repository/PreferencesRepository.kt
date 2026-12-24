@@ -22,6 +22,7 @@ class PreferencesRepository @Inject constructor(
     val isDarkThemeFlow: Flow<Boolean?> = prefs.isDarkThemeFlow
     val isAmoledThemeFlow: Flow<Boolean> = prefs.isAmoledThemeFlow
     val isScreenPrivacyFlow: Flow<Boolean> = prefs.isScreenPrivacyFlow
+    val isBiometricLockEnabledFlow: Flow<Boolean> = prefs.isBiometricLockEnabledFlow
     val isHapticsEnabledFlow: Flow<Boolean> = prefs.isHapticsEnabledFlow
     val isSoundEnabledFlow: Flow<Boolean> = prefs.isSoundEnabledFlow
     val isAutoForwardSmsFlow: Flow<Boolean> = prefs.isAutoForwardSmsFlow
@@ -53,6 +54,8 @@ class PreferencesRepository @Inject constructor(
     }
 
     suspend fun setScreenPrivacy(enabled: Boolean) = prefs.setScreenPrivacy(enabled)
+
+    suspend fun setBiometricLockEnabled(enabled: Boolean) = prefs.setBiometricLockEnabled(enabled)
 
     suspend fun setHapticsEnabled(enabled: Boolean) = prefs.setHapticsEnabled(enabled)
 

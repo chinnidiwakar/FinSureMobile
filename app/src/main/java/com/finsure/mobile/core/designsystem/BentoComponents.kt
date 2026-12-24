@@ -10,6 +10,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -37,6 +39,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -57,9 +60,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -446,6 +454,44 @@ data class FloatingNavItem(
     val selectedIcon: ImageVector = icon,
 )
 
+/**
+ * Neutral, colorless iOS-style frosted glass surface.
+ * Uses GPU-accelerated Haze blur on Android 12+ (API 31+) with a clean translucent fallback below.
+ */
+@Composable
+private fun Modifier.liquidGlass(
+    hazeState: HazeState?,
+    isDark: Boolean,
+    shape: Shape,
+): Modifier {
+    val tintColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.42f)
+    val borderBrush = if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.07f)),
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.09f)),
+        )
+    }
+    val style = HazeStyle(
+        backgroundColor = Color.Transparent,
+        tint = HazeTint(tintColor),
+        blurRadius = 22.dp,
+        noiseFactor = 0.04f,
+    )
+    return this
+        .clip(shape)
+        .then(
+            if (hazeState != null) {
+                Modifier.hazeEffect(state = hazeState, style = style)
+            } else {
+                Modifier.background(tintColor)
+            },
+        )
+        .border(BorderStroke(1.dp, borderBrush), shape)
+}
+
 @Composable
 fun FloatingBottomNav(
     items: List<FloatingNavItem>,
@@ -453,25 +499,19 @@ fun FloatingBottomNav(
     onSelect: (Int) -> Unit,
     isCompact: Boolean = false,
     onExpandRequest: () -> Unit = {},
+    hazeState: HazeState? = null,
+    showFab: Boolean = false,
+    onFabClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val reducedMotion = LocalReducedMotion.current
 
-    val glassBrush = if (colors.isDark) {
-        Brush.verticalGradient(
-            colors = listOf(Color(0xC2282330), Color(0xA618151D)),
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(Color(0xD9FFFFFF), Color(0xB3F7F6F9)),
-        )
-    }
-    val glassBorder = if (colors.isDark) Color(0x38FFFFFF) else Color(0x8AFFFFFF)
-    val activePillColor = if (colors.isDark) Color(0xFFF7F6F9) else Color(0xFF0B0605)
-    val activeContentColor = if (colors.isDark) Color(0xFF0B0605) else Color(0xFFFFFFFF)
-    val inactiveContentColor = if (colors.isDark) Color(0xFFB8B0AC) else Color(0xFF66534F)
+    val pillShape = RoundedCornerShape(999.dp)
+    val activePillColor = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f)
+    val activeContentColor = if (colors.isDark) Color(0xFFFFFFFF) else Color(0xFF0B0605)
+    val inactiveContentColor = if (colors.isDark) Color.White.copy(alpha = 0.62f) else Color(0xFF5A555E)
 
     val animSpec = if (reducedMotion) {
         spring<androidx.compose.ui.unit.Dp>(stiffness = Spring.StiffnessHigh)
@@ -479,7 +519,7 @@ fun FloatingBottomNav(
         spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium)
     }
     val outerHorizontalPadding by animateDpAsState(
-        targetValue = if (isCompact) 52.dp else 20.dp,
+        targetValue = if (isCompact) 36.dp else 18.dp,
         animationSpec = animSpec,
         label = "navOuterHPad",
     )
@@ -503,6 +543,16 @@ fun FloatingBottomNav(
         animationSpec = animSpec,
         label = "navTabHeight",
     )
+    val fabSize by animateDpAsState(
+        targetValue = if (isCompact) 42.dp else 54.dp,
+        animationSpec = animSpec,
+        label = "navFabSize",
+    )
+    val fabIconSize by animateDpAsState(
+        targetValue = if (isCompact) 20.dp else 24.dp,
+        animationSpec = animSpec,
+        label = "navFabIconSize",
+    )
     val iconSizeSelected by animateDpAsState(
         targetValue = if (isCompact) 18.dp else 21.dp,
         animationSpec = animSpec,
@@ -514,8 +564,9 @@ fun FloatingBottomNav(
         label = "navIconIdle",
     )
 
-    Box(
-        contentAlignment = Alignment.Center,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -523,13 +574,12 @@ fun FloatingBottomNav(
     ) {
         Surface(
             color = Color.Transparent,
-            shape = RoundedCornerShape(999.dp),
-            border = BorderStroke(1.dp, glassBorder),
+            shape = pillShape,
+            shadowElevation = if (colors.isDark) 0.dp else 8.dp,
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 520.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(glassBrush),
+                .weight(1f, fill = false)
+                .widthIn(max = 460.dp)
+                .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = pillShape),
         ) {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -567,7 +617,7 @@ fun FloatingBottomNav(
                         modifier = Modifier
                             .height(tabHeight)
                             .tactilePress(interactionSource = tabInteraction, pressedScale = 0.94f)
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(pillShape)
                             .background(pillBg)
                             .clickable(
                                 interactionSource = tabInteraction,
@@ -608,6 +658,52 @@ fun FloatingBottomNav(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showFab,
+            enter = expandHorizontally(
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
+            ) + scaleIn(
+                initialScale = 0.7f,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+            ) + fadeIn(),
+            exit = shrinkHorizontally(
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
+            ) + scaleOut(
+                targetScale = 0.7f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+            ) + fadeOut(),
+        ) {
+            val fabInteraction = remember { MutableInteractionSource() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Surface(
+                    color = Color.Transparent,
+                    shape = CircleShape,
+                    shadowElevation = if (colors.isDark) 0.dp else 8.dp,
+                    modifier = Modifier
+                        .size(fabSize)
+                        .tactilePress(interactionSource = fabInteraction, pressedScale = 0.90f)
+                        .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = CircleShape)
+                        .clickable(
+                            interactionSource = fabInteraction,
+                            indication = null,
+                        ) {
+                            haptics.mediumTap()
+                            onFabClick()
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Add transaction",
+                            tint = activeContentColor,
+                            modifier = Modifier.size(fabIconSize),
+                        )
                     }
                 }
             }

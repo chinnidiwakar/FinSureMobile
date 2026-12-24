@@ -2,10 +2,10 @@ package com.finsure.mobile
 
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,26 +30,46 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.demo.DemoSessionState
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinBodyLarge
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinSureTheme
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
+import com.finsure.mobile.core.security.BiometricHelper
 import com.finsure.mobile.feature.app.AppViewModel
 import com.finsure.mobile.feature.app.AuthGate
 import com.finsure.mobile.feature.auth.LoginScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private val appViewModel: AppViewModel by viewModels()
+    private var appUnlocked by mutableStateOf(false)
+    private var backgrounded = false
+
+    override fun onStop() {
+        super.onStop()
+        backgrounded = true
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (backgrounded && appViewModel.isBiometricLockEnabled.value && !DemoSessionState.isDemoActive) {
+            appUnlocked = false
+        }
+        backgrounded = false
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +79,7 @@ class MainActivity : ComponentActivity() {
             val darkPref by appViewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = null)
             val amoledPref by appViewModel.isAmoledTheme.collectAsStateWithLifecycle()
             val screenPrivacy by appViewModel.isScreenPrivacyEnabled.collectAsStateWithLifecycle()
+            val biometricEnabled by appViewModel.isBiometricLockEnabled.collectAsStateWithLifecycle()
             val hapticsEnabled by appViewModel.isHapticsEnabled.collectAsStateWithLifecycle()
             val hapticIntensity by appViewModel.hapticIntensity.collectAsStateWithLifecycle()
             val soundEnabled by appViewModel.isSoundEnabled.collectAsStateWithLifecycle()
@@ -88,22 +110,119 @@ class MainActivity : ComponentActivity() {
                     )
                     is AuthGate.Login -> LoginScreen(
                         reason = state.reason,
-                        onLoginSuccess = appViewModel::onLoginSuccess,
+                        onLoginSuccess = { person ->
+                            appUnlocked = true
+                            appViewModel.onLoginSuccess(person)
+                        },
+                        onEnterDemoMode = {
+                            appUnlocked = true
+                            appViewModel.enterDemoMode()
+                        },
                     )
-                    is AuthGate.Authenticated -> FinSureShell(
-                        userName = state.person.name,
-                        userEmail = state.person.email,
-                        userRole = state.person.role,
-                        serverUrl = serverUrl,
-                        isDarkTheme = isDark,
-                        onToggleDarkTheme = appViewModel::setDarkTheme,
-                        isAmoled = amoledPref,
-                        onToggleAmoled = appViewModel::setAmoledTheme,
-                        onChangeServer = appViewModel::changeServer,
-                        onLoggedOut = appViewModel::signOut,
-                    )
+                    is AuthGate.Authenticated -> {
+                        val needsBiometric = biometricEnabled &&
+                            !DemoSessionState.isDemoActive &&
+                            !appUnlocked &&
+                            BiometricHelper.canAuthenticate(this@MainActivity)
+                        if (needsBiometric) {
+                            BiometricLockGate(
+                                activity = this@MainActivity,
+                                onUnlocked = { appUnlocked = true },
+                                onSignOut = {
+                                    appUnlocked = false
+                                    appViewModel.signOut()
+                                },
+                            )
+                        } else {
+                            FinSureShell(
+                                userName = state.person.name,
+                                userEmail = state.person.email,
+                                userRole = state.person.role,
+                                serverUrl = serverUrl,
+                                isDarkTheme = isDark,
+                                onToggleDarkTheme = appViewModel::setDarkTheme,
+                                isAmoled = amoledPref,
+                                onToggleAmoled = appViewModel::setAmoledTheme,
+                                onChangeServer = appViewModel::changeServer,
+                                onLoggedOut = {
+                                    appUnlocked = false
+                                    appViewModel.signOut()
+                                },
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BiometricLockGate(
+    activity: FragmentActivity,
+    onUnlocked: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    val triggerPrompt: () -> Unit = {
+        errorText = null
+        BiometricHelper.authenticate(
+            activity = activity,
+            onSuccess = onUnlocked,
+            onError = { errorText = it },
+        )
+    }
+
+    LaunchedEffect(Unit) { triggerPrompt() }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bgCanvas)
+            .padding(horizontal = FinSpacing.xl),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Fingerprint,
+            contentDescription = null,
+            tint = colors.brandPrimary,
+            modifier = Modifier.size(56.dp),
+        )
+        Spacer(modifier = Modifier.height(FinSpacing.lg))
+        Text("FinSure is locked", style = FinTitleLarge, color = colors.textPrimary)
+        Spacer(modifier = Modifier.height(FinSpacing.xs))
+        Text(
+            text = errorText ?: "Unlock with fingerprint, face, or device PIN",
+            style = FinBodyMedium,
+            color = if (errorText != null) colors.loss else colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(FinSpacing.xl))
+        Button(
+            onClick = triggerPrompt,
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.brandPrimary,
+                contentColor = colors.brandOnPrimary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text("Unlock", style = FinBodyLarge)
+        }
+        Spacer(modifier = Modifier.height(FinSpacing.sm))
+        OutlinedButton(
+            onClick = onSignOut,
+            shape = RoundedCornerShape(999.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text("Sign out", style = FinBodyLarge, color = colors.textSecondary)
         }
     }
 }

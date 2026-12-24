@@ -1,3 +1,4 @@
 - Declare repositories only in `settings.gradle.kts`; module build files must not add their own.
 - Route haptic feedback through `HapticEngine` (`com.finsure.mobile.core.haptics`), using its named interactions.
 - Respect the Tactile Haptics toggle and scale intensity by Haptic Feel (`0.65x`, `1.0x`, `1.25x`).
+- Always build the **signed release APK** (`.\gradlew.bat :app:assembleRelease`) and skip debug APK builds unless explicitly requested. Never commit `FinSureMobileKeyStore/`, `keystore.properties`, or `app/release/`.

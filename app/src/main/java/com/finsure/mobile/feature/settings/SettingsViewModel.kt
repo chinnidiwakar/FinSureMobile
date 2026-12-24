@@ -85,6 +85,12 @@ class SettingsViewModel @Inject constructor(
         initialValue = false,
     )
 
+    val isBiometricLockEnabled: StateFlow<Boolean> = preferences.isBiometricLockEnabledFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
     val isHapticsEnabled: StateFlow<Boolean> = preferences.isHapticsEnabledFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -176,6 +182,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setScreenPrivacy(enabled: Boolean) {
         viewModelScope.launch { preferences.setScreenPrivacy(enabled) }
+    }
+
+    fun setBiometricLockEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setBiometricLockEnabled(enabled) }
     }
 
     fun setHapticsEnabled(enabled: Boolean) {

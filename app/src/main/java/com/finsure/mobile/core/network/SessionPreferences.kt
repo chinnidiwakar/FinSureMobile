@@ -35,6 +35,7 @@ class SessionPreferences @Inject constructor(
         private val KEY_DARK_THEME = booleanPreferencesKey("dark_theme")
         private val KEY_AMOLED_THEME = booleanPreferencesKey("amoled_theme")
         private val KEY_SCREEN_PRIVACY = booleanPreferencesKey("screen_privacy")
+        private val KEY_BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
         private val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         private val KEY_HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
         private val KEY_SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
@@ -109,6 +110,10 @@ class SessionPreferences @Inject constructor(
 
     val isScreenPrivacyFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_SCREEN_PRIVACY] ?: false
+    }
+
+    val isBiometricLockEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_BIOMETRIC_LOCK] ?: false
     }
 
     val isHapticsEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -224,6 +229,12 @@ class SessionPreferences @Inject constructor(
     suspend fun setScreenPrivacy(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_SCREEN_PRIVACY] = enabled
+        }
+    }
+
+    suspend fun setBiometricLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_BIOMETRIC_LOCK] = enabled
         }
     }
 

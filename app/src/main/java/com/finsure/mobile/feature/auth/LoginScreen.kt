@@ -36,7 +36,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +70,7 @@ import com.finsure.mobile.data.model.PersonInfo
 @Composable
 fun LoginScreen(
     onLoginSuccess: (PersonInfo) -> Unit,
+    onEnterDemoMode: () -> Unit = {},
     reason: String? = null,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
@@ -320,5 +323,33 @@ fun LoginScreen(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(FinSpacing.md))
+
+        OutlinedButton(
+            onClick = {
+                haptics.selection()
+                onEnterDemoMode()
+            },
+            enabled = !state.isLoading,
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.dp, colors.borderSubtle),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text(
+                text = "Explore Demo Mode",
+                style = FinBodyLarge,
+                color = colors.textPrimary,
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Try with sample data \u00B7 No server or account needed",
+            style = FinLabelSmall,
+            color = colors.textMuted,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
     }
 }

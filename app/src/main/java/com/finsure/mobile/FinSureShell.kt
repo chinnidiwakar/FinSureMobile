@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.feature.transactions.QuickAddSheet
+import com.finsure.mobile.feature.transactions.QuickAddViewModel
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,6 +120,11 @@ fun FinSureShell(
     val scope = rememberCoroutineScope()
     var isNavCompact by remember { mutableStateOf(false) }
     var navSettleJob by remember { mutableStateOf<Job?>(null) }
+    val hazeState = remember { HazeState() }
+    val quickAddViewModel: QuickAddViewModel = hiltViewModel()
+    val quickAddState by quickAddViewModel.uiState.collectAsStateWithLifecycle()
+    val quickAddSavedVersion by quickAddViewModel.savedVersion.collectAsStateWithLifecycle()
+    var showQuickAdd by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(currentRoute) {
         navSettleJob?.cancel()
@@ -189,12 +201,15 @@ fun FinSureShell(
                     fadeOut(tween(FinMotion.MICRO_MS))
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState),
         ) {
             composable(Routes.TRANSACTIONS) {
                 TransactionsScreen(
                     userName = userName,
                     onOpenSettings = openSettings,
+                    externalSavedVersion = quickAddSavedVersion,
                 )
             }
             composable(Routes.SPEND) {
@@ -210,6 +225,7 @@ fun FinSureShell(
                     onToggleDarkTheme = onToggleDarkTheme,
                     onOpenSettings = openSettings,
                     onNavigate = navigateToRoute,
+                    externalSavedVersion = quickAddSavedVersion,
                 )
             }
             composable(Routes.BILLS) {
@@ -261,10 +277,17 @@ fun FinSureShell(
         }
 
         if (currentRoute in Routes.tabRoutes) {
+            val showFab = currentRoute == Routes.DASHBOARD || currentRoute == Routes.TRANSACTIONS
             FloatingBottomNav(
                 items = BENTO_NAV_ITEMS,
                 selectedIndex = selectedIndex,
                 isCompact = isNavCompact,
+                hazeState = hazeState,
+                showFab = showFab,
+                onFabClick = {
+                    quickAddViewModel.clearError()
+                    showQuickAdd = true
+                },
                 onExpandRequest = {
                     navSettleJob?.cancel()
                     isNavCompact = false
@@ -279,5 +302,16 @@ fun FinSureShell(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
+
+    if (showQuickAdd) {
+        QuickAddSheet(
+            accounts = quickAddState.accounts,
+            categories = emptyList(),
+            isSubmitting = quickAddState.isSubmitting,
+            errorMessage = quickAddState.errorMessage,
+            onDismiss = { showQuickAdd = false },
+            onSubmit = { quickAddViewModel.submit(it) { showQuickAdd = false } },
+        )
     }
 }

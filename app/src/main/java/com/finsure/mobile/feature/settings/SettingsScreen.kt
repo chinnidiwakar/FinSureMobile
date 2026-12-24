@@ -87,8 +87,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.ContextCompat
 import com.finsure.mobile.BuildConfig
+import com.finsure.mobile.core.demo.DemoSessionState
 import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.haptics.LocalHapticEngine
+import com.finsure.mobile.core.security.BiometricHelper
 import com.finsure.mobile.core.sms.readRecentInbox
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinBodyLarge
@@ -127,6 +129,8 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val isPrivacyMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle()
     val isScreenPrivacy by viewModel.isScreenPrivacy.collectAsStateWithLifecycle()
+    val isBiometricLockEnabled by viewModel.isBiometricLockEnabled.collectAsStateWithLifecycle()
+    val isDemo = DemoSessionState.isDemoActive
     val isHapticsEnabled by viewModel.isHapticsEnabled.collectAsStateWithLifecycle()
     val hapticIntensity by viewModel.hapticIntensity.collectAsStateWithLifecycle()
     val isSoundEnabled by viewModel.isSoundEnabled.collectAsStateWithLifecycle()
@@ -228,9 +232,9 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(999.dp),
                         ) {
                             Text(
-                                text = userRole.uppercase(),
+                                text = if (isDemo) "DEMO" else userRole.uppercase(),
                                 style = FinLabelSmall,
-                                color = colors.brandPrimary,
+                                color = if (isDemo) colors.warning else colors.brandPrimary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
@@ -262,6 +266,32 @@ fun SettingsScreen(
                             viewModel.setScreenPrivacy(it)
                         },
                     )
+
+                    if (!isDemo) {
+                        val ctx = LocalContext.current
+                        val canBio = remember { BiometricHelper.canAuthenticate(ctx) }
+                        HorizontalDivider(
+                            color = colors.borderSubtle,
+                            modifier = Modifier.padding(vertical = FinSpacing.sm),
+                        )
+                        SettingsSwitchRow(
+                            title = "Biometric App Lock",
+                            subtitle = if (canBio) {
+                                "Require fingerprint, face, or PIN when reopening"
+                            } else {
+                                "Set up a screen lock in Android Settings to enable"
+                            },
+                            checked = isBiometricLockEnabled,
+                            onCheckedChange = { enable ->
+                                if (enable && !canBio) {
+                                    viewModel.showFeedback("No biometric or device PIN configured on this phone.")
+                                } else {
+                                    haptics.toggle(enable)
+                                    viewModel.setBiometricLockEnabled(enable)
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
@@ -753,7 +783,7 @@ fun SettingsScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Sign Out", style = FinBodyLarge)
+                    Text(if (isDemo) "Exit Demo Mode" else "Sign Out", style = FinBodyLarge)
                 }
             }
         }

@@ -1,6 +1,8 @@
 package com.finsure.mobile.core.network
 
 import com.finsure.mobile.BuildConfig
+import com.finsure.mobile.core.demo.DemoDataStore
+import com.finsure.mobile.core.demo.DemoModeInterceptor
 import com.finsure.mobile.core.session.SessionEventBus
 import dagger.Module
 import dagger.Provides
@@ -33,10 +35,15 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun provideDemoDataStore(): DemoDataStore = DemoDataStore()
+
+    @Provides
+    @Singleton
     fun provideOkHttpClient(
         cookieJar: PersistentCookieJar,
         prefs: SessionPreferences,
         sessionEventBus: SessionEventBus,
+        demoDataStore: DemoDataStore,
     ): OkHttpClient {
         val serverUrlInterceptor = Interceptor { chain ->
             val original = chain.request()
@@ -69,6 +76,7 @@ object NetworkModule {
 
         val builder = OkHttpClient.Builder()
             .cookieJar(cookieJar)
+            .addInterceptor(DemoModeInterceptor(demoDataStore))
             .addInterceptor(serverUrlInterceptor)
             .addInterceptor(unauthorizedInterceptor)
             .connectTimeout(12, TimeUnit.SECONDS)

@@ -2,6 +2,8 @@ package com.finsure.mobile.feature.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.finsure.mobile.core.demo.DemoDataStore
+import com.finsure.mobile.core.demo.DemoSessionState
 import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.core.session.SessionEvent
@@ -32,6 +34,7 @@ class AppViewModel @Inject constructor(
     private val preferences: SessionPreferences,
     private val preferencesRepository: PreferencesRepository,
     private val sessionEventBus: SessionEventBus,
+    private val demoDataStore: DemoDataStore,
 ) : ViewModel() {
 
     private val _gate = MutableStateFlow<AuthGate>(AuthGate.Checking)
@@ -52,6 +55,12 @@ class AppViewModel @Inject constructor(
     )
 
     val isScreenPrivacyEnabled: StateFlow<Boolean> = preferences.isScreenPrivacyFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
+    val isBiometricLockEnabled: StateFlow<Boolean> = preferences.isBiometricLockEnabledFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = false,
@@ -104,18 +113,31 @@ class AppViewModel @Inject constructor(
     }
 
     fun onLoginSuccess(person: PersonInfo) {
+        DemoSessionState.disable()
         _gate.value = AuthGate.Authenticated(person)
+    }
+
+    fun enterDemoMode() {
+        demoDataStore.reset()
+        DemoSessionState.enable()
+        _gate.value = AuthGate.Authenticated(DemoSessionState.demoPerson)
     }
 
     fun signOut() {
         viewModelScope.launch {
-            authRepository.logout()
+            if (DemoSessionState.isDemoActive) {
+                DemoSessionState.disable()
+                demoDataStore.reset()
+            } else {
+                authRepository.logout()
+            }
             _gate.value = AuthGate.Login()
         }
     }
 
     fun changeServer(serverUrl: String) {
         viewModelScope.launch {
+            DemoSessionState.disable()
             if (authRepository.switchServer(serverUrl)) {
                 _gate.value = AuthGate.Login(reason = "Server changed. Sign in to continue.")
             }

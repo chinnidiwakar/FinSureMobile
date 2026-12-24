@@ -93,22 +93,19 @@ fun DashboardScreen(
     onToggleDarkTheme: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onNavigate: (String) -> Unit,
+    externalSavedVersion: Int = 0,
     viewModel: DashboardViewModel = hiltViewModel(),
-    quickAddViewModel: QuickAddViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val quickAddState by quickAddViewModel.uiState.collectAsStateWithLifecycle()
-    val savedVersion by quickAddViewModel.savedVersion.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val animateEntrance = !state.hasPlayedEntrance
-    var showQuickAdd by rememberSaveable { mutableStateOf(false) }
 
     RefreshOnResume { viewModel.refresh() }
 
     // A saved manual transaction changes balances, spend and net worth: refresh once.
-    LaunchedEffect(savedVersion) {
-        if (savedVersion > 0) viewModel.refresh(initial = false)
+    LaunchedEffect(externalSavedVersion) {
+        if (externalSavedVersion > 0) viewModel.refresh(initial = false)
     }
 
     LaunchedEffect(state.snapshot != null) {
@@ -299,33 +296,7 @@ fun DashboardScreen(
                     }
                 }
             }
-
-            FloatingActionButton(
-                onClick = {
-                    haptics.mediumTap()
-                    quickAddViewModel.clearError()
-                    showQuickAdd = true
-                },
-                containerColor = colors.brandPrimary,
-                contentColor = colors.brandOnPrimary,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 96.dp),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add transaction")
-            }
         }
-    }
-
-    if (showQuickAdd) {
-        QuickAddSheet(
-            accounts = quickAddState.accounts,
-            categories = emptyList(),
-            isSubmitting = quickAddState.isSubmitting,
-            errorMessage = quickAddState.errorMessage,
-            onDismiss = { showQuickAdd = false },
-            onSubmit = { quickAddViewModel.submit(it) { showQuickAdd = false } },
-        )
     }
 }
 
