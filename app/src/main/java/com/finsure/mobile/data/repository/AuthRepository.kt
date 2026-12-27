@@ -5,6 +5,7 @@ import com.finsure.mobile.core.network.PersistentCookieJar
 import com.finsure.mobile.core.network.SecureCredentialStore
 import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.data.model.LoginRequest
+import com.finsure.mobile.data.model.MfaVerifyLoginRequest
 import com.finsure.mobile.data.model.PersonInfo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,12 @@ sealed interface SessionState {
     data class Authenticated(val person: PersonInfo) : SessionState
     data object Unauthenticated : SessionState
     data object Unreachable : SessionState
+}
+
+/** Result of the password step: either fully signed in, or a TOTP challenge to finish. */
+sealed interface LoginOutcome {
+    data class Authenticated(val person: PersonInfo) : LoginOutcome
+    data class MfaRequired(val challengeToken: String) : LoginOutcome
 }
 
 @Singleton
@@ -96,18 +103,51 @@ class AuthRepository @Inject constructor(
         serverUrl: String,
         email: String,
         password: String,
-    ): Result<PersonInfo> {
+    ): Result<LoginOutcome> {
         val normalized = SessionPreferences.sanitizeServerUrl(serverUrl)
             ?: return Result.failure(IllegalArgumentException("Enter a valid server URL (https://… or http://…)"))
         return try {
             prefs.saveServerUrl(normalized)
             val raw = api.login(LoginRequest(email = email.trim(), password = password))
             if (raw is JsonObject && raw["mfa_required"]?.jsonPrimitive?.booleanOrNull == true) {
-                return Result.failure(
-                    IllegalStateException("Two-factor authentication (TOTP) is enabled on this account. Enter your code in the web app or disable MFA temporarily to sign in.")
-                )
+                val challenge = raw["challenge_token"]?.jsonPrimitive?.contentOrNull
+                if (challenge.isNullOrBlank()) {
+                    return Result.failure(
+                        IllegalStateException("Server asked for a two-factor code but didn't return a challenge token.")
+                    )
+                }
+                return Result.success(LoginOutcome.MfaRequired(challenge))
             }
             val person = json.decodeFromJsonElement(PersonInfo.serializer(), raw)
+            prefs.setHasSignedIn(true)
+            credentialStore.save(normalized, email.trim(), password)
+            Result.success(LoginOutcome.Authenticated(person))
+        } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    /**
+     * Second step of login when the account has TOTP MFA enabled: verify the
+     * challenge from [login] with a 6-digit authenticator code (or a recovery
+     * code). On success stores the session cookie + encrypted credentials.
+     */
+    suspend fun verifyMfaLogin(
+        serverUrl: String,
+        email: String,
+        password: String,
+        challengeToken: String,
+        code: String,
+    ): Result<PersonInfo> {
+        val normalized = SessionPreferences.sanitizeServerUrl(serverUrl)
+            ?: return Result.failure(IllegalArgumentException("Enter a valid server URL (https://… or http://…)"))
+        return try {
+            val person = api.verifyMfaLogin(
+                MfaVerifyLoginRequest(challengeToken = challengeToken, code = code.trim())
+            )
+            prefs.saveServerUrl(normalized)
             prefs.setHasSignedIn(true)
             credentialStore.save(normalized, email.trim(), password)
             Result.success(person)

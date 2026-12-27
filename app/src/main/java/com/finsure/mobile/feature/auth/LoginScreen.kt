@@ -134,6 +134,43 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(FinSpacing.lg))
         }
 
+        if (state.isMfaStep) {
+            Text(
+                text = "Two-factor authentication",
+                style = FinTitleMedium,
+                color = colors.textPrimary,
+            )
+            Spacer(modifier = Modifier.height(FinSpacing.xs))
+            Text(
+                text = "Enter the 6-digit code from your authenticator app, or a recovery code.",
+                style = FinBodyMedium,
+                color = colors.textSecondary,
+            )
+            Spacer(modifier = Modifier.height(FinSpacing.lg))
+            OutlinedTextField(
+                value = state.mfaCode,
+                onValueChange = viewModel::onMfaCodeChange,
+                label = { Text("Authentication code") },
+                singleLine = true,
+                colors = fieldColors,
+                shape = RoundedCornerShape(12.dp),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Ascii,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        viewModel.submitMfaCode { person ->
+                            haptics.secureUnlock()
+                            onLoginSuccess(person)
+                        }
+                    },
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (!state.isMfaStep) {
         // Collapsible server URL selector
         val hostLabel = state.serverUrl
             .removePrefix("https://")
@@ -259,6 +296,7 @@ fun LoginScreen(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+        }
 
         val errorMessage = state.errorMessage
         AnimatedVisibility(
@@ -289,6 +327,63 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(FinSpacing.xl))
 
+        if (state.isMfaStep) {
+            val verifyInteraction = remember { MutableInteractionSource() }
+            Button(
+                onClick = {
+                    haptics.mediumTap()
+                    viewModel.submitMfaCode { person ->
+                        haptics.secureUnlock()
+                        onLoginSuccess(person)
+                    }
+                },
+                interactionSource = verifyInteraction,
+                enabled = !state.isLoading && state.mfaCode.isNotBlank(),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.brandPrimary,
+                    contentColor = colors.brandOnPrimary,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .tactilePress(interactionSource = verifyInteraction, enabled = !state.isLoading),
+            ) {
+                if (state.isLoading) {
+                    CircularProgressIndicator(
+                        color = colors.brandOnPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else {
+                    Text(
+                        text = "Verify",
+                        style = FinTitleMedium,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(FinSpacing.md))
+
+            OutlinedButton(
+                onClick = {
+                    haptics.selection()
+                    viewModel.backToPasswordStep()
+                },
+                enabled = !state.isLoading,
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, colors.borderSubtle),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Text(
+                    text = "Use a different account",
+                    style = FinBodyLarge,
+                    color = colors.textPrimary,
+                )
+            }
+        } else {
         val signInInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = {
@@ -351,5 +446,6 @@ fun LoginScreen(
             color = colors.textMuted,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
+        }
     }
 }
