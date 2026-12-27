@@ -1,5 +1,6 @@
 package com.finsure.mobile.core.designsystem
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -68,6 +69,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -454,6 +456,27 @@ data class FloatingNavItem(
     val selectedIcon: ImageVector = icon,
 )
 
+private val GLASS_BLUR_RADIUS = 16.dp
+
+/**
+ * Some GPU/driver combos (seen on tablets and software-GL emulators) reject
+ * `RenderEffect.createBlurEffect` with an IllegalArgumentException for a given
+ * radius. Haze rethrows that from the draw phase, which crashes the whole app.
+ * Probe once with the exact radius we pass so we can fall back to Haze's scrim
+ * instead of letting the draw throw.
+ */
+private fun canCreateBlurEffect(radiusPx: Float): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+    return runCatching {
+        android.graphics.RenderEffect.createBlurEffect(
+            radiusPx,
+            radiusPx,
+            android.graphics.Shader.TileMode.CLAMP,
+        )
+        true
+    }.getOrDefault(false)
+}
+
 /**
  * Apple iOS 26-inspired Liquid Glass surface:
  * - Zero `Surface.shadowElevation` on transparent layers (eliminates muddy fill & polygon artifacts).
@@ -466,6 +489,8 @@ private fun Modifier.liquidGlass(
     isDark: Boolean,
     shape: Shape,
 ): Modifier {
+    val blurRadiusPx = with(LocalDensity.current) { GLASS_BLUR_RADIUS.toPx() }
+    val blurSupported = remember(blurRadiusPx) { canCreateBlurEffect(blurRadiusPx) }
     val tintBrush = if (isDark) {
         Brush.verticalGradient(
             colors = listOf(
@@ -510,14 +535,19 @@ private fun Modifier.liquidGlass(
     val style = HazeStyle(
         backgroundColor = if (isDark) Color(0xFF0A0A0C) else Color(0xFFF6F5F8),
         tint = hazeTint,
-        blurRadius = 28.dp,
+        blurRadius = GLASS_BLUR_RADIUS,
         noiseFactor = 0.015f,
     )
     return this
         .clip(shape)
         .then(
             if (hazeState != null) {
-                Modifier.hazeEffect(state = hazeState, style = style)
+                Modifier.hazeEffect(state = hazeState, style = style) {
+                    // When the device can't create the blur RenderEffect for this radius,
+                    // disable blur so Haze draws its scrim fallback rather than throwing
+                    // from the draw phase.
+                    blurEnabled = blurSupported
+                }
             } else {
                 Modifier
             },
@@ -549,9 +579,9 @@ fun FloatingBottomNav(
     val inactiveContentColor = if (colors.isDark) Color.White.copy(alpha = 0.62f) else Color(0xFF5A555E)
 
     val animSpec = if (reducedMotion) {
-        spring<androidx.compose.ui.unit.Dp>(stiffness = Spring.StiffnessHigh)
+        spring<Dp>(stiffness = Spring.StiffnessHigh)
     } else {
-        spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium)
+        spring<Dp>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium)
     }
     val outerHorizontalPadding by animateDpAsState(
         targetValue = if (isCompact) 36.dp else 18.dp,

@@ -80,7 +80,23 @@ class DashboardViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            val snapshot = dashboardRepository.fetchDashboardSnapshot()
+            val snapshot = try {
+                dashboardRepository.fetchDashboardSnapshot()
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                // Never let an unexpected refresh failure take the process down —
+                // surface it in the inline error banner instead.
+                _uiState.update {
+                    it.copy(
+                        isInitialLoading = false,
+                        isRefreshing = false,
+                        errorMessage = t.message?.takeIf { msg -> msg.isNotBlank() }
+                            ?: "Couldn't refresh the dashboard.",
+                    )
+                }
+                return@launch
+            }
             _uiState.update {
                 it.copy(
                     isInitialLoading = false,

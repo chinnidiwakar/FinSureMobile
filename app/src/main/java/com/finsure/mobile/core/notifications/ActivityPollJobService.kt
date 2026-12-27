@@ -29,7 +29,14 @@ class ActivityPollJobService : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         activeJob = scope.launch {
             try {
-                alertChecker.check()
+                try {
+                    alertChecker.check()
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    // A background check must never crash the app process.
+                    android.util.Log.w("ActivityPollJobService", "alert check failed", t)
+                }
             } finally {
                 jobFinished(params, false)
             }
@@ -47,7 +54,7 @@ class ActivityPollJobService : JobService() {
         private const val INTERVAL_MS = 60L * 60L * 1000L // 1 hour
 
         fun schedule(context: Context) {
-            val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+            val scheduler = context.getSystemService(JOB_SCHEDULER_SERVICE) as JobScheduler
             val component = ComponentName(context, ActivityPollJobService::class.java)
             val info = JobInfo.Builder(JOB_ID, component)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
