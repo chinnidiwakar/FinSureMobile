@@ -45,12 +45,44 @@ import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.NetWorthPointDto
 import kotlin.math.roundToInt
 
+internal data class SparklineSegment(
+    val p0: Offset,
+    val cp1: Offset,
+    val cp2: Offset,
+    val p1: Offset,
+)
+
+internal fun sparklineColor(
+    isPositive: Boolean,
+    isStale: Boolean,
+    gain: Color,
+    loss: Color,
+    stale: Color,
+): Color = when {
+    isStale -> stale
+    isPositive -> gain
+    else -> loss
+}
+
+internal fun cubicPoint(segment: SparklineSegment, t: Float): Offset {
+    val u = 1f - t
+    val a = u * u * u
+    val b = 3f * u * u * t
+    val c = 3f * u * t * t
+    val d = t * t * t
+    return Offset(
+        x = a * segment.p0.x + b * segment.cp1.x + c * segment.cp2.x + d * segment.p1.x,
+        y = a * segment.p0.y + b * segment.cp1.y + c * segment.cp2.y + d * segment.p1.y,
+    )
+}
+
 @Composable
 fun NetWorthSparkline(
     points: List<NetWorthPointDto>,
     useGross: Boolean,
     isPositive: Boolean,
     isMasked: Boolean,
+    isStale: Boolean = false,
     onScrubPoint: (NetWorthPointDto?) -> Unit,
     modifier: Modifier = Modifier,
     strokeColorOverride: Color? = null,
@@ -58,7 +90,14 @@ fun NetWorthSparkline(
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val reducedMotion = LocalReducedMotion.current
-    val strokeColor = strokeColorOverride ?: if (isPositive) colors.gain else colors.loss
+    val strokeColor = strokeColorOverride ?: sparklineColor(
+        isPositive = isPositive,
+        isStale = isStale,
+        gain = colors.gain,
+        loss = colors.loss,
+        stale = colors.textSecondary,
+    )
+    val lineColor = if (isMasked) colors.textMuted else strokeColor
 
     var activeIndex by remember(points) { mutableStateOf<Int?>(null) }
     val revealProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
@@ -131,9 +170,32 @@ fun NetWorthSparkline(
             Offset(x, y)
         }
 
+        // Catmull-Rom style smoothing: wavy, soft curve through the real points.
+        // Control-point Y is clamped to the plot band so the curve never spills.
+        val minY = topPad
+        val maxY = topPad + usableHeight
+        val tension = 0.2f
+        val segments = ArrayList<SparklineSegment>(coords.lastIndex.coerceAtLeast(0))
+        for (i in 0 until coords.lastIndex) {
+            val p0 = coords[if (i > 0) i - 1 else i]
+            val p1 = coords[i]
+            val p2 = coords[i + 1]
+            val p3 = coords[if (i + 2 <= coords.lastIndex) i + 2 else i + 1]
+            val cp1 = Offset(
+                x = p1.x + (p2.x - p0.x) * tension,
+                y = (p1.y + (p2.y - p0.y) * tension).coerceIn(minY, maxY),
+            )
+            val cp2 = Offset(
+                x = p2.x - (p3.x - p1.x) * tension,
+                y = (p2.y - (p3.y - p1.y) * tension).coerceIn(minY, maxY),
+            )
+            segments.add(SparklineSegment(p0 = p1, cp1 = cp1, cp2 = cp2, p1 = p2))
+        }
+
         val linePath = Path().apply {
-            coords.forEachIndexed { idx, pt ->
-                if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+            moveTo(coords.first().x, coords.first().y)
+            segments.forEach { seg ->
+                cubicTo(seg.cp1.x, seg.cp1.y, seg.cp2.x, seg.cp2.y, seg.p1.x, seg.p1.y)
             }
         }
         val fillPath = Path().apply {
@@ -148,14 +210,14 @@ fun NetWorthSparkline(
                 path = fillPath,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        strokeColor.copy(alpha = if (isMasked) 0.06f else 0.26f),
-                        strokeColor.copy(alpha = 0.02f),
+                        lineColor.copy(alpha = if (isMasked) 0.06f else 0.26f),
+                        lineColor.copy(alpha = 0.02f),
                     ),
                 ),
             )
             drawPath(
                 path = linePath,
-                color = if (isMasked) colors.textMuted else strokeColor,
+                color = lineColor,
                 style = Stroke(
                     width = 2.4.dp.toPx(),
                     cap = StrokeCap.Round,
@@ -166,17 +228,14 @@ fun NetWorthSparkline(
 
         revealProgress.value.let { reveal ->
             if (reveal > 0.02f && reveal < 0.995f) {
-                // Soft head dot riding the reveal edge, fading out as the line completes.
-                val f = reveal * (coords.size - 1)
-                val i0 = f.toInt().coerceIn(0, coords.lastIndex)
-                val i1 = (i0 + 1).coerceAtMost(coords.lastIndex)
-                val t = f - i0
-                val head = Offset(
-                    x = coords[i0].x + (coords[i1].x - coords[i0].x) * t,
-                    y = coords[i0].y + (coords[i1].y - coords[i0].y) * t,
-                )
+                // Soft head dot riding the reveal edge along the smoothed curve.
+                val f = reveal * coords.lastIndex
+                val segIdx = f.toInt().coerceIn(0, segments.lastIndex.coerceAtLeast(0))
+                val t = (f - segIdx).coerceIn(0f, 1f)
+                val head = segments.getOrNull(segIdx)?.let { cubicPoint(it, t) }
+                    ?: coords.last()
                 drawCircle(
-                    color = strokeColor.copy(alpha = 0.30f * (1f - reveal)),
+                    color = lineColor.copy(alpha = 0.30f * (1f - reveal)),
                     radius = 6.dp.toPx(),
                     center = head,
                 )
@@ -192,7 +251,7 @@ fun NetWorthSparkline(
                 strokeWidth = 1.dp.toPx(),
             )
             drawCircle(
-                color = strokeColor,
+                color = lineColor,
                 radius = 5.dp.toPx(),
                 center = pt,
             )

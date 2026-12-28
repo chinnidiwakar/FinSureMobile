@@ -809,13 +809,19 @@ private fun NetWorthBentoHero(
 
             Spacer(modifier = Modifier.height(FinSpacing.md))
 
+            val syncedAt = summary.netWorthSyncedAt
+            val isStale = remember(syncedAt) {
+                CurrencyFormatter.formatRelativeSync(syncedAt).second
+            }
+            val periodDelta = state.periodDeltaAmount ?: 0.0
+            val isFlat = state.periodDeltaAmount == null || kotlin.math.abs(periodDelta) < 0.01
             NetWorthSparkline(
                 points = state.filteredHistory,
                 useGross = state.showGrossNetWorth,
-                isPositive = (state.periodDeltaAmount ?: 0.0) >= 0.0,
+                isPositive = periodDelta >= 0.0,
                 isMasked = state.isPrivacyMasked,
+                isStale = isStale || isFlat,
                 onScrubPoint = { scrubbedPoint = it },
-                strokeColorOverride = colors.heroInk,
             )
 
             Spacer(modifier = Modifier.height(FinSpacing.sm))
