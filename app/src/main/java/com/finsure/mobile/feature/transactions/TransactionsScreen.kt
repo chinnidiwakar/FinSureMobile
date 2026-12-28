@@ -1,5 +1,6 @@
 package com.finsure.mobile.feature.transactions
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +60,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.adaptive.FinPosture
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
+import com.finsure.mobile.core.adaptive.LocalFinHinge
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinEmptyState
@@ -87,12 +92,20 @@ fun TransactionsScreen(
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val adaptive = LocalFinAdaptive.current
+    val hinge = LocalFinHinge.current
+    val tabletopHinge = hinge.isSeparating && hinge.posture == FinPosture.Tabletop
+    val isMasterDetail = adaptive.masterDetail && !tabletopHinge
     val listState = rememberLazyListState()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var swipeHint by remember { mutableStateOf<String?>(null) }
 
     val selected = state.items.firstOrNull { it.id == selectedId }
+
+    BackHandler(enabled = isMasterDetail && selectedId != null) {
+        selectedId = null
+    }
 
     RefreshOnResume {
         viewModel.refresh()
@@ -123,18 +136,36 @@ fun TransactionsScreen(
         modifier = Modifier.background(colors.bgCanvas),
     ) {
         Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(
+                    if (isMasterDetail && hinge.isSeparating && hinge.isVertical && hinge.widthDp > 0) {
+                        hinge.widthDp.dp
+                    } else {
+                        0.dp
+                    },
+                ),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = adaptive.contentMaxWidth),
+            ) {
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(
-                    start = FinSpacing.lg,
-                    end = FinSpacing.lg,
-                    top = FinSpacing.lg,
-                    bottom = 112.dp,
+                    start = adaptive.screenPadding,
+                    end = if (isMasterDetail) 8.dp else adaptive.screenPadding,
+                    top = adaptive.screenPadding.coerceAtMost(24.dp),
+                    bottom = adaptive.bottomContentPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(FinSpacing.md),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 600.dp),
+                modifier = if (isMasterDetail) {
+                    Modifier
+                        .weight(0.44f)
+                        .fillMaxHeight()
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .widthIn(max = adaptive.contentMaxWidth)
+                },
             ) {
                 item {
                     FinScreenHeader(
@@ -283,12 +314,12 @@ fun TransactionsScreen(
                                             color = colors.textSecondary,
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            androidx.compose.material3.TextButton(
+                                            TextButton(
                                                 onClick = { viewModel.mergeDuplicate(pair.keep.id, pair.drop.id) },
                                             ) {
                                                 Text("Merge", color = colors.brandPrimary)
                                             }
-                                            androidx.compose.material3.TextButton(
+                                            TextButton(
                                                 onClick = { viewModel.dismissDuplicate(pair.keep.id, pair.drop.id) },
                                             ) {
                                                 Text("Keep both", color = colors.textSecondary)
@@ -434,6 +465,56 @@ fun TransactionsScreen(
                     }
                 }
             }
+            if (isMasterDetail) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.56f)
+                        .fillMaxHeight()
+                        .padding(top = 16.dp, end = adaptive.screenPadding, bottom = 16.dp, start = 8.dp),
+                ) {
+                    BentoCard(cornerRadius = 26.dp, modifier = Modifier.fillMaxSize()) {
+                        if (selected != null) {
+                            TransactionDetailContent(
+                                transaction = selected,
+                                isMasked = isMasked,
+                                categories = state.allCategories,
+                                isSaving = state.savingTxnId == selected.id,
+                                onDismiss = { selectedId = null },
+                                onSaveCategory = { category ->
+                                    haptics.success()
+                                    viewModel.setCategory(selected.id, category)
+                                },
+                                onSaveNotes = { notes ->
+                                    haptics.success()
+                                    viewModel.setNotes(selected.id, notes)
+                                },
+                                onDelete = if (selected.source == "manual") {
+                                    {
+                                        haptics.warning()
+                                        viewModel.deleteManual(selected.id)
+                                        selectedId = null
+                                    }
+                                } else {
+                                    null
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                            ) {
+                                FinEmptyState(
+                                    icon = Icons.Rounded.Inbox,
+                                    title = "Select a transaction",
+                                    body = "Choose a row to view its details, category and notes here.",
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            }
         }
     }
 
@@ -467,7 +548,7 @@ fun TransactionsScreen(
         )
     }
 
-    if (selected != null) {
+    if (selected != null && !isMasterDetail) {
         TransactionDetailSheet(
             transaction = selected,
             isMasked = isMasked,

@@ -1,5 +1,6 @@
 package com.finsure.mobile.feature.wealth
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +20,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.adaptive.FinPosture
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
+import com.finsure.mobile.core.adaptive.LocalFinHinge
 import com.finsure.mobile.core.designsystem.AssetColors
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinAmountText
@@ -75,6 +81,10 @@ fun WealthScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
+    val adaptive = LocalFinAdaptive.current
+    val hinge = LocalFinHinge.current
+    val tabletopHinge = hinge.isSeparating && hinge.posture == FinPosture.Tabletop
+    val isMasterDetail = adaptive.masterDetail && !tabletopHinge
     var selectedInvestmentId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedAccountId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -83,23 +93,44 @@ fun WealthScreen(
     val selectedInvestment = state.portfolio?.holdings?.firstOrNull { it.id == selectedInvestmentId }
     val selectedAccount = state.accounts.firstOrNull { it.id == selectedAccountId }
 
+    BackHandler(enabled = isMasterDetail && selectedInvestmentId != null) {
+        selectedInvestmentId = null
+    }
+
     TactilePullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refresh() },
         modifier = Modifier.background(colors.bgCanvas),
     ) {
         Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
+            if (isMasterDetail) {
+                WealthTabletContent(
+                    state = state,
+                    isMasked = isMasked,
+                    adaptive = adaptive,
+                    userName = userName,
+                    onOpenSettings = onOpenSettings,
+                    onOpenAccounts = onOpenAccounts,
+                    onSelectTimeframe = viewModel::selectTimeframe,
+                    onSelectType = viewModel::selectType,
+                    selectedInvestment = selectedInvestment,
+                    onSelectHolding = { selectedInvestmentId = it.id },
+                    onDismissInvestment = { selectedInvestmentId = null },
+                    onSelectAccount = { selectedAccountId = it.id },
+                    onRetry = { viewModel.refresh() },
+                )
+            } else {
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = FinSpacing.lg,
-                    end = FinSpacing.lg,
-                    top = FinSpacing.lg,
-                    bottom = 112.dp,
+                    start = adaptive.screenPadding,
+                    end = adaptive.screenPadding,
+                    top = adaptive.screenPadding.coerceAtMost(24.dp),
+                    bottom = adaptive.bottomContentPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(FinSpacing.lg),
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp),
+                    .widthIn(max = adaptive.contentMaxWidth),
             ) {
                 item {
                     FinScreenHeader(
@@ -196,10 +227,11 @@ fun WealthScreen(
                     }
                 }
             }
+            }
         }
     }
 
-    if (selectedInvestment != null) {
+    if (selectedInvestment != null && !isMasterDetail) {
         InvestmentHoldingSheet(
             holding = selectedInvestment,
             isMasked = isMasked,
@@ -212,6 +244,133 @@ fun WealthScreen(
             isMasked = isMasked,
             onDismiss = { selectedAccountId = null },
         )
+    }
+}
+
+@Composable
+private fun WealthTabletContent(
+    state: WealthUiState,
+    isMasked: Boolean,
+    adaptive: com.finsure.mobile.core.adaptive.FinAdaptiveLayout,
+    userName: String,
+    onOpenSettings: () -> Unit,
+    onOpenAccounts: () -> Unit,
+    onSelectTimeframe: (NetWorthTimeframe) -> Unit,
+    onSelectType: (String) -> Unit,
+    selectedInvestment: InvestmentHoldingDto?,
+    onSelectHolding: (InvestmentHoldingDto) -> Unit,
+    onDismissInvestment: () -> Unit,
+    onSelectAccount: (HoldingDto) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = adaptive.screenPadding, vertical = adaptive.screenPadding.coerceAtMost(24.dp)),
+    ) {
+        FinScreenHeader(
+            title = "Wealth",
+            subtitle = "Net worth, investments & accounts",
+            userName = userName,
+            onOpenSettings = onOpenSettings,
+            trailing = {
+                TextButton(onClick = onOpenAccounts) {
+                    Text("Accounts", style = FinLabelSmall, color = colors.brandPrimary)
+                }
+            },
+        )
+
+        if (state.errorMessage != null) {
+            FinErrorState(
+                message = state.errorMessage!!,
+                onRetry = onRetry,
+            )
+        }
+
+        if (state.isInitialLoading) {
+            FinSectionSkeleton(height = 150.dp)
+            FinSectionSkeleton(height = 150.dp)
+        } else if (state.portfolio != null) {
+            val byType = state.portfolio.byType.orEmpty()
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.weight(1.2f),
+                ) {
+                    NetWorthHero(
+                        state = state,
+                        isMasked = isMasked,
+                        onSelectTimeframe = onSelectTimeframe,
+                    )
+                    if (byType.isNotEmpty()) {
+                        AllocationCard(
+                            byType = byType,
+                            selectedType = state.selectedType,
+                            isMasked = isMasked,
+                            onSelectType = onSelectType,
+                        )
+                    }
+                    PortfolioCard(
+                        invested = state.portfolio.totalInvested,
+                        current = state.portfolio.totalCurrent,
+                        pnl = state.portfolio.totalPnl,
+                        pnlPct = state.portfolio.totalPnlPct,
+                        isMasked = isMasked,
+                    )
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (selectedInvestment != null) {
+                        BentoCard(modifier = Modifier.fillMaxWidth()) {
+                            InvestmentHoldingContent(
+                                holding = selectedInvestment,
+                                isMasked = isMasked,
+                                onDismiss = onDismissInvestment,
+                            )
+                        }
+                    } else {
+                        HoldingsCard(
+                            byType = byType,
+                            holdings = state.filteredHoldings,
+                            selectedType = state.selectedType,
+                            isMasked = isMasked,
+                            onSelectType = onSelectType,
+                            onSelectHolding = onSelectHolding,
+                        )
+                        if (state.accounts.isNotEmpty()) {
+                            AccountsCard(
+                                accounts = state.accounts,
+                                isMasked = isMasked,
+                                onSelectAccount = onSelectAccount,
+                                onManage = onOpenAccounts,
+                            )
+                        } else {
+                            BentoCard(modifier = Modifier.fillMaxWidth()) {
+                                FinEmptyState(
+                                    icon = Icons.Rounded.Inbox,
+                                    title = "No balances yet",
+                                    body = "Add an account or holding to track its balance.",
+                                )
+                                TextButton(
+                                    onClick = onOpenAccounts,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Manage accounts", color = colors.brandPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

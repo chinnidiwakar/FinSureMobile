@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CurrencyRupee
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,7 +54,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,20 +70,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
 import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.MonthlySpendDto
+import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun BentoCard(
@@ -205,6 +223,7 @@ fun WalletSourceCard(
     totalAssets: Double,
     isMasked: Boolean,
     animateOnMount: Boolean = true,
+    fillWidth: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
@@ -224,7 +243,7 @@ fun WalletSourceCard(
     BentoCard(
         cornerRadius = 22.dp,
         containerColor = colors.surfacePrimary,
-        modifier = modifier.width(176.dp),
+        modifier = if (fillWidth) modifier.fillMaxWidth() else modifier.width(176.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -288,6 +307,7 @@ fun TwelveMonthBarChart(
     months: List<MonthlySpendDto>,
     isMasked: Boolean,
     animateOnMount: Boolean = true,
+    barHeight: Dp = 118.dp,
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
@@ -345,7 +365,7 @@ fun TwelveMonthBarChart(
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(118.dp)
+                .height(barHeight)
                 .padding(horizontal = 4.dp),
         ) {
             items.forEachIndexed { idx, monthItem ->
@@ -483,6 +503,7 @@ private fun canCreateBlurEffect(radiusPx: Float): Boolean {
  * - Crisp GPU-accelerated frosted refraction via Haze on Android 12+ with bright translucent fallback below.
  * - Diagonal specular rim light catching the top-left edge for real optical lens curvature.
  */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 private fun Modifier.liquidGlass(
     hazeState: HazeState?,
@@ -543,6 +564,9 @@ private fun Modifier.liquidGlass(
         .then(
             if (hazeState != null) {
                 Modifier.hazeEffect(state = hazeState, style = style) {
+                    // A third-resolution sample is invisible under this blur and much
+                    // cheaper for the glass bar/rail (same setting as the HUD reference).
+                    inputScale = HazeInputScale.Fixed(0.33f)
                     // When the device can't create the blur RenderEffect for this radius,
                     // disable blur so Haze draws its scrim fallback rather than throwing
                     // from the draw phase.
@@ -556,6 +580,33 @@ private fun Modifier.liquidGlass(
         .border(BorderStroke(1.dp, borderBrush), shape)
 }
 
+private val HudTabLabelStyle = FinLabelSmall.copy(
+    fontSize = 10.sp,
+    lineHeight = 12.sp,
+    letterSpacing = 0.1.sp,
+    fontWeight = FontWeight.SemiBold,
+)
+
+@Composable
+private fun hudContentColor(isDark: Boolean): Color =
+    if (isDark) Color.White else Color(0xFF111014)
+
+@Composable
+private fun hudIndicatorColor(isDark: Boolean): Color =
+    if (isDark) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.86f)
+
+@Composable
+private fun hudIndicatorBorder(isDark: Boolean): Color =
+    if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.06f)
+
+/**
+ * Glass HUD bottom navigation for the phone shell.
+ *
+ * A floating glass capsule with equal-width tabs that always show icon + label,
+ * a travelling selection pill (spring travel, lift/squash, drag across tabs),
+ * and a standalone circular glass "+" button beside it. Scrolling collapses the
+ * capsule to the active tab (inline state), tap re-expands.
+ */
 @Composable
 fun FloatingBottomNav(
     items: List<FloatingNavItem>,
@@ -571,204 +622,630 @@ fun FloatingBottomNav(
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val reducedMotion = LocalReducedMotion.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val contentColor = hudContentColor(colors.isDark)
+    val selectedColor = contentColor
+    val unselectedColor = contentColor.copy(alpha = 0.62f)
+    val indicatorColor = hudIndicatorColor(colors.isDark)
+    val indicatorBorder = hudIndicatorBorder(colors.isDark)
 
-    val pillShape = RoundedCornerShape(999.dp)
-    val activePillColor = if (colors.isDark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.88f)
-    val activePillBorder = if (colors.isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.06f)
-    val activeContentColor = if (colors.isDark) Color(0xFFFFFFFF) else Color(0xFF0B0605)
-    val inactiveContentColor = if (colors.isDark) Color.White.copy(alpha = 0.62f) else Color(0xFF5A555E)
+    val safeSelected = selectedIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    var rowSize by remember { mutableStateOf(IntSize.Zero) }
+    val currentSelected by rememberUpdatedState(safeSelected)
+    val currentRowSize by rememberUpdatedState(rowSize)
+    val pillPos = remember { Animatable(safeSelected.toFloat()) }
+    val lift = remember { Animatable(0f) }
+    var lastSelected by remember { mutableIntStateOf(safeSelected) }
+    var lastTick by remember { mutableIntStateOf(safeSelected) }
+    val tabSpring = remember { spring<Float>(dampingRatio = 0.76f, stiffness = 420f) }
 
-    val animSpec = if (reducedMotion) {
-        spring<Dp>(stiffness = Spring.StiffnessHigh)
-    } else {
-        spring<Dp>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium)
+    LaunchedEffect(safeSelected) {
+        if (safeSelected != lastSelected) {
+            lastSelected = safeSelected
+            lastTick = safeSelected
+            if (reducedMotion) {
+                pillPos.snapTo(safeSelected.toFloat())
+                lift.snapTo(0f)
+            } else {
+                scope.launch {
+                    lift.snapTo(1f)
+                    lift.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 520f))
+                }
+                pillPos.animateTo(safeSelected.toFloat(), tabSpring)
+            }
+        }
     }
-    val outerHorizontalPadding by animateDpAsState(
-        targetValue = if (isCompact) 36.dp else 18.dp,
-        animationSpec = animSpec,
-        label = "navOuterHPad",
-    )
-    val outerVerticalPadding by animateDpAsState(
-        targetValue = if (isCompact) 8.dp else 14.dp,
-        animationSpec = animSpec,
-        label = "navOuterVPad",
-    )
-    val innerHorizontalPadding by animateDpAsState(
-        targetValue = if (isCompact) 6.dp else 8.dp,
-        animationSpec = animSpec,
-        label = "navInnerHPad",
-    )
-    val innerVerticalPadding by animateDpAsState(
-        targetValue = if (isCompact) 4.dp else 6.dp,
-        animationSpec = animSpec,
-        label = "navInnerVPad",
-    )
-    val tabHeight by animateDpAsState(
-        targetValue = if (isCompact) 34.dp else 42.dp,
-        animationSpec = animSpec,
-        label = "navTabHeight",
-    )
-    val fabSize by animateDpAsState(
-        targetValue = if (isCompact) 42.dp else 54.dp,
-        animationSpec = animSpec,
-        label = "navFabSize",
-    )
-    val fabIconSize by animateDpAsState(
-        targetValue = if (isCompact) 20.dp else 24.dp,
-        animationSpec = animSpec,
-        label = "navFabIconSize",
-    )
-    val iconSizeSelected by animateDpAsState(
-        targetValue = if (isCompact) 18.dp else 21.dp,
-        animationSpec = animSpec,
-        label = "navIconSel",
-    )
-    val iconSizeIdle by animateDpAsState(
-        targetValue = if (isCompact) 17.dp else 20.dp,
-        animationSpec = animSpec,
-        label = "navIconIdle",
-    )
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = outerHorizontalPadding, vertical = outerVerticalPadding),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        Box(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
             modifier = Modifier
-                .weight(1f, fill = false)
-                .widthIn(max = 460.dp)
-                .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = pillShape),
+                .widthIn(max = 620.dp)
+                .fillMaxWidth(),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = innerHorizontalPadding, vertical = innerVerticalPadding),
+                    .weight(1f)
+                    .height(if (isCompact) 56.dp else 64.dp)
+                    .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = pillShape),
             ) {
-                items.forEachIndexed { index, item ->
-                    val selected = index == selectedIndex
-                    val pillBg by animateColorAsState(
-                        targetValue = if (selected) activePillColor else Color.Transparent,
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
-                        label = "navPillBg",
-                    )
-                    val contentTint by animateColorAsState(
-                        targetValue = if (selected) activeContentColor else inactiveContentColor,
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
-                        label = "navTint",
-                    )
-                    val horizPadding by animateDpAsState(
-                        targetValue = when {
-                            isCompact -> 10.dp
-                            selected -> 14.dp
-                            else -> 12.dp
-                        },
-                        animationSpec = animSpec,
-                        label = "navPad",
-                    )
-
-                    val tabInteraction = remember { MutableInteractionSource() }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .height(tabHeight)
-                            .tactilePress(interactionSource = tabInteraction, pressedScale = 0.94f)
-                            .clip(pillShape)
-                            .background(pillBg)
-                            .then(
-                                if (selected) {
-                                    Modifier.border(BorderStroke(0.5.dp, activePillBorder), pillShape)
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clickable(
-                                interactionSource = tabInteraction,
-                                indication = null,
-                            ) {
-                                if (isCompact) {
+                if (isCompact) {
+                    val item = items.getOrNull(safeSelected) ?: items.firstOrNull()
+                    if (item != null) {
+                        val interaction = remember { MutableInteractionSource() }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .tactilePress(interactionSource = interaction, pressedScale = 0.94f)
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = null,
+                                ) {
+                                    haptics.lightTap()
                                     onExpandRequest()
                                 }
-                                if (selectedIndex != index) {
-                                    haptics.navigationSelection()
-                                    onSelect(index)
+                                .padding(horizontal = 18.dp),
+                        ) {
+                            Icon(
+                                imageVector = item.selectedIcon,
+                                contentDescription = item.label,
+                                tint = contentColor,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = item.label,
+                                style = FinLabelSmall,
+                                color = contentColor,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                } else {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (items.isNotEmpty() && rowSize.width > 0) {
+                            val stepPx = rowSize.width.toFloat() / items.size
+                            val pillW = with(density) { stepPx.toDp() }
+                            Box(
+                                modifier = Modifier
+                                    .offset { IntOffset((pillPos.value * stepPx).roundToInt(), 0) }
+                                    .width(pillW)
+                                    .fillMaxHeight()
+                                    .padding(4.dp)
+                                    .graphicsLayer {
+                                        val l = lift.value
+                                        scaleX = 1f + 0.04f * l
+                                        scaleY = 1f + 0.12f * l
+                                    }
+                                    .clip(pillShape)
+                                    .background(indicatorColor)
+                                    .border(BorderStroke(0.5.dp, indicatorBorder), pillShape),
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .onSizeChanged { rowSize = it }
+                                .pointerInput(items.size) {
+                                    if (items.isEmpty()) return@pointerInput
+                                    detectHorizontalDragGestures(
+                                        onDragStart = {
+                                            lastTick = pillPos.value.roundToInt()
+                                            if (!reducedMotion) scope.launch { lift.snapTo(1f) }
+                                        },
+                                        onDragCancel = {
+                                            scope.launch {
+                                                lift.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 500f))
+                                                pillPos.animateTo(currentSelected.toFloat(), tabSpring)
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            val target = pillPos.value.roundToInt().coerceIn(0, items.lastIndex)
+                                            if (target != currentSelected) {
+                                                haptics.navigationSelection()
+                                                onSelect(target)
+                                            } else {
+                                                scope.launch {
+                                                    lift.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 520f))
+                                                    pillPos.animateTo(target.toFloat(), tabSpring)
+                                                }
+                                            }
+                                        },
+                                        onHorizontalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            val stepPx = if (currentRowSize.width > 0) {
+                                                currentRowSize.width.toFloat() / items.size
+                                            } else {
+                                                1f
+                                            }
+                                            val next = (pillPos.value + dragAmount / stepPx)
+                                                .coerceIn(0f, items.lastIndex.toFloat())
+                                            scope.launch { pillPos.snapTo(next) }
+                                            val tick = next.roundToInt()
+                                            if (tick != lastTick) {
+                                                lastTick = tick
+                                                haptics.selection()
+                                            }
+                                        },
+                                    )
+                                },
+                        ) {
+                            items.forEachIndexed { index, item ->
+                                val isSelected = index == safeSelected
+                                val tint = if (isSelected) selectedColor else unselectedColor
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1.08f else 1f,
+                                    animationSpec = if (reducedMotion) {
+                                        spring(stiffness = Spring.StiffnessHigh)
+                                    } else {
+                                        spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)
+                                    },
+                                    label = "hudTabIconScale",
+                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(pillShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                        ) {
+                                            if (index != safeSelected) {
+                                                haptics.navigationSelection()
+                                                onSelect(index)
+                                            }
+                                        },
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSelected) item.selectedIcon else item.icon,
+                                        contentDescription = item.label,
+                                        tint = tint,
+                                        modifier = Modifier
+                                            .size(21.dp)
+                                            .graphicsLayer {
+                                                scaleX = iconScale
+                                                scaleY = iconScale
+                                            },
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = item.label,
+                                        style = HudTabLabelStyle,
+                                        color = tint,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
-                            .padding(horizontal = horizPadding),
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showFab,
+                enter = expandHorizontally(
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
+                ) + scaleIn(
+                    initialScale = 0.7f,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+                ) + fadeIn(),
+                exit = shrinkHorizontally(
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
+                ) + scaleOut(
+                    targetScale = 0.7f,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+                ) + fadeOut(),
+            ) {
+                val fabInteraction = remember { MutableInteractionSource() }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(if (isCompact) 52.dp else 64.dp)
+                            .tactilePress(interactionSource = fabInteraction, pressedScale = 0.90f)
+                            .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = CircleShape)
+                            .clickable(
+                                interactionSource = fabInteraction,
+                                indication = null,
+                            ) {
+                                haptics.mediumTap()
+                                onFabClick()
+                            },
                     ) {
                         Icon(
-                            imageVector = if (selected) item.selectedIcon else item.icon,
-                            contentDescription = item.label,
-                            tint = contentTint,
-                            modifier = Modifier.size(if (selected) iconSizeSelected else iconSizeIdle),
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Add transaction",
+                            tint = contentColor,
+                            modifier = Modifier.size(if (isCompact) 22.dp else 26.dp),
                         )
-                        AnimatedVisibility(
-                            visible = selected && !isCompact,
-                            enter = expandHorizontally(
-                                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
-                            ) + fadeIn(),
-                            exit = shrinkHorizontally(
-                                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
-                            ) + fadeOut(),
-                        ) {
-                            Row {
-                                Spacer(modifier = Modifier.width(6.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Glass HUD navigation rail for the tablet shell. Same material, colours and
+ * travelling selection pill as the phone dock, oriented vertically; an
+ * extended labelled mode takes over on large windows.
+ */
+@Composable
+fun FinNavRail(
+    items: List<FloatingNavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    userName: String,
+    onOpenSettings: () -> Unit,
+    showFab: Boolean,
+    onFabClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val adaptive = LocalFinAdaptive.current
+    val colors = FinTheme.colors
+    val haptics = LocalHapticEngine.current
+    val reducedMotion = LocalReducedMotion.current
+    val density = LocalDensity.current
+    val extended = adaptive.railExtended
+    val contentColor = hudContentColor(colors.isDark)
+    val selectedColor = contentColor
+    val unselectedColor = contentColor.copy(alpha = 0.60f)
+    val indicatorColor = hudIndicatorColor(colors.isDark)
+    val indicatorBorder = hudIndicatorBorder(colors.isDark)
+    val railShape = remember { RoundedCornerShape(32.dp) }
+    val itemShape = remember { RoundedCornerShape(22.dp) }
+    val itemSpacing = 4.dp
+    val hasSelection = selectedIndex in items.indices
+    val safeSelected = selectedIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    val pillPos = remember { Animatable(safeSelected.toFloat()) }
+    var lastSelected by remember { mutableIntStateOf(safeSelected) }
+
+    LaunchedEffect(selectedIndex, items.size) {
+        if (hasSelection && selectedIndex != lastSelected) {
+            lastSelected = selectedIndex
+            if (reducedMotion) {
+                pillPos.snapTo(selectedIndex.toFloat())
+            } else {
+                pillPos.animateTo(
+                    selectedIndex.toFloat(),
+                    spring(dampingRatio = 0.78f, stiffness = 420f),
+                )
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .padding(vertical = 10.dp, horizontal = 8.dp)
+            .width(adaptive.railWidth - 16.dp)
+            .fillMaxHeight(),
+    ) {
+        Column(
+            horizontalAlignment = if (extended) Alignment.Start else Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidGlass(hazeState = null, isDark = colors.isDark, shape = railShape)
+                .padding(vertical = 16.dp, horizontal = if (extended) 12.dp else 6.dp),
+        ) {
+            if (extended) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(indicatorColor)
+                            .border(BorderStroke(0.5.dp, indicatorBorder), CircleShape),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CurrencyRupee,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("FinSure", style = FinTitleMedium, color = contentColor)
+                }
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(indicatorColor)
+                        .border(BorderStroke(0.5.dp, indicatorBorder), CircleShape),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CurrencyRupee,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (showFab) {
+                val fabInteraction = remember { MutableInteractionSource() }
+                if (extended) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(itemShape)
+                            .background(indicatorColor)
+                            .border(BorderStroke(0.5.dp, indicatorBorder), itemShape)
+                            .clickable(
+                                interactionSource = fabInteraction,
+                                indication = null,
+                            ) {
+                                haptics.mediumTap()
+                                onFabClick()
+                            }
+                            .padding(horizontal = 14.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Add transaction",
+                            style = FinBodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = contentColor,
+                            maxLines = 1,
+                        )
+                    }
+                } else {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .tactilePress(interactionSource = fabInteraction, pressedScale = 0.90f)
+                            .clip(CircleShape)
+                            .background(indicatorColor)
+                            .border(BorderStroke(0.5.dp, indicatorBorder), CircleShape)
+                            .clickable(
+                                interactionSource = fabInteraction,
+                                indication = null,
+                            ) {
+                                haptics.mediumTap()
+                                onFabClick()
+                            },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Add transaction",
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                val maxItemHeight = if (extended) 52.dp else 68.dp
+                val minItemHeight = 42.dp
+                val itemHeight = if (items.isEmpty()) {
+                    maxItemHeight
+                } else {
+                    ((maxHeight - itemSpacing * (items.size - 1)) / items.size)
+                        .coerceIn(minItemHeight, maxItemHeight)
+                }
+                val stepPx = with(density) { (itemHeight + itemSpacing).toPx() }
+                if (items.isNotEmpty() && hasSelection) {
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(0, (pillPos.value * stepPx).roundToInt()) }
+                            .fillMaxWidth()
+                            .height(itemHeight)
+                            .clip(itemShape)
+                            .background(indicatorColor)
+                            .border(BorderStroke(0.5.dp, indicatorBorder), itemShape),
+                    )
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    items.forEachIndexed { index, item ->
+                        val isSelected = hasSelection && index == selectedIndex
+                        val tint = if (isSelected) selectedColor else unselectedColor
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.06f else 1f,
+                            animationSpec = if (reducedMotion) {
+                                spring(stiffness = Spring.StiffnessHigh)
+                            } else {
+                                spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)
+                            },
+                            label = "railIconScale",
+                        )
+                        val interaction = remember { MutableInteractionSource() }
+                        if (extended) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(itemHeight)
+                                    .clip(itemShape)
+                                    .clickable(
+                                        interactionSource = interaction,
+                                        indication = null,
+                                    ) {
+                                        if (index != selectedIndex) {
+                                            haptics.navigationSelection()
+                                            onSelect(index)
+                                        }
+                                    }
+                                    .padding(horizontal = 14.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.icon,
+                                    contentDescription = item.label,
+                                    tint = tint,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        },
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = item.label,
-                                    style = FinLabelSmall,
-                                    color = contentTint,
+                                    style = FinBodyMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = tint,
                                     maxLines = 1,
+                                )
+                            }
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(itemHeight)
+                                    .clip(itemShape)
+                                    .clickable(
+                                        interactionSource = interaction,
+                                        indication = null,
+                                    ) {
+                                        if (index != selectedIndex) {
+                                            haptics.navigationSelection()
+                                            onSelect(index)
+                                        }
+                                    },
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.icon,
+                                    contentDescription = item.label,
+                                    tint = tint,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        },
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = item.label,
+                                    style = HudTabLabelStyle,
+                                    color = tint,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
                     }
                 }
             }
-        }
 
-        AnimatedVisibility(
-            visible = showFab,
-            enter = expandHorizontally(
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
-            ) + scaleIn(
-                initialScale = 0.7f,
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
-            ) + fadeIn(),
-            exit = shrinkHorizontally(
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
-            ) + scaleOut(
-                targetScale = 0.7f,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
-            ) + fadeOut(),
-        ) {
-            val fabInteraction = remember { MutableInteractionSource() }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(
-                    contentAlignment = Alignment.Center,
+            Spacer(modifier = Modifier.height(8.dp))
+            val settingsInteraction = remember { MutableInteractionSource() }
+            val initial = userName.firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+            if (extended) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .size(fabSize)
-                        .tactilePress(interactionSource = fabInteraction, pressedScale = 0.90f)
-                        .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = CircleShape)
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(itemShape)
                         .clickable(
-                            interactionSource = fabInteraction,
+                            interactionSource = settingsInteraction,
                             indication = null,
-                        ) {
-                            haptics.mediumTap()
-                            onFabClick()
-                        },
+                            onClick = onOpenSettings,
+                        )
+                        .padding(horizontal = 12.dp),
                 ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceSecondary)
+                            .border(BorderStroke(1.dp, colors.borderSubtle), CircleShape),
+                    ) {
+                        Text(initial, style = FinLabelSmall, color = colors.textPrimary)
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Settings",
+                        style = FinBodyMedium,
+                        color = unselectedColor,
+                        modifier = Modifier.weight(1f),
+                    )
                     Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Add transaction",
-                        tint = activeContentColor,
-                        modifier = Modifier.size(fabIconSize),
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = null,
+                        tint = unselectedColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(60.dp)
+                        .clip(itemShape)
+                        .clickable(
+                            interactionSource = settingsInteraction,
+                            indication = null,
+                            onClick = onOpenSettings,
+                        ),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceSecondary)
+                            .border(BorderStroke(1.dp, colors.borderSubtle), CircleShape),
+                    ) {
+                        Text(initial, style = FinLabelSmall, color = colors.textPrimary)
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Settings",
+                        style = HudTabLabelStyle,
+                        color = unselectedColor,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

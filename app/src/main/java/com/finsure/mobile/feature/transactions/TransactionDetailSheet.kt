@@ -54,8 +54,8 @@ import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.TransactionDto
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TransactionDetailSheet(
     transaction: TransactionDto,
@@ -67,23 +67,45 @@ fun TransactionDetailSheet(
     onSaveNotes: (String?) -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
+    AdaptiveSheet(onDismissRequest = onDismiss) {
+        TransactionDetailContent(
+            transaction = transaction,
+            isMasked = isMasked,
+            categories = categories,
+            isSaving = isSaving,
+            onDismiss = onDismiss,
+            onSaveCategory = onSaveCategory,
+            onSaveNotes = onSaveNotes,
+            onDelete = onDelete,
+            modifier = Modifier.navigationBarsPadding(),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TransactionDetailContent(
+    transaction: TransactionDto,
+    isMasked: Boolean,
+    categories: List<String>,
+    isSaving: Boolean,
+    onDismiss: () -> Unit,
+    onSaveCategory: (String) -> Unit,
+    onSaveNotes: (String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val colors = FinTheme.colors
     var confirmDelete by remember(transaction.id) { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(FinSpacing.md),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = FinSpacing.xl)
+            .padding(bottom = FinSpacing.xl),
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(FinSpacing.md),
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = FinSpacing.xl)
-                .padding(bottom = FinSpacing.xl),
-        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -285,7 +307,6 @@ fun TransactionDetailSheet(
                 }
             }
         }
-    }
 }
 
 @Composable

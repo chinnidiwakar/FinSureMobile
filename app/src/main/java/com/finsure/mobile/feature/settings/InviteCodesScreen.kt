@@ -139,6 +139,7 @@ fun InviteCodesScreen(
     viewModel: InviteCodesViewModel = hiltViewModel(),
 ) {
     val colors = FinTheme.colors
+    val adaptive = com.finsure.mobile.core.adaptive.LocalFinAdaptive.current
     val context = LocalContext.current
     var label by remember { mutableStateOf("") }
     var maxUsesText by remember { mutableStateOf("5") }
@@ -152,15 +153,15 @@ fun InviteCodesScreen(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(
-                start = FinSpacing.lg,
-                end = FinSpacing.lg,
+                start = adaptive.screenPadding,
+                end = adaptive.screenPadding,
                 top = FinSpacing.md,
-                bottom = FinSpacing.xxl,
+                bottom = adaptive.bottomContentPadding.coerceAtLeast(32.dp),
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp)
+                .widthIn(max = adaptive.formMaxWidth)
                 .navigationBarsPadding(),
         ) {
             item {
@@ -249,7 +250,9 @@ fun InviteCodesScreen(
                                 IconButton(
                                     onClick = {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        cm?.setPrimaryClip(ClipData.newPlainText("FinSure Invite Code", raw))
+                                        cm?.setPrimaryClip(
+                                            ClipData.newPlainText("FinSure Invite Code", raw),
+                                        )
                                     },
                                 ) {
                                     Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = colors.brandPrimary, modifier = Modifier.size(18.dp))

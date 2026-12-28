@@ -51,6 +51,7 @@ import com.finsure.mobile.core.designsystem.subtleShake
 import com.finsure.mobile.core.designsystem.tactilePress
 import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.sound.LocalSoundEngine
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
 /**
  * Bottom sheet for logging a cash / off-bank transaction. It only renders state:
@@ -90,10 +91,8 @@ fun QuickAddSheet(
     )
     val submitInteraction = remember { MutableInteractionSource() }
 
-    ModalBottomSheet(
+    AdaptiveSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(FinSpacing.md),

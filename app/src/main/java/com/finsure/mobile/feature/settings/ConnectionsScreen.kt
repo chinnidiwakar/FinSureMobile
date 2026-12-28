@@ -62,6 +62,7 @@ fun ConnectionsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val colors = FinTheme.colors
+    val adaptive = com.finsure.mobile.core.adaptive.LocalFinAdaptive.current
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDisconnect by remember { mutableStateOf<ConnectionReadDto?>(null) }
@@ -76,15 +77,15 @@ fun ConnectionsScreen(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(
-                start = FinSpacing.lg,
-                end = FinSpacing.lg,
+                start = adaptive.screenPadding,
+                end = adaptive.screenPadding,
                 top = FinSpacing.md,
-                bottom = FinSpacing.xxl,
+                bottom = adaptive.bottomContentPadding.coerceAtLeast(32.dp),
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp)
+                .widthIn(max = adaptive.formMaxWidth)
                 .navigationBarsPadding(),
         ) {
             item {
@@ -280,7 +281,7 @@ fun ConnectionsScreen(
                                         append(" · ${status.holdingsCount} holdings")
                                     }
                                     if (!status?.panMasked.isNullOrBlank()) {
-                                        append(" · PAN ${status?.panMasked}")
+                                        append(" · PAN ${status.panMasked}")
                                     }
                                 },
                                 style = FinBodyMedium,

@@ -67,6 +67,7 @@ fun SmsActivityScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val colors = FinTheme.colors
+    val adaptive = com.finsure.mobile.core.adaptive.LocalFinAdaptive.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(SmsActivityFilter.ALL) }
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -100,15 +101,15 @@ fun SmsActivityScreen(
         ) {
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = FinSpacing.lg,
-                    end = FinSpacing.lg,
+                    start = adaptive.screenPadding,
+                    end = adaptive.screenPadding,
                     top = FinSpacing.md,
-                    bottom = FinSpacing.xxl,
+                    bottom = adaptive.bottomContentPadding.coerceAtLeast(32.dp),
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 680.dp)
+                    .widthIn(max = adaptive.formMaxWidth)
                     .navigationBarsPadding(),
             ) {
                 item {

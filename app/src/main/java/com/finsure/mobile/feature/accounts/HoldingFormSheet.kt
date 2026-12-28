@@ -46,6 +46,7 @@ import com.finsure.mobile.core.designsystem.FinPillChip
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -70,10 +71,8 @@ fun HoldingFormSheet(
         localError = null
     }
 
-    ModalBottomSheet(
+    AdaptiveSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(FinSpacing.md),

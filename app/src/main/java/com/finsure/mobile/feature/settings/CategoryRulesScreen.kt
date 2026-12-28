@@ -57,6 +57,7 @@ import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.data.model.RulePreviewResultDto
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -65,6 +66,7 @@ fun CategoryRulesScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val colors = FinTheme.colors
+    val adaptive = com.finsure.mobile.core.adaptive.LocalFinAdaptive.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -76,15 +78,15 @@ fun CategoryRulesScreen(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(
-                start = FinSpacing.lg,
-                end = FinSpacing.lg,
+                start = adaptive.screenPadding,
+                end = adaptive.screenPadding,
                 top = FinSpacing.md,
-                bottom = FinSpacing.xxl,
+                bottom = adaptive.bottomContentPadding.coerceAtLeast(32.dp),
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp)
+                .widthIn(max = adaptive.formMaxWidth)
                 .navigationBarsPadding(),
         ) {
             item {
@@ -199,10 +201,8 @@ fun CategoryRulesScreen(
         var preview by remember { mutableStateOf<RulePreviewResultDto?>(null) }
         var previewing by remember { mutableStateOf(false) }
 
-        ModalBottomSheet(
+        AdaptiveSheet(
             onDismissRequest = { showAddSheet = false },
-            containerColor = colors.surfacePrimary,
-            contentColor = colors.textPrimary,
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(FinSpacing.md),

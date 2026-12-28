@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.adaptive.FinAdaptiveLayout
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
 import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinAmountText
@@ -99,6 +103,7 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val adaptive = LocalFinAdaptive.current
     val animateEntrance = !state.hasPlayedEntrance
 
     RefreshOnResume { viewModel.refresh() }
@@ -125,17 +130,42 @@ fun DashboardScreen(
             contentAlignment = Alignment.TopCenter,
             modifier = Modifier.fillMaxSize(),
         ) {
+            if (adaptive.useTabletShell) {
+                DashboardTabletContent(
+                    state = state,
+                    adaptive = adaptive,
+                    animateEntrance = animateEntrance,
+                    userName = userName,
+                    isDarkTheme = isDarkTheme,
+                    onToggleDarkTheme = onToggleDarkTheme,
+                    onOpenSettings = onOpenSettings,
+                    onNavigate = onNavigate,
+                    onToggleGross = {
+                        haptics.lightTap()
+                        viewModel.toggleGrossNetWorth()
+                    },
+                    onSelectTimeframe = { tf ->
+                        haptics.mediumTap()
+                        viewModel.selectTimeframe(tf)
+                    },
+                    onTogglePrivacy = {
+                        haptics.toggle(!state.isPrivacyMasked)
+                        viewModel.togglePrivacyMask()
+                    },
+                    onRetry = { viewModel.refresh(initial = false) },
+                )
+            } else {
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = FinSpacing.lg,
-                    end = FinSpacing.lg,
+                    start = adaptive.screenPadding,
+                    end = adaptive.screenPadding,
                     top = FinSpacing.md,
-                    bottom = 112.dp,
+                    bottom = adaptive.bottomContentPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp),
+                    .widthIn(max = adaptive.contentMaxWidth),
             ) {
                 item {
                     DashboardHeader(
@@ -296,7 +326,248 @@ fun DashboardScreen(
                     }
                 }
             }
+            }
         }
+    }
+}
+
+@Composable
+private fun DashboardTabletContent(
+    state: DashboardUiState,
+    adaptive: FinAdaptiveLayout,
+    animateEntrance: Boolean,
+    userName: String,
+    isDarkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
+    onNavigate: (String) -> Unit,
+    onToggleGross: () -> Unit,
+    onSelectTimeframe: (com.finsure.mobile.core.util.NetWorthTimeframe) -> Unit,
+    onTogglePrivacy: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    Column(
+        verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = adaptive.screenPadding, vertical = adaptive.screenPadding.coerceAtMost(24.dp)),
+    ) {
+        DashboardHeader(
+            userName = userName,
+            isRefreshing = state.isRefreshing,
+            lastFetchedAtMillis = state.lastFetchedAtMillis,
+            syncedAt = state.snapshot?.summary?.netWorthSyncedAt,
+            isPrivacyMasked = state.isPrivacyMasked,
+            isDarkTheme = isDarkTheme,
+            onOpenSettings = onOpenSettings,
+            onToggleTheme = { onToggleDarkTheme(!isDarkTheme) },
+            onTogglePrivacy = onTogglePrivacy,
+        )
+
+        if (state.errorMessage != null) {
+            ErrorBanner(message = state.errorMessage!!, onRetry = onRetry)
+        }
+
+        when {
+            state.isInitialLoading && state.snapshot == null -> DashboardSkeleton()
+            state.snapshot != null -> {
+                val snap = state.snapshot!!
+                if (adaptive.isExpandedPlus) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                            modifier = Modifier.weight(1.45f),
+                        ) {
+                            StaggeredEntrance(index = 0, animate = animateEntrance) {
+                                NetWorthBentoHero(
+                                    state = state,
+                                    snapshot = snap,
+                                    animateOnMount = animateEntrance,
+                                    onToggleGross = onToggleGross,
+                                    onSelectTimeframe = onSelectTimeframe,
+                                )
+                            }
+                            StaggeredEntrance(index = 2, animate = animateEntrance) {
+                                TabletSpendChartCard(
+                                    snap = snap,
+                                    isMasked = state.isPrivacyMasked,
+                                    animateEntrance = animateEntrance,
+                                    barHeight = adaptive.chartBarHeight,
+                                    onOpenSpend = { onNavigate(Routes.SPEND) },
+                                )
+                            }
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (snap.summary.accounts.isNotEmpty()) {
+                                StaggeredEntrance(index = 1, animate = animateEntrance) {
+                                    TabletAccountsSection(
+                                        snap = snap,
+                                        isMasked = state.isPrivacyMasked,
+                                        animateEntrance = animateEntrance,
+                                        onOpenWealth = { onNavigate(Routes.WEALTH) },
+                                    )
+                                }
+                            }
+                            StaggeredEntrance(index = 3, animate = animateEntrance) {
+                                BentoSummaryGrid(
+                                    snapshot = snap,
+                                    isMasked = state.isPrivacyMasked,
+                                    animateOnMount = animateEntrance,
+                                    onOpenAssets = { onNavigate(Routes.WEALTH) },
+                                )
+                            }
+                            if (snap.summary.recentTransactions.isNotEmpty()) {
+                                StaggeredEntrance(index = 4, animate = animateEntrance) {
+                                    RecentActivityBento(
+                                        snapshot = snap,
+                                        isMasked = state.isPrivacyMasked,
+                                        onSeeAll = { onNavigate(Routes.TRANSACTIONS) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    StaggeredEntrance(index = 0, animate = animateEntrance) {
+                        NetWorthBentoHero(
+                            state = state,
+                            snapshot = snap,
+                            animateOnMount = animateEntrance,
+                            onToggleGross = onToggleGross,
+                            onSelectTimeframe = onSelectTimeframe,
+                        )
+                    }
+                    if (snap.summary.accounts.isNotEmpty()) {
+                        StaggeredEntrance(index = 1, animate = animateEntrance) {
+                            TabletAccountsSection(
+                                snap = snap,
+                                isMasked = state.isPrivacyMasked,
+                                animateEntrance = animateEntrance,
+                                onOpenWealth = { onNavigate(Routes.WEALTH) },
+                            )
+                        }
+                    }
+                    StaggeredEntrance(index = 2, animate = animateEntrance) {
+                        TabletSpendChartCard(
+                            snap = snap,
+                            isMasked = state.isPrivacyMasked,
+                            animateEntrance = animateEntrance,
+                            barHeight = adaptive.chartBarHeight,
+                            onOpenSpend = { onNavigate(Routes.SPEND) },
+                        )
+                    }
+                    StaggeredEntrance(index = 3, animate = animateEntrance) {
+                        BentoSummaryGrid(
+                            snapshot = snap,
+                            isMasked = state.isPrivacyMasked,
+                            animateOnMount = animateEntrance,
+                            onOpenAssets = { onNavigate(Routes.WEALTH) },
+                        )
+                    }
+                    if (snap.summary.recentTransactions.isNotEmpty()) {
+                        StaggeredEntrance(index = 4, animate = animateEntrance) {
+                            RecentActivityBento(
+                                snapshot = snap,
+                                isMasked = state.isPrivacyMasked,
+                                onSeeAll = { onNavigate(Routes.TRANSACTIONS) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabletAccountsSection(
+    snap: DashboardSnapshot,
+    isMasked: Boolean,
+    animateEntrance: Boolean,
+    onOpenWealth: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("CARDS & ACCOUNTS", style = FinLabelSmall, color = colors.textSecondary)
+            Text(
+                text = "Wealth",
+                style = FinLabelSmall,
+                color = colors.textPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onOpenWealth)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        snap.summary.accounts.chunked(2).forEach { rowAccounts ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                rowAccounts.forEach { acct ->
+                    WalletSourceCard(
+                        account = acct,
+                        totalAssets = snap.latestAssets,
+                        isMasked = isMasked,
+                        animateOnMount = animateEntrance,
+                        fillWidth = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowAccounts.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabletSpendChartCard(
+    snap: DashboardSnapshot,
+    isMasked: Boolean,
+    animateEntrance: Boolean,
+    barHeight: androidx.compose.ui.unit.Dp,
+    onOpenSpend: () -> Unit,
+) {
+    val colors = FinTheme.colors
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("12-MONTH SPENDING", style = FinLabelSmall, color = colors.textSecondary)
+            Text(
+                text = "Analytics",
+                style = FinLabelSmall,
+                color = colors.textPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onOpenSpend)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(FinSpacing.md))
+        TwelveMonthBarChart(
+            months = snap.summary.monthlySpend,
+            isMasked = isMasked,
+            animateOnMount = animateEntrance,
+            barHeight = barHeight,
+        )
     }
 }
 

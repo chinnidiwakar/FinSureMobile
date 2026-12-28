@@ -46,6 +46,7 @@ import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.data.model.HoldingDto
 import java.math.BigDecimal
 import java.time.LocalDate
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,10 +78,8 @@ fun UpdateBalanceSheet(
         null
     }
 
-    ModalBottomSheet(
+    AdaptiveSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(FinSpacing.md),

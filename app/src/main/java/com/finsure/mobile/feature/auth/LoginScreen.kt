@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -76,6 +78,7 @@ fun LoginScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
+    val adaptive = com.finsure.mobile.core.adaptive.LocalFinAdaptive.current
     val haptics = LocalHapticEngine.current
 
     androidx.compose.runtime.LaunchedEffect(state.errorMessage) {
@@ -94,10 +97,16 @@ fun LoginScreen(
         cursorColor = colors.brandPrimary,
     )
 
-    Column(
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bgCanvas)
+            .background(colors.bgCanvas),
+    ) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = adaptive.formMaxWidth)
+            .fillMaxWidth()
             .statusBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -447,5 +456,6 @@ fun LoginScreen(
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
         }
+    }
     }
 }

@@ -103,6 +103,7 @@ import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.data.repository.ThemeMode
 import kotlinx.coroutines.delay
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,6 +126,7 @@ fun SettingsScreen(
 ) {
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val adaptive = com.finsure.mobile.core.adaptive.LocalFinAdaptive.current
     val reducedMotion = com.finsure.mobile.core.designsystem.LocalReducedMotion.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -176,15 +178,15 @@ fun SettingsScreen(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(
-                start = FinSpacing.lg,
-                end = FinSpacing.lg,
+                start = adaptive.screenPadding,
+                end = adaptive.screenPadding,
                 top = FinSpacing.md,
-                bottom = FinSpacing.xxl,
+                bottom = adaptive.bottomContentPadding.coerceAtLeast(32.dp),
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp)
+                .widthIn(max = adaptive.formMaxWidth)
                 .navigationBarsPadding(),
         ) {
             item {
@@ -705,7 +707,9 @@ fun SettingsScreen(
                             IconButton(
                                 onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(ClipData.newPlainText("FinOS SMS Ingest Key", tok))
+                                    cm?.setPrimaryClip(
+                                        ClipData.newPlainText("FinOS SMS Ingest Key", tok),
+                                    )
                                     haptics.toggle(true)
                                     smsKeyCopied = true
                                     viewModel.showFeedback("SMS ingest key copied to clipboard.")
@@ -1138,10 +1142,8 @@ private fun ChangePasswordSheet(
     var error by remember { mutableStateOf<String?>(null) }
     var submitting by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
+    AdaptiveSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(FinSpacing.md),
@@ -1225,10 +1227,8 @@ private fun StatementDobSheet(
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
+    AdaptiveSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(FinSpacing.md),

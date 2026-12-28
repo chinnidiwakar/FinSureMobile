@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
+import com.finsure.mobile.core.adaptive.LocalFinHinge
+import com.finsure.mobile.core.adaptive.rememberFinAdaptiveLayout
+import com.finsure.mobile.core.adaptive.rememberFinHingeState
 import com.finsure.mobile.core.demo.DemoSessionState
 import com.finsure.mobile.core.designsystem.FinBodyMedium
 import com.finsure.mobile.core.designsystem.FinBodyLarge
@@ -94,6 +100,9 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
+            val adaptive = rememberFinAdaptiveLayout()
+            val hingeState = rememberFinHingeState()
+
             FinSureTheme(
                 darkTheme = isDark,
                 amoled = amoledPref,
@@ -101,6 +110,10 @@ class MainActivity : FragmentActivity() {
                 hapticIntensity = hapticIntensity,
                 soundEnabled = soundEnabled,
             ) {
+                CompositionLocalProvider(
+                    LocalFinAdaptive provides adaptive,
+                    LocalFinHinge provides hingeState,
+                ) {
                 when (val state = gate) {
                     AuthGate.Checking -> LoadingGate()
                     AuthGate.Unreachable -> UnreachableGate(
@@ -156,6 +169,7 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -181,12 +195,17 @@ private fun BiometricLockGate(
 
     LaunchedEffect(Unit) { triggerPrompt() }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bgCanvas)
+            .background(colors.bgCanvas),
+    ) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .widthIn(max = 520.dp)
+            .fillMaxWidth()
             .padding(horizontal = FinSpacing.xl),
     ) {
         Icon(
@@ -229,6 +248,7 @@ private fun BiometricLockGate(
             Text("Sign out", style = FinBodyLarge, color = colors.textSecondary)
         }
     }
+    }
 }
 
 @Composable
@@ -253,12 +273,17 @@ private fun UnreachableGate(
     val colors = FinTheme.colors
     val host = serverUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bgCanvas)
+            .background(colors.bgCanvas),
+    ) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .widthIn(max = 520.dp)
+            .fillMaxWidth()
             .padding(horizontal = FinSpacing.xl),
     ) {
         Icon(
@@ -314,5 +339,6 @@ private fun UnreachableGate(
         ) {
             Text("Explore Demo Mode", style = FinBodyLarge, color = colors.textSecondary)
         }
+    }
     }
 }

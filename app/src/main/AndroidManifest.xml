@@ -5,6 +5,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Read-only + optional live forwarding of your own bank SMS to your own FinOS server. -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+    <!-- Biometric app lock is optional; tablets without a fingerprint sensor must stay installable. -->
+    <uses-feature
+        android:name="android.hardware.fingerprint"
+        android:required="false" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- Optional: alert when a new statement or transactions arrive from your FinOS server. -->

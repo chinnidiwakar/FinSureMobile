@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -47,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.adaptive.FinAdaptiveLayout
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.CategoryColors
 import com.finsure.mobile.core.designsystem.FinAmountText
@@ -72,6 +76,7 @@ import com.finsure.mobile.feature.transactions.TransactionRow
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +89,7 @@ fun SpendScreen(
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val adaptive = LocalFinAdaptive.current
     val summary = state.summary
 
     RefreshOnResume { viewModel.refresh() }
@@ -94,17 +100,35 @@ fun SpendScreen(
         modifier = Modifier.background(colors.bgCanvas),
     ) {
         Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
+            if (adaptive.useTabletShell) {
+                SpendTabletContent(
+                    state = state,
+                    isMasked = isMasked,
+                    adaptive = adaptive,
+                    userName = userName,
+                    onOpenSettings = onOpenSettings,
+                    onPrevious = viewModel::previousMonth,
+                    onNext = viewModel::nextMonth,
+                    onRetry = { viewModel.refresh() },
+                    onToggleIncome = { income ->
+                        haptics.selection()
+                        viewModel.setIncomeView(income)
+                    },
+                    onOpenCategory = { viewModel.openDrilldown(DrilldownTarget.Category(it)) },
+                    onOpenReview = { viewModel.openDrilldown(DrilldownTarget.Review) },
+                )
+            } else {
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = FinSpacing.lg,
-                    end = FinSpacing.lg,
-                    top = FinSpacing.lg,
-                    bottom = 112.dp,
+                    start = adaptive.screenPadding,
+                    end = adaptive.screenPadding,
+                    top = FinSpacing.md,
+                    bottom = adaptive.bottomContentPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(FinSpacing.lg),
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp),
+                    .widthIn(max = adaptive.contentMaxWidth),
             ) {
                 item {
                     FinScreenHeader(
@@ -152,73 +176,23 @@ fun SpendScreen(
                         }
 
                         item {
-                            BentoCard(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text("BY CATEGORY", style = FinLabelSmall, color = colors.textSecondary)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        FinPillChip(
-                                            label = "Expenses",
-                                            selected = !state.isIncomeView,
-                                            onClick = {
-                                                haptics.selection()
-                                                viewModel.setIncomeView(false)
-                                            },
-                                        )
-                                        FinPillChip(
-                                            label = "Income",
-                                            selected = state.isIncomeView,
-                                            onClick = {
-                                                haptics.selection()
-                                                viewModel.setIncomeView(true)
-                                            },
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(FinSpacing.md))
-                                val categories = state.visibleCategories
-                                if (categories.isEmpty()) {
-                                    Text(
-                                        text = if (state.isIncomeView) "No income categories this month."
-                                        else "No spending recorded this month.",
-                                        style = FinBodyMedium,
-                                        color = colors.textSecondary,
-                                    )
-                                } else {
-                                    categories.forEachIndexed { index, category ->
-                                        CategorySpendRow(
-                                            category = category,
-                                            isIncome = state.isIncomeView,
-                                            isMasked = isMasked,
-                                            onClick = {
-                                                haptics.softImpact()
-                                                viewModel.openDrilldown(DrilldownTarget.Category(category.category))
-                                            },
-                                        )
-                                        if (index < categories.lastIndex) {
-                                            HorizontalDivider(
-                                                color = colors.borderSubtle,
-                                                thickness = 1.dp,
-                                                modifier = Modifier.padding(vertical = 8.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            ByCategoryCard(
+                                categories = state.visibleCategories,
+                                isIncomeView = state.isIncomeView,
+                                isMasked = isMasked,
+                                onToggleIncome = { income ->
+                                    haptics.selection()
+                                    viewModel.setIncomeView(income)
+                                },
+                                onClickCategory = { category ->
+                                    haptics.softImpact()
+                                    viewModel.openDrilldown(DrilldownTarget.Category(category))
+                                },
+                            )
                         }
 
                         item {
-                            BentoCard(modifier = Modifier.fillMaxWidth()) {
-                                Text("DAILY BURN", style = FinLabelSmall, color = colors.textSecondary)
-                                Spacer(modifier = Modifier.height(FinSpacing.md))
-                                DailyBurnChart(
-                                    current = summary.dailySpend,
-                                    previous = summary.prevDailySpend,
-                                )
-                            }
+                            DailyBurnCard(summary = summary)
                         }
 
                         val cashflow = state.cashflow
@@ -241,6 +215,7 @@ fun SpendScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -253,6 +228,179 @@ fun SpendScreen(
             onLoadMore = viewModel::loadMoreDrilldown,
             onRetry = viewModel::retryDrilldown,
         )
+    }
+}
+
+@Composable
+private fun SpendTabletContent(
+    state: SpendUiState,
+    isMasked: Boolean,
+    adaptive: FinAdaptiveLayout,
+    userName: String,
+    onOpenSettings: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onRetry: () -> Unit,
+    onToggleIncome: (Boolean) -> Unit,
+    onOpenCategory: (String) -> Unit,
+    onOpenReview: () -> Unit,
+) {
+    val summary = state.summary
+    Column(
+        verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = adaptive.screenPadding, vertical = adaptive.screenPadding.coerceAtMost(24.dp)),
+    ) {
+        FinScreenHeader(
+            title = "Spend Analysis",
+            subtitle = "Where your money went",
+            userName = userName,
+            onOpenSettings = onOpenSettings,
+        )
+        MonthSwitcher(
+            month = state.month,
+            canGoNext = state.canGoNext,
+            onPrevious = onPrevious,
+            onNext = onNext,
+        )
+        if (state.errorMessage != null) {
+            FinErrorState(message = state.errorMessage!!, onRetry = onRetry)
+        }
+        when {
+            state.isInitialLoading && summary == null -> {
+                FinSectionSkeleton(height = 130.dp)
+                FinSectionSkeleton(height = 130.dp)
+            }
+            summary != null -> {
+                if (adaptive.isExpandedPlus) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                            modifier = Modifier.weight(1.1f),
+                        ) {
+                            SummaryTiles(summary = summary, isMasked = isMasked)
+                            ByCategoryCard(
+                                categories = state.visibleCategories,
+                                isIncomeView = state.isIncomeView,
+                                isMasked = isMasked,
+                                onToggleIncome = onToggleIncome,
+                                onClickCategory = onOpenCategory,
+                            )
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (summary.reviewCount > 0) {
+                                ReviewBanner(count = summary.reviewCount, onClick = onOpenReview)
+                            }
+                            DailyBurnCard(summary = summary)
+                            val cashflow = state.cashflow
+                            if (cashflow != null && cashflow.items.isNotEmpty()) {
+                                CashflowCard(cashflow = cashflow, isMasked = isMasked)
+                            }
+                        }
+                    }
+                } else {
+                    SummaryTiles(summary = summary, isMasked = isMasked)
+                    if (summary.reviewCount > 0) {
+                        ReviewBanner(count = summary.reviewCount, onClick = onOpenReview)
+                    }
+                    ByCategoryCard(
+                        categories = state.visibleCategories,
+                        isIncomeView = state.isIncomeView,
+                        isMasked = isMasked,
+                        onToggleIncome = onToggleIncome,
+                        onClickCategory = onOpenCategory,
+                    )
+                    DailyBurnCard(summary = summary)
+                    val cashflow = state.cashflow
+                    if (cashflow != null && cashflow.items.isNotEmpty()) {
+                        CashflowCard(cashflow = cashflow, isMasked = isMasked)
+                    }
+                }
+            }
+            else -> {
+                if (state.errorMessage == null) {
+                    FinEmptyState(
+                        icon = Icons.Rounded.Inbox,
+                        title = "No spend data",
+                        body = "Pick another month or pull to refresh.",
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ByCategoryCard(
+    categories: List<CategorySpendDto>,
+    isIncomeView: Boolean,
+    isMasked: Boolean,
+    onToggleIncome: (Boolean) -> Unit,
+    onClickCategory: (String) -> Unit,
+) {
+    val colors = FinTheme.colors
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("BY CATEGORY", style = FinLabelSmall, color = colors.textSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FinPillChip(
+                    label = "Expenses",
+                    selected = !isIncomeView,
+                    onClick = { onToggleIncome(false) },
+                )
+                FinPillChip(
+                    label = "Income",
+                    selected = isIncomeView,
+                    onClick = { onToggleIncome(true) },
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(FinSpacing.md))
+        if (categories.isEmpty()) {
+            Text(
+                text = if (isIncomeView) "No income categories this month." else "No spending recorded this month.",
+                style = FinBodyMedium,
+                color = colors.textSecondary,
+            )
+        } else {
+            categories.forEachIndexed { index, category ->
+                CategorySpendRow(
+                    category = category,
+                    isIncome = isIncomeView,
+                    isMasked = isMasked,
+                    onClick = { onClickCategory(category.category) },
+                )
+                if (index < categories.lastIndex) {
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        thickness = 1.dp,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyBurnCard(summary: SpendSummaryDto) {
+    val colors = FinTheme.colors
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("DAILY BURN", style = FinLabelSmall, color = colors.textSecondary)
+        Spacer(modifier = Modifier.height(FinSpacing.md))
+        DailyBurnChart(current = summary.dailySpend, previous = summary.prevDailySpend)
     }
 }
 
@@ -497,7 +645,7 @@ private fun CashflowCard(cashflow: com.finsure.mobile.data.model.CashflowSummary
                 )
                 Text(
                     // One decimal so a real but small share never rounds down to a bare "0%".
-                    text = String.format(java.util.Locale.US, "%.1f%%", item.pct),
+                    text = String.format(Locale.US, "%.1f%%", item.pct),
                     style = FinLabelSmall,
                     color = colors.textMuted,
                     modifier = Modifier.padding(end = FinSpacing.sm),
@@ -512,7 +660,7 @@ private fun CashflowCard(cashflow: com.finsure.mobile.data.model.CashflowSummary
         }
         if (cashflow.note != null) {
             Spacer(modifier = Modifier.height(FinSpacing.sm))
-            Text(cashflow.note!!, style = FinBodyMedium, color = colors.textMuted)
+            Text(cashflow.note, style = FinBodyMedium, color = colors.textMuted)
         }
     }
 }
@@ -550,10 +698,8 @@ private fun SpendDrilldownSheet(
             }
     }
 
-    ModalBottomSheet(
+    AdaptiveSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
     ) {
         LazyColumn(
             state = listState,
@@ -585,7 +731,7 @@ private fun SpendDrilldownSheet(
 
             if (state.errorMessage != null) {
                 item {
-                    FinErrorState(message = state.errorMessage!!, onRetry = onRetry)
+                    FinErrorState(message = state.errorMessage, onRetry = onRetry)
                 }
             }
 

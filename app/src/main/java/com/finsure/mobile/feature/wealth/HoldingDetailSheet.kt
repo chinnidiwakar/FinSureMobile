@@ -33,29 +33,40 @@ import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.InvestmentHoldingDto
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InvestmentHoldingSheet(
     holding: InvestmentHoldingDto,
     isMasked: Boolean,
     onDismiss: () -> Unit,
 ) {
+    AdaptiveSheet(onDismissRequest = onDismiss) {
+        InvestmentHoldingContent(
+            holding = holding,
+            isMasked = isMasked,
+            onDismiss = onDismiss,
+            modifier = Modifier.navigationBarsPadding(),
+        )
+    }
+}
+
+@Composable
+fun InvestmentHoldingContent(
+    holding: InvestmentHoldingDto,
+    isMasked: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = FinTheme.colors
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(FinSpacing.sm),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = FinSpacing.xl)
+            .padding(bottom = FinSpacing.xl),
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(FinSpacing.sm),
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = FinSpacing.xl)
-                .padding(bottom = FinSpacing.xl),
-        ) {
             SheetHeader(
                 title = holding.tradingSymbol?.takeIf { it.isNotBlank() } ?: holding.nickname,
                 subtitle = listOfNotNull(
@@ -101,32 +112,41 @@ fun InvestmentHoldingSheet(
             }
             holding.isin?.takeIf { it.isNotBlank() }?.let { DetailRow("ISIN", it) }
             DetailRow("As of", CurrencyFormatter.formatShortDate(holding.balanceAsOf))
-        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountDetailSheet(
     holding: HoldingDto,
     isMasked: Boolean,
     onDismiss: () -> Unit,
 ) {
+    AdaptiveSheet(onDismissRequest = onDismiss) {
+        AccountDetailContent(
+            holding = holding,
+            isMasked = isMasked,
+            onDismiss = onDismiss,
+            modifier = Modifier.navigationBarsPadding(),
+        )
+    }
+}
+
+@Composable
+fun AccountDetailContent(
+    holding: HoldingDto,
+    isMasked: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = FinTheme.colors
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(FinSpacing.sm),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = FinSpacing.xl)
+            .padding(bottom = FinSpacing.xl),
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(FinSpacing.sm),
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = FinSpacing.xl)
-                .padding(bottom = FinSpacing.xl),
-        ) {
             SheetHeader(
                 title = holding.nickname,
                 subtitle = listOfNotNull(holding.institution, holding.displayType.uppercase())
@@ -163,7 +183,6 @@ fun AccountDetailSheet(
                 DetailRow("Invested", CurrencyFormatter.formatInr(it, showDecimals = true))
             }
             holding.currency.takeIf { it != "INR" }?.let { DetailRow("Currency", it) }
-        }
     }
 }
 

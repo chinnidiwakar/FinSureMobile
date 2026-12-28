@@ -48,7 +48,7 @@ The signed APK lands in `app\build\outputs\apk\release\app-release.apk` with nat
 
 Notable behavior:
 
-- **Apple Liquid Glass navigation dock + synced FAB:** Transparent neutral floating dock and circular `+` button on Dashboard/Transactions that shrink cleanly inward while scrolling (no shadow artifacts in Light mode).
+- **Glass HUD navigation + adaptive tablet UI:** One app, two form factors. Phones keep the floating glass dock (equal icon+label tabs, a travelling glass selection pill you can drag across tabs, and a standalone circular `+` button that collapses on scroll). Tablets and unfolded foldables get a floating glass navigation rail (extended with labels on large windows), a two-column dashboard, master-detail Transactions/Wealth/Accounts panes, adaptive sheets that become centered dialogs, and foldable hinge spacing — all driven by the window size class (rotation, split-screen, freeform windows and fold/unfold preserve state).
 - **Offline Demo Mode:** Powered by `DemoModeInterceptor` + `DemoDataStore` — zero network traffic, zero hardcoded server URLs, and a clean one-tap exit back to Login.
 - **MFA Login Guard:** Gracefully detects `mfa_required` responses if TOTP MFA is enabled on your FinOS account (typed DTOs also added for Loans & Retirement).
 - **Zerodha Kite Deep-Link Return:** `Sign in to Kite` passes `client=mobile` and returns straight back to the app via `finsure://connections` (no stuck expired-session states).

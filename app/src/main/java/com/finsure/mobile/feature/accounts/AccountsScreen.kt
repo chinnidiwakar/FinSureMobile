@@ -1,5 +1,6 @@
 package com.finsure.mobile.feature.accounts
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.adaptive.FinPosture
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
+import com.finsure.mobile.core.adaptive.LocalFinHinge
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinAmountText
 import com.finsure.mobile.core.designsystem.FinBodyLarge
@@ -75,6 +80,10 @@ fun AccountsScreen(
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val adaptive = LocalFinAdaptive.current
+    val hinge = LocalFinHinge.current
+    val tabletopHinge = hinge.isSeparating && hinge.posture == FinPosture.Tabletop
+    val isMasterDetail = adaptive.masterDetail && !tabletopHinge
 
     var showForm by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -87,6 +96,10 @@ fun AccountsScreen(
     val balanceHolding = state.find(balanceId)
     val deleting = state.find(deleteId)
 
+    BackHandler(enabled = isMasterDetail && selectedId != null) {
+        selectedId = null
+    }
+
     RefreshOnResume { viewModel.refresh() }
 
     TactilePullToRefreshBox(
@@ -95,17 +108,35 @@ fun AccountsScreen(
         modifier = Modifier.background(colors.bgCanvas),
     ) {
         Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    start = FinSpacing.lg,
-                    end = FinSpacing.lg,
-                    top = FinSpacing.lg,
-                    bottom = 48.dp,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(
+                    if (isMasterDetail && hinge.isSeparating && hinge.isVertical && hinge.widthDp > 0) {
+                        hinge.widthDp.dp
+                    } else {
+                        0.dp
+                    },
                 ),
-                verticalArrangement = Arrangement.spacedBy(FinSpacing.md),
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp),
+                    .widthIn(max = adaptive.contentMaxWidth),
+            ) {
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = adaptive.screenPadding,
+                    end = if (isMasterDetail) 8.dp else adaptive.screenPadding,
+                    top = adaptive.screenPadding.coerceAtMost(24.dp),
+                    bottom = adaptive.bottomContentPadding,
+                ),
+                verticalArrangement = Arrangement.spacedBy(FinSpacing.md),
+                modifier = if (isMasterDetail) {
+                    Modifier
+                        .weight(0.44f)
+                        .fillMaxHeight()
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .widthIn(max = adaptive.contentMaxWidth)
+                },
             ) {
                 item {
                     FinScreenHeader(
@@ -200,6 +231,65 @@ fun AccountsScreen(
                     }
                 }
             }
+            if (isMasterDetail) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.56f)
+                        .fillMaxHeight()
+                        .padding(top = 16.dp, end = adaptive.screenPadding, bottom = 16.dp, start = 8.dp),
+                ) {
+                    BentoCard(cornerRadius = 26.dp, modifier = Modifier.fillMaxSize()) {
+                        if (selected != null) {
+                            HoldingActionsContent(
+                                holding = selected,
+                                isMasked = isMasked,
+                                isBusy = state.isSaving,
+                                onDismiss = { selectedId = null },
+                                onEdit = {
+                                    editingId = selected.id
+                                    selectedId = null
+                                    viewModel.clearActionError()
+                                    showForm = true
+                                },
+                                onUpdateBalance = {
+                                    balanceId = selected.id
+                                    selectedId = null
+                                    viewModel.clearActionError()
+                                },
+                                onAutoValue = {
+                                    viewModel.autoValue(selected.id) {
+                                        haptics.success()
+                                        selectedId = null
+                                    }
+                                },
+                                onToggleActive = {
+                                    haptics.toggle(!selected.isActive)
+                                    viewModel.setActive(selected.id, !selected.isActive)
+                                    selectedId = null
+                                },
+                                onDelete = {
+                                    haptics.warning()
+                                    deleteId = selected.id
+                                    selectedId = null
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                            ) {
+                                FinEmptyState(
+                                    icon = Icons.Rounded.Inbox,
+                                    title = "Select a holding",
+                                    body = "Choose an account or holding to update its balance, edit details or manage it.",
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            }
         }
     }
 
@@ -232,7 +322,7 @@ fun AccountsScreen(
         )
     }
 
-    if (selected != null) {
+    if (selected != null && !isMasterDetail) {
         HoldingActionsSheet(
             holding = selected,
             isMasked = isMasked,

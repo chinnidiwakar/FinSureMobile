@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.finsure.mobile.core.adaptive.FinAdaptiveLayout
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinAmountText
 import com.finsure.mobile.core.designsystem.FinBodyLarge
@@ -77,6 +79,7 @@ import com.finsure.mobile.data.model.BillDto
 import com.finsure.mobile.data.model.BillsSummaryDto
 import com.finsure.mobile.data.model.RecurringSeriesDto
 import java.time.LocalDate
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
 private data class BillCategoryOption(val value: String, val label: String)
 
@@ -101,6 +104,7 @@ fun BillsScreen(
     val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
+    val adaptive = LocalFinAdaptive.current
     var showAddBill by rememberSaveable { mutableStateOf(false) }
     var showSettled by rememberSaveable { mutableStateOf(false) }
 
@@ -112,17 +116,39 @@ fun BillsScreen(
         modifier = Modifier.background(colors.bgCanvas),
     ) {
         Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
+            if (adaptive.useTabletShell) {
+                BillsTabletContent(
+                    state = state,
+                    isMasked = isMasked,
+                    adaptive = adaptive,
+                    userName = userName,
+                    showSettled = showSettled,
+                    onToggleSettled = { showSettled = !showSettled },
+                    onOpenSettings = onOpenSettings,
+                    onAddBill = { showAddBill = true },
+                    onRetry = { viewModel.refresh() },
+                    onDismissError = viewModel::clearActionError,
+                    onStatus = { id, status ->
+                        if (status == "paid") haptics.transactionConfirmed() else haptics.mediumTap()
+                        viewModel.setStatus(id, status)
+                    },
+                    onRecurringVerdict = { id, verdict ->
+                        if (verdict == "confirmed") haptics.success() else haptics.mediumTap()
+                        viewModel.setRecurringStatus(id, verdict)
+                    },
+                )
+            } else {
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = FinSpacing.lg,
-                    end = FinSpacing.lg,
-                    top = FinSpacing.lg,
-                    bottom = 112.dp,
+                    start = adaptive.screenPadding,
+                    end = adaptive.screenPadding,
+                    top = FinSpacing.md,
+                    bottom = adaptive.bottomContentPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(FinSpacing.lg),
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 600.dp),
+                    .widthIn(max = adaptive.contentMaxWidth),
             ) {
                 item {
                     FinScreenHeader(
@@ -264,7 +290,7 @@ fun BillsScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
-                                        text = if (showSettled) "Hide" else "${state.settledBills.size} bills",
+                                        text = if (showSettled) "Hide" else "${state.settledBills.size} bill${if (state.settledBills.size == 1) "" else "s"}",
                                         style = FinLabelSmall,
                                         color = colors.textMuted,
                                     )
@@ -291,6 +317,7 @@ fun BillsScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -304,6 +331,238 @@ fun BillsScreen(
                 showAddBill = false
             },
         )
+    }
+}
+
+@Composable
+private fun BillsTabletContent(
+    state: BillsUiState,
+    isMasked: Boolean,
+    adaptive: FinAdaptiveLayout,
+    userName: String,
+    showSettled: Boolean,
+    onToggleSettled: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onAddBill: () -> Unit,
+    onRetry: () -> Unit,
+    onDismissError: () -> Unit,
+    onStatus: (String, String) -> Unit,
+    onRecurringVerdict: (String, String) -> Unit,
+) {
+    val colors = FinTheme.colors
+    Column(
+        verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = adaptive.screenPadding, vertical = adaptive.screenPadding.coerceAtMost(24.dp)),
+    ) {
+        FinScreenHeader(
+            title = "Bills & Recurring",
+            subtitle = "Never miss a due date",
+            userName = userName,
+            onOpenSettings = onOpenSettings,
+            trailing = {
+                TextButton(onClick = onAddBill) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add", style = FinLabelSmall, color = colors.brandPrimary)
+                }
+            },
+        )
+
+        if (state.errorMessage != null) {
+            FinErrorState(message = state.errorMessage!!, onRetry = onRetry)
+        }
+        if (state.actionError != null) {
+            ActionBanner(message = state.actionError!!, onDismiss = onDismissError)
+        }
+
+        if (state.isInitialLoading) {
+            FinSectionSkeleton(height = 90.dp)
+            FinSectionSkeleton(height = 90.dp)
+        } else {
+            val summary = state.summary
+            if (summary != null) {
+                BillsSummaryStrip(
+                    summary = summary,
+                    openTotal = (state.overdueBills + state.dueSoonBills + state.upcomingBills)
+                        .sumOf { it.amountDue },
+                    isMasked = isMasked,
+                )
+            }
+
+            if (state.openBills.isEmpty() && state.errorMessage == null) {
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    FinEmptyState(
+                        icon = Icons.Rounded.Check,
+                        title = "You're all caught up",
+                        body = "No open bills right now. New statements and reminders will show up here.",
+                    )
+                }
+            } else if (adaptive.isExpandedPlus) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (state.overdueBills.isNotEmpty()) {
+                            BillSection(
+                                title = "OVERDUE",
+                                accent = colors.loss,
+                                bills = state.overdueBills,
+                                isMasked = isMasked,
+                                pendingIds = state.pendingIds,
+                                onStatus = onStatus,
+                            )
+                        }
+                        if (state.dueSoonBills.isNotEmpty()) {
+                            BillSection(
+                                title = "DUE SOON",
+                                accent = colors.warning,
+                                bills = state.dueSoonBills,
+                                isMasked = isMasked,
+                                pendingIds = state.pendingIds,
+                                onStatus = onStatus,
+                            )
+                        }
+                        if (state.upcomingBills.isNotEmpty()) {
+                            BillSection(
+                                title = "UPCOMING",
+                                accent = colors.textSecondary,
+                                bills = state.upcomingBills,
+                                isMasked = isMasked,
+                                pendingIds = state.pendingIds,
+                                onStatus = onStatus,
+                            )
+                        }
+                    }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        if (state.recurring.active.isNotEmpty() || state.recurring.candidates.isNotEmpty()) {
+                            RecurringCard(
+                                active = state.recurring.active,
+                                candidates = state.recurring.candidates,
+                                isMasked = isMasked,
+                                pendingIds = state.pendingIds,
+                                onVerdict = onRecurringVerdict,
+                            )
+                        }
+                        if (state.settledBills.isNotEmpty()) {
+                            SettledBillsCard(
+                                bills = state.settledBills,
+                                isMasked = isMasked,
+                                pendingIds = state.pendingIds,
+                                expanded = showSettled,
+                                onToggle = onToggleSettled,
+                                onUndo = { bill -> onStatus(bill.id, "open") },
+                            )
+                        }
+                    }
+                }
+            } else {
+                if (state.overdueBills.isNotEmpty()) {
+                    BillSection(
+                        title = "OVERDUE",
+                        accent = colors.loss,
+                        bills = state.overdueBills,
+                        isMasked = isMasked,
+                        pendingIds = state.pendingIds,
+                        onStatus = onStatus,
+                    )
+                }
+                if (state.dueSoonBills.isNotEmpty()) {
+                    BillSection(
+                        title = "DUE SOON",
+                        accent = colors.warning,
+                        bills = state.dueSoonBills,
+                        isMasked = isMasked,
+                        pendingIds = state.pendingIds,
+                        onStatus = onStatus,
+                    )
+                }
+                if (state.upcomingBills.isNotEmpty()) {
+                    BillSection(
+                        title = "UPCOMING",
+                        accent = colors.textSecondary,
+                        bills = state.upcomingBills,
+                        isMasked = isMasked,
+                        pendingIds = state.pendingIds,
+                        onStatus = onStatus,
+                    )
+                }
+                if (state.recurring.active.isNotEmpty() || state.recurring.candidates.isNotEmpty()) {
+                    RecurringCard(
+                        active = state.recurring.active,
+                        candidates = state.recurring.candidates,
+                        isMasked = isMasked,
+                        pendingIds = state.pendingIds,
+                        onVerdict = onRecurringVerdict,
+                    )
+                }
+                if (state.settledBills.isNotEmpty()) {
+                    SettledBillsCard(
+                        bills = state.settledBills,
+                        isMasked = isMasked,
+                        pendingIds = state.pendingIds,
+                        expanded = showSettled,
+                        onToggle = onToggleSettled,
+                        onUndo = { bill -> onStatus(bill.id, "open") },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettledBillsCard(
+    bills: List<BillDto>,
+    isMasked: Boolean,
+    pendingIds: Set<String>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onUndo: (BillDto) -> Unit,
+) {
+    val colors = FinTheme.colors
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle),
+        ) {
+            Text(
+                text = "SETTLED",
+                style = FinLabelSmall,
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (expanded) "Hide" else "${bills.size} bill${if (bills.size == 1) "" else "s"}",
+                style = FinLabelSmall,
+                color = colors.textMuted,
+            )
+        }
+        if (expanded) {
+            Spacer(modifier = Modifier.height(FinSpacing.sm))
+            bills.forEachIndexed { index, bill ->
+                SettledBillRow(
+                    bill = bill,
+                    isMasked = isMasked,
+                    pending = bill.id in pendingIds,
+                    onUndo = { onUndo(bill) },
+                )
+                if (index < bills.lastIndex) {
+                    HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
+                }
+            }
+        }
     }
 }
 
@@ -662,10 +921,8 @@ private fun AddBillSheet(
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    ModalBottomSheet(
+    AdaptiveSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(FinSpacing.md),

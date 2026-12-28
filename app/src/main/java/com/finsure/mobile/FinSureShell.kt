@@ -10,7 +10,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
@@ -50,7 +53,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.finsure.mobile.core.adaptive.LocalFinAdaptive
 import com.finsure.mobile.core.designsystem.FinMotion
+import com.finsure.mobile.core.designsystem.FinNavRail
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FloatingBottomNav
 import com.finsure.mobile.core.designsystem.FloatingNavItem
@@ -113,10 +118,13 @@ fun FinSureShell(
     val colors = FinTheme.colors
     val reducedMotion = LocalReducedMotion.current
     val sound = LocalSoundEngine.current
+    val adaptive = LocalFinAdaptive.current
+    val useTabletShell = adaptive.useTabletShell
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val selectedIndex = Routes.tabRoutes.indexOf(currentRoute).takeIf { it >= 0 } ?: 2
+    val tabIndex = Routes.tabRoutes.indexOf(currentRoute)
+    val selectedIndex = tabIndex.takeIf { it >= 0 } ?: 2
 
     val scope = rememberCoroutineScope()
     var isNavCompact by remember { mutableStateOf(false) }
@@ -158,6 +166,14 @@ fun FinSureShell(
     val openSettings: () -> Unit = {
         navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
     }
+    val selectTab: (Int) -> Unit = { index ->
+        val route = Routes.tabRoutes.getOrNull(index)
+        if (route != null && route != currentRoute) {
+            sound.navTick()
+            navigateToRoute(route)
+        }
+    }
+    val showQuickAddAction = currentRoute == Routes.DASHBOARD || currentRoute == Routes.TRANSACTIONS
 
     Box(
         modifier = Modifier
@@ -166,6 +182,30 @@ fun FinSureShell(
             .statusBarsPadding()
             .nestedScroll(navScrollConnection),
     ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+        if (useTabletShell) {
+            FinNavRail(
+                items = BENTO_NAV_ITEMS,
+                selectedIndex = tabIndex,
+                onSelect = selectTab,
+                userName = userName,
+                onOpenSettings = openSettings,
+                showFab = showQuickAddAction,
+                onFabClick = {
+                    quickAddViewModel.clearError()
+                    showQuickAdd = true
+                },
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .navigationBarsPadding(),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .then(if (useTabletShell) Modifier.navigationBarsPadding() else Modifier),
+        ) {
         NavHost(
             navController = navController,
             startDestination = Routes.DASHBOARD,
@@ -280,15 +320,16 @@ fun FinSureShell(
                 InviteCodesScreen(onBack = { navController.popBackStack() })
             }
         }
+        }
+        }
 
-        if (currentRoute in Routes.tabRoutes) {
-            val showFab = currentRoute == Routes.DASHBOARD || currentRoute == Routes.TRANSACTIONS
+        if (!useTabletShell && currentRoute in Routes.tabRoutes) {
             FloatingBottomNav(
                 items = BENTO_NAV_ITEMS,
                 selectedIndex = selectedIndex,
                 isCompact = isNavCompact,
                 hazeState = hazeState,
-                showFab = showFab,
+                showFab = showQuickAddAction,
                 onFabClick = {
                     quickAddViewModel.clearError()
                     showQuickAdd = true
@@ -297,13 +338,7 @@ fun FinSureShell(
                     navSettleJob?.cancel()
                     isNavCompact = false
                 },
-                onSelect = { index ->
-                    val route = Routes.tabRoutes.getOrNull(index) ?: return@FloatingBottomNav
-                    if (route != currentRoute) {
-                        sound.navTick()
-                        navigateToRoute(route)
-                    }
-                },
+                onSelect = selectTab,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }

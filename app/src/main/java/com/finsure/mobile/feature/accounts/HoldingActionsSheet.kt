@@ -41,8 +41,8 @@ import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
+import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HoldingActionsSheet(
     holding: HoldingDto,
@@ -55,23 +55,46 @@ fun HoldingActionsSheet(
     onToggleActive: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    AdaptiveSheet(onDismissRequest = onDismiss) {
+        HoldingActionsContent(
+            holding = holding,
+            isMasked = isMasked,
+            isBusy = isBusy,
+            onDismiss = onDismiss,
+            onEdit = onEdit,
+            onUpdateBalance = onUpdateBalance,
+            onAutoValue = onAutoValue,
+            onToggleActive = onToggleActive,
+            onDelete = onDelete,
+            modifier = Modifier.navigationBarsPadding(),
+        )
+    }
+}
+
+@Composable
+fun HoldingActionsContent(
+    holding: HoldingDto,
+    isMasked: Boolean,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onUpdateBalance: () -> Unit,
+    onAutoValue: () -> Unit,
+    onToggleActive: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = FinTheme.colors
     val isGold = holding.holdingType == "gold" && holding.quantityGrams != null
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfacePrimary,
-        contentColor = colors.textPrimary,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(FinSpacing.sm),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = FinSpacing.xl)
+            .padding(bottom = FinSpacing.xl),
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(FinSpacing.sm),
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = FinSpacing.xl)
-                .padding(bottom = FinSpacing.xl),
-        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(holding.nickname, style = FinTitleMedium, color = colors.textPrimary)
@@ -151,7 +174,6 @@ fun HoldingActionsSheet(
                 enabled = !isBusy,
                 onClick = onDelete,
             )
-        }
     }
 }
 
