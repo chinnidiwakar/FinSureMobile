@@ -20,6 +20,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+internal fun allocateRetryJobId(baseId: Int, maxSlots: Int, pendingIds: Set<Int>): Int? =
+    (baseId until baseId + maxSlots).firstOrNull { it !in pendingIds }
+
+internal fun reportRetrySchedulingFailure(scheduled: Boolean, logError: (String) -> Unit) {
+    if (!scheduled) logError("SMS retry could not be queued")
+}
+
 /**
  * Retries forwarding a single bank SMS using Android's built-in JobScheduler
  * with exponential backoff whenever the device is offline or the server returns 5xx.
@@ -89,24 +96,31 @@ class SmsForwardJobService : JobService() {
         private const val KEY_BODY = "body"
         private const val KEY_TIMESTAMP = "timestamp"
         private const val BASE_JOB_ID = 5200
-        private const val MAX_SLOTS = 200
+        private const val MAX_SLOTS = 99
 
-        fun enqueue(context: Context, sender: String, body: String, timestampMillis: Long) {
-            val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+        @Synchronized
+        fun enqueue(context: Context, sender: String, body: String, timestampMillis: Long): Boolean {
+            val scheduler = context.getSystemService(JOB_SCHEDULER_SERVICE) as JobScheduler
+            val pendingIds = scheduler.allPendingJobs.mapTo(mutableSetOf()) { it.id }
+            val jobId = allocateRetryJobId(BASE_JOB_ID, MAX_SLOTS, pendingIds) ?: run {
+                Log.e(TAG, "SMS retry queue is full; unable to schedule another retry")
+                return false
+            }
             val component = ComponentName(context, SmsForwardJobService::class.java)
             val extras = PersistableBundle().apply {
                 putString(KEY_SENDER, sender)
                 putString(KEY_BODY, body)
                 putLong(KEY_TIMESTAMP, timestampMillis)
             }
-            val slot = ((sender.hashCode() xor timestampMillis.toInt()) and 0x7fffffff) % MAX_SLOTS
-            val info = JobInfo.Builder(BASE_JOB_ID + slot, component)
+            val info = JobInfo.Builder(jobId, component)
                 .setExtras(extras)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
                 .setPersisted(false)
                 .build()
-            scheduler.schedule(info)
+            val result = scheduler.schedule(info)
+            if (result != JobScheduler.RESULT_SUCCESS) Log.e(TAG, "Android rejected SMS retry job ($result)")
+            return result == JobScheduler.RESULT_SUCCESS
         }
     }
 }

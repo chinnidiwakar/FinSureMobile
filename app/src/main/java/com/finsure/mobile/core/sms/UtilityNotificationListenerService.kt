@@ -82,13 +82,14 @@ class UtilityNotificationListenerService : NotificationListenerService() {
                     )
                 }
                 if (result == null) {
-                    Log.w(TAG, "Utility notification forward timed out — queueing retry")
-                    SmsForwardJobService.enqueue(
-                        applicationContext,
-                        UtilityBillNotification.SENDER,
-                        body,
-                        timestampMillis,
-                    )
+                    reportRetrySchedulingFailure(
+                        SmsForwardJobService.enqueue(
+                            applicationContext,
+                            UtilityBillNotification.SENDER,
+                            body,
+                            timestampMillis,
+                        ),
+                    ) { Log.e(TAG, it) }
                 } else result.fold(
                     onSuccess = {
                         Log.d(TAG, "Forwarded utility bill notification")
@@ -103,13 +104,14 @@ class UtilityNotificationListenerService : NotificationListenerService() {
                             }
                             apiErr is ApiError.Network ||
                                 (apiErr is ApiError.Http && apiErr.code >= 500) -> {
-                                Log.w(TAG, "Transient failure forwarding utility notification — queueing retry")
-                                SmsForwardJobService.enqueue(
-                                    applicationContext,
-                                    UtilityBillNotification.SENDER,
-                                    body,
-                                    timestampMillis,
-                                )
+                                reportRetrySchedulingFailure(
+                                    SmsForwardJobService.enqueue(
+                                        applicationContext,
+                                        UtilityBillNotification.SENDER,
+                                        body,
+                                        timestampMillis,
+                                    ),
+                                ) { Log.e(TAG, it) }
                             }
                             else -> {
                                 Log.w(TAG, "Failed forwarding utility notification: ${err.message}")

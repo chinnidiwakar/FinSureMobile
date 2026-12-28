@@ -73,8 +73,9 @@ class SmsReceiver : BroadcastReceiver() {
                             repository.ingest(token, sender, body, timestampMillis)
                         }
                         if (result == null) {
-                            Log.w(TAG, "SMS forward timed out inside receiver — queueing retry")
-                            SmsForwardJobService.enqueue(context, sender, body, timestampMillis)
+                            reportRetrySchedulingFailure(
+                                SmsForwardJobService.enqueue(context, sender, body, timestampMillis),
+                            ) { Log.e(TAG, it) }
                         } else result.fold(
                             onSuccess = {
                                 Log.d(TAG, "Forwarded incoming SMS (${parts.size} part(s))")
@@ -89,8 +90,9 @@ class SmsReceiver : BroadcastReceiver() {
                                     }
                                     apiErr is ApiError.Network ||
                                         (apiErr is ApiError.Http && apiErr.code >= 500) -> {
-                                        Log.w(TAG, "Transient failure forwarding SMS — queueing retry")
-                                        SmsForwardJobService.enqueue(context, sender, body, timestampMillis)
+                                        reportRetrySchedulingFailure(
+                                            SmsForwardJobService.enqueue(context, sender, body, timestampMillis),
+                                        ) { Log.e(TAG, it) }
                                     }
                                     else -> {
                                         Log.w(TAG, "Failed forwarding SMS: ${err.message}")

@@ -50,13 +50,8 @@ class SecureCredentialStore @Inject constructor(
         try {
             createEncryptedPrefs()
         } catch (e: Exception) {
-            Log.e("SecureCredentialStore", "Keystore init failed (${e.javaClass.simpleName}); resetting store")
-            runCatching {
-                context.deleteSharedPreferences(PREFS_NAME)
-                createEncryptedPrefs()
-            }.onFailure { err ->
-                Log.e("SecureCredentialStore", "Keystore recovery failed (${err.javaClass.simpleName})")
-            }.getOrNull()
+            Log.e("SecureCredentialStore", "Keystore init failed (${e.javaClass.simpleName}); preserving stored credentials")
+            null
         }
     }
 
