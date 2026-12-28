@@ -55,7 +55,7 @@ class AccountsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AccountsUiState())
     val uiState: StateFlow<AccountsUiState> = _uiState.asStateFlow()
 
-    val isPrivacyMasked = preferences.isPrivacyMaskedFlow
+    val isPrivacyMasked = preferences.isPrivacyMaskedState
 
     init {
         refresh(initial = true)

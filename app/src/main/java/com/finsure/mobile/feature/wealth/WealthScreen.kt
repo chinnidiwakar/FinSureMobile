@@ -79,7 +79,7 @@ fun WealthScreen(
     viewModel: WealthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
+    val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
     val adaptive = LocalFinAdaptive.current
     val hinge = LocalFinHinge.current

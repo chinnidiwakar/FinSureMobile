@@ -13,6 +13,7 @@ import com.finsure.mobile.data.model.RecurringListDto
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,6 +43,7 @@ class DashboardRepository @Inject constructor(
     private val prefs: SessionPreferences,
 ) {
     val isPrivacyMaskedFlow: Flow<Boolean> = prefs.isPrivacyMaskedFlow
+    val isPrivacyMaskedState: StateFlow<Boolean> = prefs.isPrivacyMaskedState
 
     suspend fun setPrivacyMasked(masked: Boolean) {
         prefs.setPrivacyMasked(masked)

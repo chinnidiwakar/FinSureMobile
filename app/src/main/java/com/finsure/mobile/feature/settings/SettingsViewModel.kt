@@ -76,11 +76,7 @@ class SettingsViewModel @Inject constructor(
         initialValue = ThemeMode.SYSTEM,
     )
 
-    val isPrivacyMasked: StateFlow<Boolean> = preferences.isPrivacyMaskedFlow.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = false,
-    )
+    val isPrivacyMasked: StateFlow<Boolean> = preferences.isPrivacyMaskedState
 
     val isScreenPrivacy: StateFlow<Boolean> = preferences.isScreenPrivacyFlow.stateIn(
         scope = viewModelScope,
@@ -151,7 +147,7 @@ class SettingsViewModel @Inject constructor(
                         hasDob = secrets.getOrNull()?.hasDob ?: it.hasDob,
                         providers = connections.getOrNull()?.providers ?: it.providers,
                         connectors = if (loadedConnectors.isNotEmpty()) loadedConnectors else it.connectors,
-                        zerodhaSessionExpired = if (zerodhaNowConnected) false else it.zerodhaSessionExpired,
+                        zerodhaSessionExpired = !zerodhaNowConnected && it.zerodhaSessionExpired,
                         rules = rules.getOrNull() ?: it.rules,
                         standardCategories = standard.getOrNull() ?: it.standardCategories,
                         isLoading = false,
@@ -299,7 +295,7 @@ class SettingsViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             busyId = null,
-                            zerodhaSessionExpired = if (key == "zerodha") false else it.zerodhaSessionExpired,
+                            zerodhaSessionExpired = key != "zerodha" && it.zerodhaSessionExpired,
                             feedbackMessage = "$label synced",
                         )
                     }

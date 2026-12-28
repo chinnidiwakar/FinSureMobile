@@ -96,6 +96,17 @@ class SessionPreferences @Inject constructor(
         prefs[KEY_PRIVACY_MASKED] ?: false
     }
 
+    /**
+     * Eager, app-wide privacy mask. Starts masked (true) until the stored
+     * preference is read, so balances can never flash unblurred on the first
+     * frame of a screen while DataStore is still loading.
+     */
+    val isPrivacyMaskedState: StateFlow<Boolean> = isPrivacyMaskedFlow.stateIn(
+        scope = appScope,
+        started = SharingStarted.Eagerly,
+        initialValue = true,
+    )
+
     val hasSignedInFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_HAS_SIGNED_IN] ?: false
     }

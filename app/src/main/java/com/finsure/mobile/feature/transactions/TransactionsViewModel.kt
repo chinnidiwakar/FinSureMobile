@@ -80,7 +80,7 @@ class TransactionsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(TransactionsUiState())
     val uiState: StateFlow<TransactionsUiState> = _uiState.asStateFlow()
 
-    val isPrivacyMasked = preferences.isPrivacyMaskedFlow
+    val isPrivacyMasked = preferences.isPrivacyMaskedState
 
     private var refreshJob: Job? = null
     private var searchJob: Job? = null

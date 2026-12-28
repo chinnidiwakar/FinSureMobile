@@ -79,7 +79,7 @@ class WealthViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(WealthUiState())
     val uiState: StateFlow<WealthUiState> = _uiState.asStateFlow()
 
-    val isPrivacyMasked = preferences.isPrivacyMaskedFlow
+    val isPrivacyMasked = preferences.isPrivacyMaskedState
 
     init {
         refresh(initial = true)

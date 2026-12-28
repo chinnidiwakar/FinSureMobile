@@ -70,7 +70,7 @@ class SpendViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SpendUiState())
     val uiState: StateFlow<SpendUiState> = _uiState.asStateFlow()
 
-    val isPrivacyMasked = preferences.isPrivacyMaskedFlow
+    val isPrivacyMasked = preferences.isPrivacyMaskedState
 
     init {
         refresh(initial = true)

@@ -59,12 +59,14 @@ class DashboardViewModel @Inject constructor(
     private val dashboardRepository: DashboardRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(DashboardUiState())
+    private val _uiState = MutableStateFlow(
+        DashboardUiState(isPrivacyMasked = dashboardRepository.isPrivacyMaskedState.value),
+    )
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            dashboardRepository.isPrivacyMaskedFlow.collect { masked ->
+            dashboardRepository.isPrivacyMaskedState.collect { masked ->
                 _uiState.update { it.copy(isPrivacyMasked = masked) }
             }
         }
@@ -114,7 +116,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun togglePrivacyMask() {
-        val next = !_uiState.value.isPrivacyMasked
+        val next = !dashboardRepository.isPrivacyMaskedState.value
         viewModelScope.launch {
             dashboardRepository.setPrivacyMasked(next)
         }

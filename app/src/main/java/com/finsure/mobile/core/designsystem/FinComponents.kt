@@ -1,7 +1,9 @@
 package com.finsure.mobile.core.designsystem
 
 import android.os.Build
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -25,7 +27,9 @@ import androidx.compose.material.icons.rounded.ArrowDropUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -53,14 +57,29 @@ fun Modifier.privacyBlur(
     isMasked: Boolean,
     blurRadius: Dp = 10.dp,
 ): Modifier = composed {
-    val animatedRadius by animateDpAsState(
-        targetValue = if (isMasked) blurRadius else 0.dp,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
-        label = "privacyBlur",
-    )
+    // Masking ON takes effect in the same composition frame — never animated in —
+    // so a screen switch cannot expose the real figure even briefly. Only turning
+    // the mask OFF (revealing) animates back to clear.
+    val revealRadius = remember {
+        Animatable(
+            initialValue = if (isMasked) blurRadius else 0.dp,
+            typeConverter = Dp.VectorConverter,
+        )
+    }
+    LaunchedEffect(isMasked) {
+        if (isMasked) {
+            revealRadius.snapTo(blurRadius)
+        } else {
+            revealRadius.animateTo(
+                targetValue = 0.dp,
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+            )
+        }
+    }
+    val radius = if (isMasked) blurRadius else revealRadius.value
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (animatedRadius > 0.2.dp) {
-            this.blur(radius = animatedRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+        if (radius > 0.2.dp) {
+            this.blur(radius = radius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
         } else {
             this
         }
@@ -96,7 +115,7 @@ fun FinAmountText(
 ) {
     val foreign = fxCurrency != null && fxAmount != null
     val settled = fxInrAmount != null
-    val fxText = if (foreign) CurrencyFormatter.formatFx(fxAmount!!, fxCurrency!!) else null
+    val fxText = if (foreign) CurrencyFormatter.formatFx(fxAmount, fxCurrency) else null
     val displayText = when {
         foreign && !settled -> fxText!!
         else -> CurrencyFormatter.formatInr(

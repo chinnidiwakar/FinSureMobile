@@ -55,7 +55,7 @@ class BillsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(BillsUiState())
     val uiState: StateFlow<BillsUiState> = _uiState.asStateFlow()
 
-    val isPrivacyMasked = preferences.isPrivacyMaskedFlow
+    val isPrivacyMasked = preferences.isPrivacyMaskedState
 
     init {
         refresh(initial = true)

@@ -101,7 +101,7 @@ fun BillsScreen(
     viewModel: BillsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle(initialValue = false)
+    val isMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle()
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val adaptive = LocalFinAdaptive.current
