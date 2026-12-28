@@ -34,6 +34,7 @@ import kotlinx.serialization.Contextual
  * @param email
  * @param role
  * @param isActive
+ * @param mfaEnabled
  */
 @Serializable
 
@@ -52,7 +53,10 @@ data class PersonInfo (
     val role: kotlin.String,
 
     @SerialName(value = "is_active")
-    val isActive: kotlin.Boolean
+    val isActive: kotlin.Boolean,
+
+    @SerialName(value = "mfa_enabled")
+    val mfaEnabled: kotlin.Boolean? = false
 
 ) {
 

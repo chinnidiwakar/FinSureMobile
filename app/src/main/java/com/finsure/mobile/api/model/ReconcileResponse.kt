@@ -36,6 +36,7 @@ import kotlinx.serialization.Contextual
  * @param smsRecovered
  * @param smsStillSkipped
  * @param smsErrors
+ * @param errorDetails
  */
 @Serializable
 
@@ -60,7 +61,10 @@ data class ReconcileResponse (
     val smsStillSkipped: kotlin.Int? = 0,
 
     @SerialName(value = "sms_errors")
-    val smsErrors: kotlin.Int? = 0
+    val smsErrors: kotlin.Int? = 0,
+
+    @SerialName(value = "error_details")
+    val errorDetails: kotlin.collections.List<kotlin.String>? = null
 
 ) {
 

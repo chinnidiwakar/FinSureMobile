@@ -30,13 +30,21 @@ import kotlinx.serialization.Contextual
 
 /**
  * @param status
+ * @param kind
+ * @param category
  */
 @Serializable
 
 data class BillPatch (
 
     @SerialName(value = "status")
-    val status: kotlin.String
+    val status: kotlin.String? = null,
+
+    @SerialName(value = "kind")
+    val kind: kotlin.String? = null,
+
+    @SerialName(value = "category")
+    val category: kotlin.String? = null
 
 ) {
 

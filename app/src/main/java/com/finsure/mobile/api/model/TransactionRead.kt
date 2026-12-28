@@ -38,6 +38,9 @@ import kotlinx.serialization.encoding.Encoder
  * @param txnDate
  * @param txnTime
  * @param amount
+ * @param fxCurrency
+ * @param fxAmount
+ * @param fxInrAmount
  * @param txnType
  * @param descriptionRaw
  * @param merchantClean
@@ -69,6 +72,15 @@ data class TransactionRead (
 
     @SerialName(value = "amount")
     val amount: kotlin.String,
+
+    @SerialName(value = "fx_currency")
+    val fxCurrency: kotlin.String?,
+
+    @SerialName(value = "fx_amount")
+    val fxAmount: kotlin.String?,
+
+    @SerialName(value = "fx_inr_amount")
+    val fxInrAmount: kotlin.String?,
 
     @Contextual @SerialName(value = "txn_type")
     val txnType: TxnType,
