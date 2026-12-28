@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.AlertDialog
@@ -623,62 +622,6 @@ fun SettingsScreen(
                                 text = if (allReady) "Active" else "Action",
                                 style = FinLabelSmall,
                                 color = if (allReady) colors.gain else colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(
-                        color = colors.borderSubtle,
-                        modifier = Modifier.padding(vertical = FinSpacing.sm),
-                    )
-
-                    val notificationAccessGranted = remember(batteryRefreshTick) {
-                        Settings.Secure.getString(
-                            context.contentResolver,
-                            "enabled_notification_listeners",
-                        ).orEmpty().split(':').any { it.contains(context.packageName) }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
-                                    )
-                                }
-                            }
-                            .padding(vertical = 4.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Notifications,
-                            contentDescription = null,
-                            tint = if (notificationAccessGranted) colors.gain else colors.textSecondary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Utility bill notifications", style = FinBodyLarge, color = colors.textPrimary)
-                            Text(
-                                text = if (notificationAccessGranted) {
-                                    "Notification access: allowed · APEPDCL bill alerts"
-                                } else {
-                                    "Tap to allow reading APEPDCL bill notifications"
-                                },
-                                style = FinBodyMedium,
-                                color = colors.textSecondary,
-                            )
-                        }
-                        Surface(
-                            color = if (notificationAccessGranted) colors.gainSubtle else colors.bgCanvas,
-                            shape = RoundedCornerShape(999.dp),
-                        ) {
-                            Text(
-                                text = if (notificationAccessGranted) "Active" else "Action",
-                                style = FinLabelSmall,
-                                color = if (notificationAccessGranted) colors.gain else colors.textSecondary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
