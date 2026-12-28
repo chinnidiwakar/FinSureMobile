@@ -29,3 +29,6 @@ Thumbs.db
 keystore.properties
 FinSureMobileKeyStore
 app/release/
+
+# Local Claude Code agent config/session data
+.claude/

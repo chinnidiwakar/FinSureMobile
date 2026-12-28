@@ -73,10 +73,7 @@ class AndroidHapticEngine(
     private fun scale(base: Float): Float = (base * intensity.scale).coerceIn(0.15f, 1.0f)
 
     private fun playComposition(vararg steps: Pair<Int, Pair<Float, Int>>): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !hasVibrator || vibrator == null) {
-            return false
-        }
-        return runCatching {
+        return !(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !hasVibrator || vibrator == null) && runCatching {
             val builder = VibrationEffect.startComposition()
             steps.forEach { (primitive, ampAndDelay) ->
                 builder.addPrimitive(primitive, scale(ampAndDelay.first), ampAndDelay.second)
@@ -87,8 +84,7 @@ class AndroidHapticEngine(
     }
 
     private fun playWaveform(timings: LongArray, amplitudes: IntArray): Boolean {
-        if (!hasVibrator || vibrator == null) return false
-        return runCatching {
+        return !(!hasVibrator || vibrator == null) && runCatching {
             val scaledAmps = amplitudes.map { amp ->
                 if (amp == 0) 0 else (amp * intensity.scale).toInt().coerceIn(20, 255)
             }.toIntArray()
