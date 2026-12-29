@@ -60,11 +60,15 @@ fun UpdateBalanceSheet(
     onAutoValue: () -> Unit,
 ) {
     val colors = FinTheme.colors
-    var value by remember(holding.id) {
+    var value by remember(holding.id, isPrivacyMasked) {
         mutableStateOf(
-            holding.currentBalance?.let { BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
-                ?: holding.principalAmount?.let { BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
-                ?: "",
+            if (isPrivacyMasked) {
+                ""
+            } else {
+                holding.currentBalance?.let { BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
+                    ?: holding.principalAmount?.let { BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
+                    ?: ""
+            },
         )
     }
     var asOfDate by remember(holding.id) { mutableStateOf(LocalDate.now().toString()) }
@@ -72,8 +76,9 @@ fun UpdateBalanceSheet(
     var logDifference by remember(holding.id) { mutableStateOf(false) }
 
     // Only a wallet can be reconciled: its balance moves with manual transactions.
-    val difference = if (holding.holdingType == "wallet") {
-        reconcile(holding.currentBalance ?: 0.0, value.trim().toDoubleOrNull() ?: 0.0)
+    val typedValue = value.trim().toDoubleOrNull()
+    val difference = if (holding.holdingType == "wallet" && typedValue != null) {
+        reconcile(holding.currentBalance ?: 0.0, typedValue)
     } else {
         null
     }

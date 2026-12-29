@@ -21,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.designsystem.FinAmountText
@@ -30,6 +32,7 @@ import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FinTitleMedium
+import com.finsure.mobile.core.designsystem.privacyBlur
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.InvestmentHoldingDto
@@ -94,6 +97,7 @@ fun InvestmentHoldingContent(
                             text = CurrencyFormatter.formatPercent(holding.pnlPct ?: 0.0),
                             style = FinTitleMedium,
                             color = if (holding.pnl >= 0.0) colors.gain else colors.loss,
+                            modifier = Modifier.privacyBlur(isMasked),
                         )
                     }
                 }
@@ -102,13 +106,25 @@ fun InvestmentHoldingContent(
             HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
 
             DetailRow("Quantity", formatQty(holding.quantity))
-            DetailRow("Avg price", CurrencyFormatter.formatInr(holding.averagePrice, showDecimals = true))
-            DetailRow("Invested", CurrencyFormatter.formatInr(holding.investedValue, showDecimals = true))
+            DetailRow(
+                "Avg price",
+                CurrencyFormatter.formatInr(holding.averagePrice, showDecimals = true),
+                isMasked = isMasked,
+            )
+            DetailRow(
+                "Invested",
+                CurrencyFormatter.formatInr(holding.investedValue, showDecimals = true),
+                isMasked = isMasked,
+            )
             holding.currentValue?.let {
-                DetailRow("Value", CurrencyFormatter.formatInr(it, showDecimals = true))
+                DetailRow("Value", CurrencyFormatter.formatInr(it, showDecimals = true), isMasked = isMasked)
             }
             holding.pnl?.let {
-                DetailRow("P&L", CurrencyFormatter.formatInr(it, showDecimals = true, showPlusSign = true))
+                DetailRow(
+                    "P&L",
+                    CurrencyFormatter.formatInr(it, showDecimals = true, showPlusSign = true),
+                    isMasked = isMasked,
+                )
             }
             holding.isin?.takeIf { it.isNotBlank() }?.let { DetailRow("ISIN", it) }
             DetailRow("As of", CurrencyFormatter.formatShortDate(holding.balanceAsOf))
@@ -175,12 +191,12 @@ fun AccountDetailContent(
             holding.mask?.let { DetailRow("Account", it) }
             holding.ifscCode?.takeIf { it.isNotBlank() }?.let { DetailRow("IFSC", it) }
             holding.creditLimit?.let {
-                DetailRow("Credit limit", CurrencyFormatter.formatInr(it))
+                DetailRow("Credit limit", CurrencyFormatter.formatInr(it), isMasked = isMasked)
             }
             holding.statementDay?.let { DetailRow("Statement day", "$it") }
             holding.dueDaysAfterStatement?.let { DetailRow("Due after statement", "$it days") }
             holding.investedValue?.let {
-                DetailRow("Invested", CurrencyFormatter.formatInr(it, showDecimals = true))
+                DetailRow("Invested", CurrencyFormatter.formatInr(it, showDecimals = true), isMasked = isMasked)
             }
             holding.currency.takeIf { it != "INR" }?.let { DetailRow("Currency", it) }
     }
@@ -209,12 +225,27 @@ private fun SheetHeader(title: String, subtitle: String, onDismiss: () -> Unit) 
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
+private fun DetailRow(label: String, value: String, isMasked: Boolean = false) {
     val colors = FinTheme.colors
     if (value.isBlank()) return
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(label, style = FinBodyMedium, color = colors.textSecondary, modifier = Modifier.width(130.dp))
-        Text(value, style = FinBodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+        Text(
+            value,
+            style = FinBodyMedium,
+            color = colors.textPrimary,
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (isMasked) {
+                        Modifier
+                            .privacyBlur(true)
+                            .clearAndSetSemantics { contentDescription = "Amount hidden" }
+                    } else {
+                        Modifier
+                    }
+                ),
+        )
     }
 }
 

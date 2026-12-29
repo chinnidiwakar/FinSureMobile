@@ -276,6 +276,9 @@ class SessionPreferences @Inject constructor(
     suspend fun clearSession() {
         context.dataStore.edit { prefs ->
             prefs.remove(KEY_COOKIE_HEADER)
+            // SMS ingest token is cleared with the session; don't leave the
+            // auto-forward switch claiming to be ON with no working token.
+            prefs[KEY_AUTO_FORWARD_SMS] = false
         }
     }
 
@@ -285,6 +288,7 @@ class SessionPreferences @Inject constructor(
             prefs.remove(KEY_COOKIE_HEADER)
             prefs[KEY_HAS_SIGNED_IN] = false
             prefs[KEY_ALERTS_INITIALIZED] = false
+            prefs[KEY_AUTO_FORWARD_SMS] = false
             prefs.remove(KEY_SEEN_BILL_IDS)
             prefs.remove(KEY_SEEN_TXN_IDS)
         }

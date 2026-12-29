@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.finsure.mobile.core.designsystem.privacyBlur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -704,6 +705,7 @@ private fun OpenBillRow(
                         text = "min ${CurrencyFormatter.formatInr(minDue)}",
                         style = FinLabelSmall,
                         color = colors.textMuted,
+                        modifier = Modifier.privacyBlur(isMasked),
                     )
                 }
             }

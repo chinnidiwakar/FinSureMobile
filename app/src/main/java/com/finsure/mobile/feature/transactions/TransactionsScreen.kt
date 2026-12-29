@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.finsure.mobile.core.designsystem.privacyBlur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -307,11 +308,13 @@ fun TransactionsScreen(
                                             text = "Keep: ${pair.keep.displayName} (${pair.keep.txnDate}, ${CurrencyFormatter.formatInr(pair.keep.amount)})",
                                             style = FinBodyMedium,
                                             color = colors.textPrimary,
+                                            modifier = Modifier.privacyBlur(isMasked),
                                         )
                                         Text(
                                             text = "Drop: ${pair.drop.displayName} (${pair.drop.txnDate}, ${CurrencyFormatter.formatInr(pair.drop.amount)})",
                                             style = FinBodyMedium,
                                             color = colors.textSecondary,
+                                            modifier = Modifier.privacyBlur(isMasked),
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             TextButton(

@@ -47,6 +47,7 @@ class SmsReceiver : BroadcastReceiver() {
             try {
                 if (!prefs.isAutoForwardSmsFlow.first()) return@launch
                 val token = credentialStore.loadSmsToken() ?: run {
+                    prefs.setAutoForwardSms(false)
                     Log.w(TAG, "No cached SMS ingest key; open Settings to re-enable auto-forward")
                     return@launch
                 }
@@ -87,6 +88,7 @@ class SmsReceiver : BroadcastReceiver() {
                                         (apiErr is ApiError.Http && apiErr.code == 401) -> {
                                         Log.w(TAG, "401 on live SMS forward — clearing stale SMS key")
                                         credentialStore.clearSmsToken()
+                                        prefs.setAutoForwardSms(false)
                                     }
                                     apiErr is ApiError.Network ||
                                         (apiErr is ApiError.Http && apiErr.code >= 500) -> {

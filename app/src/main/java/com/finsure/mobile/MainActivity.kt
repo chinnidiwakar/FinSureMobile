@@ -139,8 +139,7 @@ class MainActivity : FragmentActivity() {
                     is AuthGate.Authenticated -> {
                         val needsBiometric = biometricEnabled &&
                             !DemoSessionState.isDemoActive &&
-                            !appUnlocked &&
-                            BiometricHelper.canAuthenticate(this@MainActivity)
+                            !appUnlocked
                         if (needsBiometric) {
                             BiometricLockGate(
                                 activity = this@MainActivity,
@@ -193,7 +192,13 @@ private fun BiometricLockGate(
         )
     }
 
-    LaunchedEffect(Unit) { triggerPrompt() }
+    LaunchedEffect(Unit) {
+        if (BiometricHelper.canAuthenticate(activity)) {
+            triggerPrompt()
+        } else {
+            errorText = "Device lock is unavailable. Enable a screen lock in system settings or sign out."
+        }
+    }
 
     Box(
         contentAlignment = Alignment.Center,

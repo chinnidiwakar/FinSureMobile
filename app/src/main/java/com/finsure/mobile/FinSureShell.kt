@@ -135,6 +135,15 @@ fun FinSureShell(
     val quickAddSavedVersion by quickAddViewModel.savedVersion.collectAsStateWithLifecycle()
     var showQuickAdd by rememberSaveable { mutableStateOf(false) }
 
+    // This ViewModel is activity-scoped; never carry a previous user's account
+    // list across a sign-out/login or server switch.
+    LaunchedEffect(userEmail, serverUrl) {
+        quickAddViewModel.reset()
+    }
+    LaunchedEffect(showQuickAdd) {
+        if (showQuickAdd) quickAddViewModel.loadAccounts()
+    }
+
     LaunchedEffect(currentRoute) {
         navSettleJob?.cancel()
         isNavCompact = false

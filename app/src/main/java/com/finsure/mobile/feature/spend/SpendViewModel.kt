@@ -9,6 +9,7 @@ import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.repository.PreferencesRepository
 import com.finsure.mobile.data.repository.SpendRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +71,9 @@ class SpendViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SpendUiState())
     val uiState: StateFlow<SpendUiState> = _uiState.asStateFlow()
 
+    private var refreshJob: Job? = null
+    private var drilldownJob: Job? = null
+
     val isPrivacyMasked = preferences.isPrivacyMaskedState
 
     init {
@@ -78,6 +82,7 @@ class SpendViewModel @Inject constructor(
 
     fun refresh(initial: Boolean = false) {
         val monthKey = _uiState.value.monthKey
+        refreshJob?.cancel()
         _uiState.update {
             it.copy(
                 isInitialLoading = initial && it.summary == null,
@@ -85,19 +90,23 @@ class SpendViewModel @Inject constructor(
                 errorMessage = null,
             )
         }
-        viewModelScope.launch {
+        refreshJob = viewModelScope.launch {
             coroutineScope {
                 val summaryD = async { repository.summary(monthKey) }
                 val cashflowD = async { repository.cashflow(monthKey) }
                 val summary = summaryD.await()
                 val cashflow = cashflowD.await()
 
+                // A previous month's response must never overwrite the month the
+                // user is currently viewing.
+                if (_uiState.value.monthKey != monthKey) return@coroutineScope
+
                 summary.fold(
                     onSuccess = { data ->
                         _uiState.update {
                             it.copy(
                                 summary = data,
-                                cashflow = cashflow.getOrNull() ?: it.cashflow,
+                                cashflow = cashflow.getOrNull(),
                                 isInitialLoading = false,
                                 isRefreshing = false,
                                 errorMessage = null,
@@ -118,15 +127,30 @@ class SpendViewModel @Inject constructor(
         }
     }
 
+    private fun switchMonth(next: YearMonth) {
+        refreshJob?.cancel()
+        drilldownJob?.cancel()
+        _uiState.update {
+            it.copy(
+                month = next,
+                summary = null,
+                cashflow = null,
+                drilldown = null,
+                isInitialLoading = true,
+                isRefreshing = false,
+                errorMessage = null,
+            )
+        }
+        refresh(initial = true)
+    }
+
     fun previousMonth() {
-        _uiState.update { it.copy(month = it.month.minusMonths(1), drilldown = null) }
-        refresh()
+        switchMonth(_uiState.value.month.minusMonths(1))
     }
 
     fun nextMonth() {
         if (!_uiState.value.canGoNext) return
-        _uiState.update { it.copy(month = it.month.plusMonths(1), drilldown = null) }
-        refresh()
+        switchMonth(_uiState.value.month.plusMonths(1))
     }
 
     fun setIncomeView(income: Boolean) {
@@ -134,16 +158,19 @@ class SpendViewModel @Inject constructor(
     }
 
     fun openDrilldown(target: DrilldownTarget) {
+        drilldownJob?.cancel()
         _uiState.update { it.copy(drilldown = DrilldownState(target = target)) }
         loadDrilldownPage(page = 1, replace = true)
     }
 
     fun closeDrilldown() {
+        drilldownJob?.cancel()
         _uiState.update { it.copy(drilldown = null) }
     }
 
     fun retryDrilldown() {
         val target = _uiState.value.drilldown?.target ?: return
+        drilldownJob?.cancel()
         _uiState.update { it.copy(drilldown = DrilldownState(target = target)) }
         loadDrilldownPage(page = 1, replace = true)
     }
@@ -167,7 +194,8 @@ class SpendViewModel @Inject constructor(
                 ),
             )
         }
-        viewModelScope.launch {
+        drilldownJob?.cancel()
+        drilldownJob = viewModelScope.launch {
             val result = repository.transactions(
                 month = monthKey,
                 category = (target as? DrilldownTarget.Category)?.name,
@@ -180,6 +208,9 @@ class SpendViewModel @Inject constructor(
                 onSuccess = { data ->
                     _uiState.update { current ->
                         val existing = current.drilldown ?: return@update current
+                        if (current.monthKey != monthKey || existing.target != target) {
+                            return@update current
+                        }
                         val merged = if (replace) data.items else (existing.items + data.items).distinctBy { it.id }
                         current.copy(
                             drilldown = existing.copy(
@@ -196,6 +227,9 @@ class SpendViewModel @Inject constructor(
                 onFailure = { err ->
                     _uiState.update { current ->
                         val existing = current.drilldown ?: return@update current
+                        if (current.monthKey != monthKey || existing.target != target) {
+                            return@update current
+                        }
                         current.copy(
                             drilldown = existing.copy(
                                 isLoading = false,

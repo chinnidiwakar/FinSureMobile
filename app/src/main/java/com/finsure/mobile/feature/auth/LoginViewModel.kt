@@ -55,15 +55,17 @@ class LoginViewModel @Inject constructor(
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     init {
+        // Keep the form's server in sync with the saved preference: this ViewModel
+        // is activity-scoped, so a server switch while signed out must not leave a
+        // stale URL that the next sign-in silently writes back.
         viewModelScope.launch {
-            val savedUrl = authRepository.serverUrlFlow.first()
-            val signedInBefore = authRepository.hasSignedInFlow.first()
-            _uiState.update {
-                it.copy(
-                    serverUrl = savedUrl,
-                    isServerExpanded = !signedInBefore,
-                )
+            authRepository.serverUrlFlow.collect { savedUrl ->
+                _uiState.update { it.copy(serverUrl = savedUrl) }
             }
+        }
+        viewModelScope.launch {
+            val signedInBefore = authRepository.hasSignedInFlow.first()
+            _uiState.update { it.copy(isServerExpanded = !signedInBefore) }
         }
     }
 
@@ -130,6 +132,10 @@ class LoginViewModel @Inject constructor(
                                     isMfaStep = false,
                                     challengeToken = null,
                                     mfaCode = "",
+                                    email = "",
+                                    password = "",
+                                    isPasswordVisible = false,
+                                    errorMessage = null,
                                 )
                             }
                             onSuccess(outcome.person)
@@ -200,6 +206,10 @@ class LoginViewModel @Inject constructor(
                             isMfaStep = false,
                             challengeToken = null,
                             mfaCode = "",
+                            email = "",
+                            password = "",
+                            isPasswordVisible = false,
+                            errorMessage = null,
                         )
                     }
                     onSuccess(person)

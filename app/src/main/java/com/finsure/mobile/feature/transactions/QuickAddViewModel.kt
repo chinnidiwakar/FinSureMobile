@@ -42,6 +42,10 @@ class QuickAddViewModel @Inject constructor(
         loadAccounts()
     }
 
+    fun reset() {
+        _uiState.value = QuickAddUiState()
+    }
+
     fun loadAccounts() {
         viewModelScope.launch {
             holdingsRepository.accounts().fold(

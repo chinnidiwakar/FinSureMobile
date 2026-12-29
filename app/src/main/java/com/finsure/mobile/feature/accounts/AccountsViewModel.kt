@@ -113,16 +113,26 @@ class AccountsViewModel @Inject constructor(
             ).fold(
                 onSuccess = { created ->
                     val balance = form.balanceValue()
-                    if (balance != null) {
-                        repository.addValuation(created.id, balance, LocalDate.now().toString())
+                    val valuation = balance?.let {
+                        repository.addValuation(created.id, it, LocalDate.now().toString())
                     }
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            notice = created.reconciled?.takeIf { count -> count > 0 }?.let { count ->
-                                "Recovered $count transaction${if (count == 1) "" else "s"} that were waiting on this account."
-                            },
-                        )
+                    if (valuation?.isFailure == true) {
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                actionError = "Account created, but its starting balance couldn't be saved: " +
+                                    (valuation.exceptionOrNull()?.userMessage() ?: "Unknown error"),
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                notice = created.reconciled?.takeIf { count -> count > 0 }?.let { count ->
+                                    "Recovered $count transaction${if (count == 1) "" else "s"} that were waiting on this account."
+                                },
+                            )
+                        }
                     }
                     refresh()
                     onSuccess()
