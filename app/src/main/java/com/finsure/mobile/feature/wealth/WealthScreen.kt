@@ -62,7 +62,7 @@ import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.GradientHeroCard
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
-import com.finsure.mobile.core.designsystem.privacyBlur
+import com.finsure.mobile.core.designsystem.privacyMaskText
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.core.util.RefreshOnResume
@@ -412,7 +412,11 @@ private fun NetWorthHero(
                             .clip(RoundedCornerShape(999.dp))
                             .background(colors.heroInk.copy(alpha = 0.10f))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
-                            .privacyBlur(isMasked, blurRadius = 6.dp),
+                            .privacyMaskText(
+                                isMasked,
+                                spokenWhenMasked = "Percentage hidden",
+                                blurRadius = 6.dp,
+                            ),
                     )
                 }
             }
@@ -428,7 +432,11 @@ private fun NetWorthHero(
                     text = "${CurrencyFormatter.formatInr(state.periodDeltaAmount!!, showPlusSign = true)} (${state.timeframe.label})",
                     style = FinBodyMedium,
                     color = colors.heroInk.copy(alpha = 0.72f),
-                    modifier = Modifier.privacyBlur(isMasked, blurRadius = 7.dp),
+                    modifier = Modifier.privacyMaskText(
+                        isMasked,
+                        spokenWhenMasked = "Balance hidden",
+                        blurRadius = 7.dp,
+                    ),
                 )
             }
 
@@ -490,9 +498,13 @@ private fun NetWorthHero(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 MiniFact("DOM", "${points.size}")
-                MiniFact("DOWN", if (bestDay != null && worstDay != null && bestDay > 0) {
-                    "${((worstDay / bestDay - 1.0) * 100).toInt()}%"
-                } else "0%")
+                MiniFact(
+                    label = "DOWN",
+                    value = if (bestDay != null && worstDay != null && bestDay > 0) {
+                        "${((worstDay / bestDay - 1.0) * 100).toInt()}%"
+                    } else "0%",
+                    isMasked = isMasked,
+                )
                 MiniFact("MONTHS", "${state.history.map { it.date.take(7) }.distinct().size}")
             }
 
@@ -566,12 +578,21 @@ private fun LedgerKey(
 }
 
 @Composable
-private fun MiniFact(label: String, value: String) {
+private fun MiniFact(label: String, value: String, isMasked: Boolean = false) {
     val colors = FinTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = FinLabelSmall, color = colors.heroInk.copy(alpha = 0.55f))
         Spacer(modifier = Modifier.width(4.dp))
-        Text(value, style = FinLabelSmall, color = colors.heroInk)
+        Text(
+            value,
+            style = FinLabelSmall,
+            color = colors.heroInk,
+            modifier = if (isMasked) {
+                Modifier.privacyMaskText(true, spokenWhenMasked = "Percentage hidden")
+            } else {
+                Modifier
+            },
+        )
     }
 }
 
@@ -623,7 +644,11 @@ private fun AllocationCard(
                             text = CurrencyFormatter.formatPercent(bucket.pnlPct),
                             style = FinLabelSmall,
                             color = if (bucket.pnlPct >= 0.0) colors.gain else colors.loss,
-                            modifier = Modifier.privacyBlur(isMasked, blurRadius = 6.dp),
+                            modifier = Modifier.privacyMaskText(
+                                isMasked,
+                                spokenWhenMasked = "Percentage hidden",
+                                blurRadius = 6.dp,
+                            ),
                         )
                     }
                 }
@@ -674,7 +699,11 @@ private fun PortfolioCard(
                 },
                 style = FinBodyMedium,
                 color = if (pnl >= 0.0) colors.gain else colors.loss,
-                modifier = Modifier.privacyBlur(isMasked && invested > 0.0, blurRadius = 7.dp),
+                modifier = Modifier.privacyMaskText(
+                    isMasked && invested > 0.0,
+                    spokenWhenMasked = "Balance hidden",
+                    blurRadius = 7.dp,
+                ),
             )
             Spacer(modifier = Modifier.weight(1f))
             if (invested > 0.0) {
@@ -682,7 +711,11 @@ private fun PortfolioCard(
                     text = CurrencyFormatter.formatPercent(pnlPct),
                     style = FinLabelSmall,
                     color = if (pnl >= 0.0) colors.gain else colors.loss,
-                    modifier = Modifier.privacyBlur(isMasked, blurRadius = 6.dp),
+                    modifier = Modifier.privacyMaskText(
+                        isMasked,
+                        spokenWhenMasked = "Percentage hidden",
+                        blurRadius = 6.dp,
+                    ),
                 )
             }
         }
@@ -776,7 +809,11 @@ private fun HoldingsCard(
                                 text = CurrencyFormatter.formatPercent(holding.pnlPct),
                                 style = FinLabelSmall,
                                 color = if (holding.pnlPct >= 0.0) colors.gain else colors.loss,
-                                modifier = Modifier.privacyBlur(isMasked, blurRadius = 6.dp),
+                                modifier = Modifier.privacyMaskText(
+                                    isMasked,
+                                    spokenWhenMasked = "Percentage hidden",
+                                    blurRadius = 6.dp,
+                                ),
                             )
                         }
                     }

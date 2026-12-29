@@ -6,6 +6,8 @@ import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -55,45 +57,47 @@ class SecureCredentialStore @Inject constructor(
         }
     }
 
-    fun save(serverUrl: String, email: String, password: String) {
-        prefs?.edit()
-            ?.putString(KEY_SERVER_URL, serverUrl.trim().trimEnd('/'))
-            ?.putString(KEY_EMAIL, email.trim())
-            ?.putString(KEY_PASSWORD, password)
-            ?.apply()
+    suspend fun save(serverUrl: String, email: String, password: String) =
+        withContext(Dispatchers.IO) {
+            prefs?.edit()
+                ?.putString(KEY_SERVER_URL, serverUrl.trim().trimEnd('/'))
+                ?.putString(KEY_EMAIL, email.trim())
+                ?.putString(KEY_PASSWORD, password)
+                ?.apply()
+        }
+
+    suspend fun load(): StoredCredentials? = withContext(Dispatchers.IO) {
+        val p = prefs ?: return@withContext null
+        val url = p.getString(KEY_SERVER_URL, null) ?: return@withContext null
+        val email = p.getString(KEY_EMAIL, null) ?: return@withContext null
+        val password = p.getString(KEY_PASSWORD, null) ?: return@withContext null
+        if (url.isBlank() || email.isBlank() || password.isBlank()) return@withContext null
+        StoredCredentials(url, email, password)
     }
 
-    fun load(): StoredCredentials? {
-        val p = prefs ?: return null
-        val url = p.getString(KEY_SERVER_URL, null) ?: return null
-        val email = p.getString(KEY_EMAIL, null) ?: return null
-        val password = p.getString(KEY_PASSWORD, null) ?: return null
-        if (url.isBlank() || email.isBlank() || password.isBlank()) return null
-        return StoredCredentials(url, email, password)
-    }
-
-    fun saveSmsToken(token: String) {
+    suspend fun saveSmsToken(token: String) = withContext(Dispatchers.IO) {
         prefs?.edit()?.putString(KEY_SMS_TOKEN, token.trim())?.apply()
     }
 
-    fun loadSmsToken(): String? =
+    suspend fun loadSmsToken(): String? = withContext(Dispatchers.IO) {
         prefs?.getString(KEY_SMS_TOKEN, null)?.takeIf { it.isNotBlank() }
+    }
 
-    fun clearSmsToken() {
+    suspend fun clearSmsToken() = withContext(Dispatchers.IO) {
         prefs?.edit()?.remove(KEY_SMS_TOKEN)?.apply()
     }
 
-    fun saveSmsSenderPatterns(patterns: List<String>) {
+    suspend fun saveSmsSenderPatterns(patterns: List<String>) = withContext(Dispatchers.IO) {
         val cleaned = patterns.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
         prefs?.edit()?.putString(KEY_SMS_SENDERS, cleaned.joinToString("\n"))?.apply()
     }
 
-    fun loadSmsSenderPatterns(): List<String>? {
-        val raw = prefs?.getString(KEY_SMS_SENDERS, null) ?: return null
-        return raw.lineSequence().map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toList()
+    suspend fun loadSmsSenderPatterns(): List<String>? = withContext(Dispatchers.IO) {
+        val raw = prefs?.getString(KEY_SMS_SENDERS, null) ?: return@withContext null
+        raw.lineSequence().map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toList()
     }
 
-    fun clear() {
+    suspend fun clear() = withContext(Dispatchers.IO) {
         prefs?.edit()?.clear()?.apply()
     }
 }

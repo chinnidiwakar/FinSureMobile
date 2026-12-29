@@ -65,6 +65,7 @@ import com.finsure.mobile.core.designsystem.FinSectionSkeleton
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
+import com.finsure.mobile.core.designsystem.privacyMaskText
 import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.RefreshOnResume
@@ -450,6 +451,7 @@ private fun SummaryTiles(summary: SpendSummaryDto, isMasked: Boolean) {
                 secondary = if (summary.prevTotalSpend > 0.0) {
                     CurrencyFormatter.formatPercent(summary.spendDeltaPct) + " vs last month"
                 } else null,
+                secondarySensitive = true,
                 secondaryColor = if (summary.spendDeltaPct > 0) FinTheme.colors.loss else FinTheme.colors.gain,
                 modifier = Modifier.weight(1f),
             )
@@ -462,6 +464,7 @@ private fun SummaryTiles(summary: SpendSummaryDto, isMasked: Boolean) {
                 secondary = if (summary.prevTotalIncome > 0.0) {
                     CurrencyFormatter.formatPercent(summary.incomeDeltaPct) + " vs last month"
                 } else null,
+                secondarySensitive = true,
                 secondaryColor = if (summary.incomeDeltaPct >= 0) FinTheme.colors.gain else FinTheme.colors.loss,
                 modifier = Modifier.weight(1f),
             )
@@ -478,6 +481,8 @@ private fun SummaryTiles(summary: SpendSummaryDto, isMasked: Boolean) {
                 } else {
                     "No income this month"
                 },
+                // "No income this month" is not sensitive; the savings-rate percentage is.
+                secondarySensitive = summary.totalIncome > 0.0,
                 secondaryColor = FinTheme.colors.textSecondary,
                 modifier = Modifier.weight(1f),
             )
@@ -504,6 +509,7 @@ private fun KpiTile(
     secondary: String?,
     secondaryColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
+    secondarySensitive: Boolean = false,
     formatter: ((Double) -> String)? = null,
 ) {
     val colors = FinTheme.colors
@@ -517,7 +523,18 @@ private fun KpiTile(
         }
         if (secondary != null) {
             Spacer(modifier = Modifier.height(4.dp))
-            Text(secondary, style = FinBodyMedium, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                secondary,
+                style = FinBodyMedium,
+                color = secondaryColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (secondarySensitive) {
+                    Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Percentage hidden")
+                } else {
+                    Modifier
+                },
+            )
         }
     }
 }
@@ -605,11 +622,19 @@ private fun CategorySpendRow(
                 )
             }
             Spacer(modifier = Modifier.width(FinSpacing.sm))
-            Text(
-                text = "${category.txnCount} txns · ${category.pct.toInt()}%",
-                style = FinLabelSmall,
-                color = colors.textMuted,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${category.txnCount} txns · ",
+                    style = FinLabelSmall,
+                    color = colors.textMuted,
+                )
+                Text(
+                    text = "${category.pct.toInt()}%",
+                    style = FinLabelSmall,
+                    color = colors.textMuted,
+                    modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Percentage hidden"),
+                )
+            }
         }
     }
 }
@@ -648,7 +673,9 @@ private fun CashflowCard(cashflow: com.finsure.mobile.data.model.CashflowSummary
                     text = String.format(Locale.US, "%.1f%%", item.pct),
                     style = FinLabelSmall,
                     color = colors.textMuted,
-                    modifier = Modifier.padding(end = FinSpacing.sm),
+                    modifier = Modifier
+                        .padding(end = FinSpacing.sm)
+                        .privacyMaskText(isMasked, spokenWhenMasked = "Percentage hidden"),
                 )
                 FinAmountText(
                     amount = item.total,

@@ -1,9 +1,13 @@
 package com.finsure.mobile
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
@@ -21,12 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.widthIn
@@ -51,6 +58,8 @@ import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinSureTheme
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
+import com.finsure.mobile.core.notifications.NotificationPermission
+import com.finsure.mobile.core.notifications.NotificationPermissionPolicy
 import com.finsure.mobile.core.security.BiometricHelper
 import com.finsure.mobile.feature.app.AppViewModel
 import com.finsure.mobile.feature.app.AuthGate
@@ -90,7 +99,16 @@ class MainActivity : FragmentActivity() {
             val hapticIntensity by appViewModel.hapticIntensity.collectAsStateWithLifecycle()
             val soundEnabled by appViewModel.isSoundEnabled.collectAsStateWithLifecycle()
             val serverUrl by appViewModel.serverUrl.collectAsStateWithLifecycle()
+            val notificationsAsked by appViewModel.notificationsAsked.collectAsStateWithLifecycle()
             val isDark = darkPref ?: isSystemInDarkTheme()
+            var notificationPromptDismissed by remember { mutableStateOf(false) }
+            var notificationPermissionTick by remember { mutableStateOf(0) }
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+            ) { granted ->
+                notificationPermissionTick++
+                appViewModel.setAlertsEnabled(granted)
+            }
 
             LaunchedEffect(screenPrivacy) {
                 if (screenPrivacy) {
@@ -169,9 +187,70 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 }
+                NotificationFirstLaunchPrompt(
+                    gate = gate,
+                    notificationsAsked = notificationsAsked,
+                    refreshKey = notificationPermissionTick,
+                    dismissed = notificationPromptDismissed,
+                    onEnable = {
+                        notificationPromptDismissed = true
+                        // Persist before launching so the one-time prompt never reappears.
+                        appViewModel.markNotificationsAsked()
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    },
+                    onNotNow = {
+                        notificationPromptDismissed = true
+                        appViewModel.markNotificationsAsked()
+                        appViewModel.setAlertsEnabled(false)
+                    },
+                )
             }
         }
     }
+}
+
+/**
+ * One-time first authenticated launch prompt for Android 13+ notification permission.
+ * Never shown in demo mode, after an earlier ask, or when permission is already granted.
+ */
+@Composable
+private fun NotificationFirstLaunchPrompt(
+    gate: AuthGate,
+    notificationsAsked: Boolean,
+    refreshKey: Int,
+    dismissed: Boolean,
+    onEnable: () -> Unit,
+    onNotNow: () -> Unit,
+) {
+    if (gate !is AuthGate.Authenticated) return
+    if (DemoSessionState.isDemoActive) return
+    val context = LocalContext.current
+    val runtimeGranted = remember(refreshKey) { NotificationPermission.runtimeGranted(context) }
+    val needsRequest = NotificationPermissionPolicy.needsRuntimeRequest(Build.VERSION.SDK_INT)
+    if (dismissed || notificationsAsked || !needsRequest || runtimeGranted) return
+
+    AlertDialog(
+        onDismissRequest = onNotNow,
+        containerColor = FinTheme.colors.surfacePrimary,
+        title = { Text("Turn on alerts?", style = FinTitleLarge, color = FinTheme.colors.textPrimary) },
+        text = {
+            Text(
+                "Get notified when a new statement, transaction or bill due arrives from your FinOS server. You can change this anytime in Settings.",
+                style = FinBodyMedium,
+                color = FinTheme.colors.textSecondary,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onEnable) {
+                Text("Enable", color = FinTheme.colors.brandPrimary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onNotNow) {
+                Text("Not now", color = FinTheme.colors.textSecondary)
+            }
+        },
+    )
 }
 
 @Composable

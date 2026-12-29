@@ -28,6 +28,8 @@ class PreferencesRepository @Inject constructor(
     val isHapticsEnabledFlow: Flow<Boolean> = prefs.isHapticsEnabledFlow
     val isSoundEnabledFlow: Flow<Boolean> = prefs.isSoundEnabledFlow
     val isAutoForwardSmsFlow: Flow<Boolean> = prefs.isAutoForwardSmsFlow
+    val alertsEnabledFlow: Flow<Boolean> = prefs.alertsEnabledFlow
+    val notificationsAskedFlow: Flow<Boolean> = prefs.notificationsAskedFlow
     val hapticIntensityFlow: Flow<HapticIntensity> = prefs.hapticIntensityFlow.map { raw ->
         HapticIntensity.entries.firstOrNull { it.name == raw } ?: HapticIntensity.BALANCED
     }
@@ -67,4 +69,8 @@ class PreferencesRepository @Inject constructor(
     suspend fun setSoundEnabled(enabled: Boolean) = prefs.setSoundEnabled(enabled)
 
     suspend fun setAutoForwardSms(enabled: Boolean) = prefs.setAutoForwardSms(enabled)
+
+    suspend fun setAlertsEnabled(enabled: Boolean) = prefs.setAlertsEnabled(enabled)
+
+    suspend fun setNotificationsAsked(asked: Boolean) = prefs.setNotificationsAsked(asked)
 }

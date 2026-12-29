@@ -3,6 +3,7 @@ package com.finsure.mobile.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Context
+import android.net.Uri
 import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.network.ApiError
 import com.finsure.mobile.core.network.ApiException
@@ -10,6 +11,7 @@ import com.finsure.mobile.core.network.SecureCredentialStore
 import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.core.sms.SmsIngestClient
 import com.finsure.mobile.core.sms.readRecentInbox
+import com.finsure.mobile.core.util.BackupIo
 import com.finsure.mobile.data.model.ApplyCategorizationResultDto
 import com.finsure.mobile.data.model.CategoryRuleDto
 import com.finsure.mobile.data.model.ConnectorStatusDto
@@ -24,6 +26,7 @@ import com.finsure.mobile.data.repository.SettingsRepository
 import com.finsure.mobile.data.repository.SmsIngestRepository
 import com.finsure.mobile.data.repository.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -65,6 +68,7 @@ class SettingsViewModel @Inject constructor(
     private val smsClient: SmsIngestClient,
     private val credentialStore: SecureCredentialStore,
     private val adminBackupRepository: AdminBackupRepository,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -114,9 +118,25 @@ class SettingsViewModel @Inject constructor(
         initialValue = false,
     )
 
+    val alertsEnabled: StateFlow<Boolean> = preferences.alertsEnabledFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
+    /** Starts true so the first-launch notification prompt never flashes before prefs load. */
+    val notificationsAsked: StateFlow<Boolean> = preferences.notificationsAskedFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
     init {
         refresh()
-        _uiState.update { it.copy(cachedSmsToken = credentialStore.loadSmsToken()) }
+        viewModelScope.launch {
+            val token = credentialStore.loadSmsToken()
+            _uiState.update { it.copy(cachedSmsToken = token) }
+        }
     }
 
     fun refresh() {
@@ -197,6 +217,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setSoundEnabled(enabled: Boolean) {
         viewModelScope.launch { preferences.setSoundEnabled(enabled) }
+    }
+
+    fun setAlertsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAlertsEnabled(enabled) }
+    }
+
+    fun markNotificationsAsked() {
+        viewModelScope.launch { preferences.setNotificationsAsked(true) }
     }
 
     fun changePassword(
@@ -467,6 +495,7 @@ class SettingsViewModel @Inject constructor(
                     feedbackMessage = result.error ?: buildString {
                         append("Sent ${result.forwarded} of ${result.matched} bank SMS")
                         if (result.failed > 0) append(", ${result.failed} failed")
+                        if (result.skipped > 0) append(" (${result.skipped} skipped)")
                     },
                     errorMessage = result.error,
                 )
@@ -523,6 +552,47 @@ class SettingsViewModel @Inject constructor(
             adminBackupRepository.downloadBackupZip().fold(
                 onSuccess = { bytes -> onBytes(bytes) },
                 onFailure = { err -> _uiState.update { it.copy(errorMessage = err.userMessage()) } },
+            )
+        }
+    }
+
+    /** Writes exported backup bytes to a SAF [Uri] entirely off the main thread. */
+    fun saveBackupZipToUri(uri: Uri, bytes: ByteArray) {
+        viewModelScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = appContext.contentResolver.openOutputStream(uri)
+                        ?: error("Couldn't open the selected file for writing.")
+                    out.use { BackupIo.writeAll(it, bytes) }
+                }.exceptionOrNull()
+            }
+            if (error == null) {
+                _uiState.update { it.copy(feedbackMessage = "Backup ZIP saved.", errorMessage = null) }
+            } else {
+                _uiState.update {
+                    it.copy(errorMessage = error.message ?: "Couldn't save the backup ZIP.")
+                }
+            }
+        }
+    }
+
+    /** Reads a selected ZIP [Uri] off the main thread (bounded), then imports it. */
+    fun importBackupZipFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                runCatching {
+                    val input = appContext.contentResolver.openInputStream(uri)
+                        ?: error("Couldn't open the selected backup file.")
+                    input.use { BackupIo.readBytesBounded(it) }
+                }
+            }
+            read.fold(
+                onSuccess = { bytes -> importBackupZip(bytes) },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(errorMessage = err.message ?: "Couldn't read the backup ZIP.")
+                    }
+                },
             )
         }
     }

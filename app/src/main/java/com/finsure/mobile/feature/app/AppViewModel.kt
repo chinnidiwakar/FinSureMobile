@@ -84,6 +84,13 @@ class AppViewModel @Inject constructor(
         initialValue = false,
     )
 
+    /** Starts true so the one-time notification prompt never flashes before prefs load. */
+    val notificationsAsked: StateFlow<Boolean> = preferencesRepository.notificationsAskedFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = true,
+    )
+
     private var isChecking = false
     private var handlingUnauthorized = false
 
@@ -150,6 +157,14 @@ class AppViewModel @Inject constructor(
 
     fun setAmoledTheme(enabled: Boolean) {
         viewModelScope.launch { preferences.setAmoledTheme(enabled) }
+    }
+
+    fun markNotificationsAsked() {
+        viewModelScope.launch { preferencesRepository.setNotificationsAsked(true) }
+    }
+
+    fun setAlertsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setAlertsEnabled(enabled) }
     }
 
     fun goToLogin() {

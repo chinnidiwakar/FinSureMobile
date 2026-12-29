@@ -1,10 +1,9 @@
 package com.finsure.mobile.core.notifications
 
 import android.content.Context
-import com.finsure.mobile.core.network.ApiError
-import com.finsure.mobile.core.network.ApiException
 import com.finsure.mobile.core.network.SecureCredentialStore
 import com.finsure.mobile.core.network.SessionPreferences
+import com.finsure.mobile.core.sms.isAuthFailure
 import com.finsure.mobile.data.repository.BillsRepository
 import com.finsure.mobile.data.repository.HoldingsRepository
 import com.finsure.mobile.data.repository.SmsIngestRepository
@@ -35,25 +34,32 @@ class ActivityAlertChecker @Inject constructor(
         val signedIn = prefs.hasSignedInFlow.first()
         val alertsEnabled = prefs.alertsEnabledFlow.first()
         val autoForwardSms = prefs.isAutoForwardSmsFlow.first()
-        val serverUrl = prefs.currentServerUrl()
+        val serverUrl = prefs.readServerUrl()
         if (!signedIn || serverUrl.isBlank()) return
 
         // Keep cached SMS sender allowlist fresh in the background when live SMS is enabled.
         if (autoForwardSms) {
-            credentialStore.loadSmsToken()?.let { token ->
+            val token = credentialStore.loadSmsToken()
+            if (token == null) {
+                // Token vanished (logout/clear) — don't leave the switch claiming to be ON.
+                prefs.setAutoForwardSms(false)
+            } else {
                 smsIngestRepository.senderPatterns(token).fold(
                     onSuccess = { patterns -> credentialStore.saveSmsSenderPatterns(patterns) },
                     onFailure = { err ->
-                        val apiErr = (err as? ApiException)?.error
-                        if (apiErr == ApiError.Unauthorized || (apiErr is ApiError.Http && apiErr.code == 401)) {
+                        if (isAuthFailure(err)) {
                             credentialStore.clearSmsToken()
+                            prefs.setAutoForwardSms(false)
                         }
+                        // Network / 5xx failures keep the token and preference intact.
                     },
                 )
             }
         }
 
-        if (!alertsEnabled) return
+        // Don't consume or persist alerts while notifications can't actually be posted,
+        // otherwise the baseline/seen IDs would silently swallow them.
+        if (!shouldProcessAlerts(alertsEnabled, FinSureNotifier.canNotify(context))) return
 
         val bills = billsRepository.list().getOrNull() ?: return
         val txns = transactionsRepository.list(page = 1, pageSize = 50).getOrNull()?.items ?: return

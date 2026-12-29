@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import android.util.Log
-import com.finsure.mobile.core.network.ApiError
-import com.finsure.mobile.core.network.ApiException
 import com.finsure.mobile.core.network.SecureCredentialStore
 import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.data.repository.SmsIngestRepository
@@ -47,6 +45,7 @@ class SmsReceiver : BroadcastReceiver() {
             try {
                 if (!prefs.isAutoForwardSmsFlow.first()) return@launch
                 val token = credentialStore.loadSmsToken() ?: run {
+                    credentialStore.clearSmsToken()
                     prefs.setAutoForwardSms(false)
                     Log.w(TAG, "No cached SMS ingest key; open Settings to re-enable auto-forward")
                     return@launch
@@ -78,20 +77,34 @@ class SmsReceiver : BroadcastReceiver() {
                                 SmsForwardJobService.enqueue(context, sender, body, timestampMillis),
                             ) { Log.e(TAG, it) }
                         } else result.fold(
-                            onSuccess = {
-                                Log.d(TAG, "Forwarded incoming SMS (${parts.size} part(s))")
+                            onSuccess = { outcome ->
+                                when (outcome) {
+                                    SmsIngestOutcome.ACCEPTED -> {
+                                        Log.d(TAG, "Forwarded incoming SMS (${parts.size} part(s))")
+                                    }
+                                    SmsIngestOutcome.RETRYABLE -> {
+                                        Log.w(TAG, "Server reported retryable error; queueing SMS from $sender")
+                                        reportRetrySchedulingFailure(
+                                            SmsForwardJobService.enqueue(context, sender, body, timestampMillis),
+                                        ) { Log.e(TAG, it) }
+                                    }
+                                    SmsIngestOutcome.NON_RETRYABLE -> {
+                                        // Visible in SMS Activity so the user can fix accounts & retry manually.
+                                        Log.w(TAG, "FinOS skipped SMS from $sender (non-retryable outcome)")
+                                    }
+                                    SmsIngestOutcome.UNKNOWN -> {
+                                        Log.w(TAG, "Unrecognised FinOS ingest status for SMS from $sender")
+                                    }
+                                }
                             },
                             onFailure = { err ->
-                                val apiErr = (err as? ApiException)?.error
                                 when {
-                                    apiErr == ApiError.Unauthorized ||
-                                        (apiErr is ApiError.Http && apiErr.code == 401) -> {
+                                    isAuthFailure(err) -> {
                                         Log.w(TAG, "401 on live SMS forward — clearing stale SMS key")
                                         credentialStore.clearSmsToken()
                                         prefs.setAutoForwardSms(false)
                                     }
-                                    apiErr is ApiError.Network ||
-                                        (apiErr is ApiError.Http && apiErr.code >= 500) -> {
+                                    isTransientFailure(err) -> {
                                         reportRetrySchedulingFailure(
                                             SmsForwardJobService.enqueue(context, sender, body, timestampMillis),
                                         ) { Log.e(TAG, it) }

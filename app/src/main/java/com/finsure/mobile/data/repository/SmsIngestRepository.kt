@@ -2,7 +2,8 @@ package com.finsure.mobile.data.repository
 
 import com.finsure.mobile.core.network.FinosApiService
 import com.finsure.mobile.core.network.safeApiCall
-import com.finsure.mobile.core.sms.SmsBackfillResult
+import com.finsure.mobile.core.sms.SmsIngestOutcome
+import com.finsure.mobile.core.sms.SmsIngestOutcomeClassifier
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.IngestEventDto
 import com.finsure.mobile.data.model.SmsIngestRequest
@@ -33,7 +34,7 @@ class SmsIngestRepository @Inject constructor(
         sender: String,
         body: String,
         dateMillis: Long,
-    ): Result<Boolean> = safeApiCall {
+    ): Result<SmsIngestOutcome> = safeApiCall {
         val res = api.ingestSms(
             apiKey,
             SmsIngestRequest(
@@ -42,8 +43,7 @@ class SmsIngestRepository @Inject constructor(
                 receivedAt = CurrencyFormatter.formatIngestTimestamp(dateMillis),
             ),
         )
-        // accepted or refused, the post succeeded; duplicates are expected on a backfill
-        res.status != "error"
+        SmsIngestOutcomeClassifier.classify(res.status)
     }
 
     suspend fun activity(channel: String? = "sms", limit: Int = 50): Result<List<IngestEventDto>> =

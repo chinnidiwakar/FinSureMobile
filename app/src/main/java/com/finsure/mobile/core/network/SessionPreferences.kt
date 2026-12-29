@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,6 +42,7 @@ class SessionPreferences @Inject constructor(
         private val KEY_AUTO_FORWARD_SMS = booleanPreferencesKey("auto_forward_sms")
         private val KEY_ALERTS_ENABLED = booleanPreferencesKey("alerts_enabled")
         private val KEY_ALERTS_INITIALIZED = booleanPreferencesKey("alerts_initialized")
+        private val KEY_NOTIFICATIONS_ASKED = booleanPreferencesKey("notifications_asked")
         private val KEY_SEEN_BILL_IDS = stringPreferencesKey("seen_bill_ids")
         private val KEY_SEEN_TXN_IDS = stringPreferencesKey("seen_txn_ids")
         private val KEY_DUE_NOTIFIED_DATE = stringPreferencesKey("due_notified_date")
@@ -64,12 +65,12 @@ class SessionPreferences @Inject constructor(
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
-     * Synchronous cache for the network interceptor. The first access loads from DataStore
-     * on the calling (OkHttp/background) thread; later writes update it immediately so a
-     * login right after changing the server always targets the new host.
+     * Non-blocking cache for the network interceptor. An eager collector warms it as
+     * soon as the app process starts; [saveServerUrl] writes through immediately so a
+     * login right after changing the server always targets the new host. The interceptor
+     * never blocks a request thread waiting on DataStore.
      */
-    @Volatile
-    private var cachedServerUrl: String? = null
+    private val serverUrlCache = ServerUrlCache(DEFAULT_SERVER_URL)
 
     val serverUrlFlow: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[KEY_SERVER_URL]?.takeIf { it.isNotBlank() } ?: DEFAULT_SERVER_URL
@@ -82,14 +83,20 @@ class SessionPreferences @Inject constructor(
         initialValue = DEFAULT_SERVER_URL,
     )
 
-    fun currentServerUrl(): String {
-        cachedServerUrl?.let { return it }
-        synchronized(this) {
-            cachedServerUrl?.let { return it }
-            val loaded = runBlocking { serverUrlFlow.first() }
-            cachedServerUrl = loaded
-            return loaded
+    init {
+        appScope.launch {
+            serverUrlFlow.collect { url -> serverUrlCache.update(url) }
         }
+    }
+
+    /** Last known server URL without suspending or touching disk. */
+    fun serverUrlSnapshot(): String = serverUrlCache.snapshot()
+
+    /** Suspending read that also refreshes the warm cache. */
+    suspend fun readServerUrl(): String {
+        val url = serverUrlFlow.first()
+        serverUrlCache.update(url)
+        return url
     }
 
     val isPrivacyMaskedFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -147,6 +154,11 @@ class SessionPreferences @Inject constructor(
         prefs[KEY_ALERTS_ENABLED] ?: true
     }
 
+    /** Device-level: true once the first-launch notification prompt (or Settings) needed an ask. */
+    val notificationsAskedFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_NOTIFICATIONS_ASKED] ?: false
+    }
+
     suspend fun isAlertsInitialized(): Boolean =
         context.dataStore.data.first()[KEY_ALERTS_INITIALIZED] ?: false
 
@@ -185,13 +197,14 @@ class SessionPreferences @Inject constructor(
         }
     }
 
-    fun getServerUrlBlocking(): String = runBlocking {
-        serverUrlFlow.first()
-    }.also { cachedServerUrl = it }
-
-    fun getCookieHeaderBlocking(): String? = runBlocking {
-        context.dataStore.data.first()[KEY_COOKIE_HEADER]
+    suspend fun setNotificationsAsked(asked: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_NOTIFICATIONS_ASKED] = asked
+        }
     }
+
+    suspend fun readCookieHeader(): String? =
+        context.dataStore.data.first()[KEY_COOKIE_HEADER]
 
     /** Returns false when [url] is not a valid http(s) server URL. */
     suspend fun saveServerUrl(url: String): Boolean {
@@ -199,7 +212,7 @@ class SessionPreferences @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[KEY_SERVER_URL] = normalized
         }
-        cachedServerUrl = normalized
+        serverUrlCache.update(normalized)
         return true
     }
 

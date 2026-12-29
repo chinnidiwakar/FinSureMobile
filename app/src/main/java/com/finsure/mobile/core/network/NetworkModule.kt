@@ -47,7 +47,7 @@ object NetworkModule {
     ): OkHttpClient {
         val serverUrlInterceptor = Interceptor { chain ->
             val original = chain.request()
-            val serverUrl = prefs.currentServerUrl()
+            val serverUrl = prefs.serverUrlSnapshot()
             val rewritten = try {
                 ServerUrlRewriter.rewrite(original.url, serverUrl)
             } catch (e: IllegalArgumentException) {

@@ -48,6 +48,17 @@ object CurrencyFormatter {
         return "$sign$symbol$value"
     }
 
+    /**
+     * Settled-FX secondary label. Avoids repeating a currency code that [formatFx]
+     * already includes, so "USD 25.00" never becomes "USD 25.00 USD".
+     */
+    fun formatFxSecondary(fxText: String, currencyCode: String): String {
+        val code = currencyCode.trim().uppercase(Locale.US)
+        if (code.isEmpty()) return fxText
+        if (fxText.uppercase(Locale.US).contains(code)) return fxText
+        return "$fxText $code"
+    }
+
     private fun formatIndianInteger(value: Long): String {
         val raw = value.toString()
         if (raw.length <= 3) return raw

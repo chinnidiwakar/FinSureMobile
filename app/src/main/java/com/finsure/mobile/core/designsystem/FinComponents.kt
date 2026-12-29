@@ -98,6 +98,24 @@ fun Modifier.privacyBlur(
     }
 }
 
+/**
+ * Blurs text when masked and replaces its semantics with [spokenWhenMasked] so
+ * TalkBack can never read the real figure aloud.
+ */
+fun Modifier.privacyMaskText(
+    isMasked: Boolean,
+    spokenWhenMasked: String = "Value hidden",
+    blurRadius: Dp = 6.dp,
+): Modifier = this
+    .privacyBlur(isMasked, blurRadius)
+    .then(
+        if (isMasked) {
+            Modifier.clearAndSetSemantics { contentDescription = spokenWhenMasked }
+        } else {
+            Modifier
+        },
+    )
+
 @Composable
 fun FinAmountText(
     amount: Double,
@@ -139,13 +157,14 @@ fun FinAmountText(
                 .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spokenText } else Modifier),
         )
         if (foreign && settled) {
+            val secondaryText = CurrencyFormatter.formatFxSecondary(fxText.orEmpty(), fxCurrency.orEmpty())
             Text(
-                text = "$fxText $fxCurrency",
+                text = secondaryText,
                 style = FinLabelSmall,
                 color = FinTheme.colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.privacyBlur(isMasked),
+                modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Balance hidden"),
             )
         }
     }

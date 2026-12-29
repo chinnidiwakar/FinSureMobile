@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,8 +91,13 @@ import com.finsure.mobile.BuildConfig
 import com.finsure.mobile.core.demo.DemoSessionState
 import com.finsure.mobile.core.haptics.HapticIntensity
 import com.finsure.mobile.core.haptics.LocalHapticEngine
+import com.finsure.mobile.core.notifications.NotificationPermission
+import com.finsure.mobile.core.notifications.NotificationPermissionPolicy
+import com.finsure.mobile.core.notifications.NotificationPermissionStatus
+import com.finsure.mobile.core.notifications.findActivity
 import com.finsure.mobile.core.security.BiometricHelper
 import com.finsure.mobile.core.sms.readRecentInbox
+import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.core.designsystem.BentoCard
 import com.finsure.mobile.core.designsystem.FinBodyLarge
 import com.finsure.mobile.core.designsystem.FinBodyMedium
@@ -137,6 +143,31 @@ fun SettingsScreen(
     val isHapticsEnabled by viewModel.isHapticsEnabled.collectAsStateWithLifecycle()
     val hapticIntensity by viewModel.hapticIntensity.collectAsStateWithLifecycle()
     val isSoundEnabled by viewModel.isSoundEnabled.collectAsStateWithLifecycle()
+    val alertsEnabled by viewModel.alertsEnabled.collectAsStateWithLifecycle()
+    val notificationsAsked by viewModel.notificationsAsked.collectAsStateWithLifecycle()
+
+    val appContext = LocalContext.current
+    val hostActivity = remember(appContext) { appContext.findActivity() }
+    var notificationRefreshTick by rememberSaveable { mutableStateOf(0) }
+    RefreshOnResume { notificationRefreshTick++ }
+
+    // Hoisted so both the Notifications card and its status row can request permission.
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationRefreshTick++
+        if (granted) {
+            viewModel.setAlertsEnabled(true)
+            viewModel.showFeedback("Alerts enabled.")
+        } else {
+            viewModel.setAlertsEnabled(false)
+            viewModel.showFeedback("Notifications are blocked. Enable them in Android settings.")
+        }
+    }
+    val requestNotificationPermission: () -> Unit = {
+        viewModel.markNotificationsAsked()
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     var showChangePassword by rememberSaveable { mutableStateOf(false) }
     var showDobSheet by rememberSaveable { mutableStateOf(false) }
@@ -492,7 +523,113 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Connections & Data
+            // 3. Notifications (Android 13+ runtime permission + app toggle)
+            item {
+                val notificationStatus = remember(notificationRefreshTick, notificationsAsked, alertsEnabled, hostActivity) {
+                    NotificationPermission.status(appContext, hostActivity, notificationsAsked)
+                }
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("NOTIFICATIONS", style = FinLabelSmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(FinSpacing.md))
+
+                    SettingsSwitchRow(
+                        title = "Alerts & reminders",
+                        subtitle = "Statement, transaction and bill-due notifications",
+                        checked = alertsEnabled,
+                        onCheckedChange = { enable ->
+                            haptics.toggle(enable)
+                            if (!enable) {
+                                viewModel.setAlertsEnabled(false)
+                                viewModel.showFeedback("Alerts turned off.")
+                            } else if (
+                                NotificationPermissionPolicy.needsRuntimeRequest(Build.VERSION.SDK_INT) &&
+                                !NotificationPermission.runtimeGranted(appContext)
+                            ) {
+                                if (NotificationPermission.isPermanentlyDenied(appContext, hostActivity, notificationsAsked)) {
+                                    viewModel.markNotificationsAsked()
+                                    NotificationPermission.openAppNotificationSettings(appContext)
+                                    viewModel.showFeedback("Enable notifications for FinSure in Android settings.")
+                                } else {
+                                    requestNotificationPermission()
+                                }
+                            } else {
+                                viewModel.setAlertsEnabled(true)
+                                if (!NotificationPermission.areNotificationsEnabled(appContext)) {
+                                    // Pre-33 (or revoked app-level switch): guide to system settings.
+                                    viewModel.showFeedback("Notifications are disabled for FinSure in Android settings.")
+                                }
+                            }
+                        },
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    val (statusTitle, statusSubtitle, statusOk) = when (notificationStatus) {
+                        NotificationPermissionStatus.ALLOWED -> Triple(
+                            "Notifications allowed",
+                            "FinSure can post statement, transaction and bill alerts",
+                            true,
+                        )
+                        NotificationPermissionStatus.NOT_ALLOWED -> Triple(
+                            "Notifications not allowed",
+                            "Tap to allow alerts from FinSure",
+                            false,
+                        )
+                        NotificationPermissionStatus.BLOCKED -> Triple(
+                            "Notifications blocked",
+                            "Tap to open Android notification settings",
+                            false,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                when (notificationStatus) {
+                                    NotificationPermissionStatus.ALLOWED ->
+                                        viewModel.showFeedback("Notifications are allowed.")
+                                    NotificationPermissionStatus.NOT_ALLOWED ->
+                                        requestNotificationPermission()
+                                    NotificationPermissionStatus.BLOCKED -> {
+                                        viewModel.markNotificationsAsked()
+                                        NotificationPermission.openAppNotificationSettings(appContext)
+                                    }
+                                }
+                            }
+                            .padding(vertical = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = if (statusOk) colors.gain else colors.warning,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(FinSpacing.md))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(statusTitle, style = FinBodyLarge, color = colors.textPrimary)
+                            Text(statusSubtitle, style = FinBodyMedium, color = colors.textSecondary)
+                        }
+                        Surface(
+                            color = if (statusOk) colors.gainSubtle else colors.bgCanvas,
+                            shape = RoundedCornerShape(999.dp),
+                        ) {
+                            Text(
+                                text = if (statusOk) "Active" else "Action",
+                                style = FinLabelSmall,
+                                color = if (statusOk) colors.gain else colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Connections & Data
             item {
                 BentoCard(modifier = Modifier.fillMaxWidth()) {
                     Text("CONNECTIONS & DATA", style = FinLabelSmall, color = colors.textSecondary)
@@ -565,7 +702,7 @@ fun SettingsScreen(
 
                     val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
                     var batteryRefreshTick by rememberSaveable { mutableStateOf(0) }
-                    com.finsure.mobile.core.util.RefreshOnResume { batteryRefreshTick++ }
+                    RefreshOnResume { batteryRefreshTick++ }
                     val batteryUnrestricted = remember(batteryRefreshTick) {
                         powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
                     }
@@ -738,7 +875,6 @@ fun SettingsScreen(
                     )
 
                     if (!isDemo) {
-                        val backupCtx = LocalContext.current
                         var pendingExportBytes by remember { mutableStateOf<ByteArray?>(null) }
                         val createZipLauncher = rememberLauncherForActivityResult(
                             ActivityResultContracts.CreateDocument("application/zip"),
@@ -746,18 +882,16 @@ fun SettingsScreen(
                             val bytes = pendingExportBytes
                             pendingExportBytes = null
                             if (uri != null && bytes != null) {
-                                backupCtx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                                viewModel.showFeedback("Backup ZIP saved.")
+                                // SAF write happens on Dispatchers.IO in the ViewModel.
+                                viewModel.saveBackupZipToUri(uri, bytes)
                             }
                         }
                         val openZipLauncher = rememberLauncherForActivityResult(
                             ActivityResultContracts.OpenDocument(),
                         ) { uri ->
                             if (uri != null) {
-                                val bytes = backupCtx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                                if (bytes != null) {
-                                    viewModel.importBackupZip(bytes)
-                                }
+                                // SAF read happens on Dispatchers.IO in the ViewModel.
+                                viewModel.importBackupZipFromUri(uri)
                             }
                         }
                         HorizontalDivider(
@@ -789,7 +923,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Server & Diagnostics
+            // 5. Server & Diagnostics
             item {
                 BentoCard(modifier = Modifier.fillMaxWidth()) {
                     Text("SERVER & DIAGNOSTICS", style = FinLabelSmall, color = colors.textSecondary)

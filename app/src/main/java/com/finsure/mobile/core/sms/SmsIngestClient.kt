@@ -38,6 +38,7 @@ class SmsIngestClient @Inject constructor(
         var matched = 0
         var forwarded = 0
         var failed = 0
+        var skipped = 0
         for (sms in messages) {
             val sender = sms.sender.lowercase()
             if (patterns.none { sender.contains(it) }) continue
@@ -45,10 +46,27 @@ class SmsIngestClient @Inject constructor(
             if (SECRET_WORDS.any { body.contains(it) }) continue
             matched++
             repository.ingest(apiKey, sms.sender, sms.body, sms.dateMillis).fold(
-                onSuccess = { forwarded++ },
+                onSuccess = { outcome ->
+                    when (outcome) {
+                        SmsIngestOutcome.ACCEPTED -> forwarded++
+                        SmsIngestOutcome.RETRYABLE -> failed++
+                        SmsIngestOutcome.NON_RETRYABLE -> {
+                            failed++
+                            skipped++
+                        }
+                        SmsIngestOutcome.UNKNOWN -> failed++
+                    }
+                },
+                // Backfill never auto-retries: transport/HTTP failures are retried manually
+                // from the SMS Activity screen instead.
                 onFailure = { failed++ },
             )
         }
-        return SmsBackfillResult(matched = matched, forwarded = forwarded, failed = failed)
+        return SmsBackfillResult(
+            matched = matched,
+            forwarded = forwarded,
+            failed = failed,
+            skipped = skipped,
+        )
     }
 }

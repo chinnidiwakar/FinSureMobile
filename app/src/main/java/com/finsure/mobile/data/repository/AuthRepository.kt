@@ -7,8 +7,10 @@ import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.data.model.LoginRequest
 import com.finsure.mobile.data.model.MfaVerifyLoginRequest
 import com.finsure.mobile.data.model.PersonInfo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -53,10 +55,12 @@ class AuthRepository @Inject constructor(
     suspend fun checkExistingSession(): SessionState {
         // Fresh install with no server URL configured → go straight to Login / Demo Mode,
         // never to the "Can't reach FinOS" error screen.
-        if (prefs.currentServerUrl().isBlank()) {
+        if (prefs.readServerUrl().isBlank()) {
             return SessionState.Unauthenticated
         }
         return try {
+            // Wait for the cookie snapshot off-main so /me replays the persisted session.
+            withContext(Dispatchers.IO) { cookieJar.awaitLoaded() }
             val element = api.me()
             if (element is JsonNull) {
                 trySilentReLogin()
@@ -73,8 +77,9 @@ class AuthRepository @Inject constructor(
     }
 
     suspend fun trySilentReLogin(): SessionState {
-        val creds = credentialStore.load() ?: return SessionState.Unauthenticated
-        val currentServer = prefs.currentServerUrl()
+        val creds = withContext(Dispatchers.IO) { credentialStore.load() }
+            ?: return SessionState.Unauthenticated
+        val currentServer = prefs.readServerUrl()
         if (creds.serverUrl != currentServer) return SessionState.Unauthenticated
 
         return try {
@@ -87,7 +92,7 @@ class AuthRepository @Inject constructor(
             SessionState.Authenticated(person)
         } catch (e: HttpException) {
             if (e.code() == 401 || e.code() == 403) {
-                credentialStore.clear()
+                withContext(Dispatchers.IO) { credentialStore.clear() }
                 SessionState.Unauthenticated
             } else {
                 SessionState.Unreachable
@@ -120,7 +125,7 @@ class AuthRepository @Inject constructor(
             }
             val person = json.decodeFromJsonElement(PersonInfo.serializer(), raw)
             prefs.setHasSignedIn(true)
-            credentialStore.save(normalized, email.trim(), password)
+            withContext(Dispatchers.IO) { credentialStore.save(normalized, email.trim(), password) }
             Result.success(LoginOutcome.Authenticated(person))
         } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
             throw ce
@@ -144,12 +149,12 @@ class AuthRepository @Inject constructor(
         val normalized = SessionPreferences.sanitizeServerUrl(serverUrl)
             ?: return Result.failure(IllegalArgumentException("Enter a valid server URL (https://… or http://…)"))
         return try {
+            prefs.saveServerUrl(normalized)
             val person = api.verifyMfaLogin(
                 MfaVerifyLoginRequest(challengeToken = challengeToken, code = code.trim())
             )
-            prefs.saveServerUrl(normalized)
             prefs.setHasSignedIn(true)
-            credentialStore.save(normalized, email.trim(), password)
+            withContext(Dispatchers.IO) { credentialStore.save(normalized, email.trim(), password) }
             Result.success(person)
         } catch (ce: kotlin.coroutines.cancellation.CancellationException) {
             throw ce
@@ -160,8 +165,10 @@ class AuthRepository @Inject constructor(
 
     suspend fun logout() {
         runCatching { api.logout() }
-        credentialStore.clear()
-        cookieJar.clear()
+        withContext(Dispatchers.IO) {
+            credentialStore.clear()
+            cookieJar.clear()
+        }
         prefs.clearSession()
         prefs.setHasSignedIn(false)
     }
@@ -172,16 +179,20 @@ class AuthRepository @Inject constructor(
      */
     suspend fun switchServer(serverUrl: String): Boolean {
         if (!prefs.saveServerUrl(serverUrl)) return false
-        credentialStore.clear()
-        cookieJar.clear()
+        withContext(Dispatchers.IO) {
+            credentialStore.clear()
+            cookieJar.clear()
+        }
         prefs.clearForServerSwitch()
         return true
     }
 
     /** Drops local auth state after an unrecoverable 401 without calling the API. */
     suspend fun clearExpiredSession() {
-        credentialStore.clear()
-        cookieJar.clear()
+        withContext(Dispatchers.IO) {
+            credentialStore.clear()
+            cookieJar.clear()
+        }
         prefs.clearSession()
     }
 }

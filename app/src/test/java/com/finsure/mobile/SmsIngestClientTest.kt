@@ -147,4 +147,60 @@ class SmsIngestClientTest {
         assertEquals(0, result.forwarded)
         assertEquals(1, server.requestCount) // only the senders fetch
     }
+
+    @Test
+    fun serverErrorStatusCountsAsFailedNotSkipped() {
+        server.enqueue(MockResponse().setBody("""{"senders":[{"pattern":"hdfcbk","provider":"HDFC","kind":"bank"}]}"""))
+        server.enqueue(MockResponse().setBody("""{"status":"error","id":"e1"}"""))
+        val inbox = listOf(InboxSms("VM-HDFCBK-S", "Rs 500 debited from a/c XX1234", 1_700_000_000_000L))
+
+        val result = runBlocking {
+            SmsIngestClient(repository).ingest(inbox, apiKey = "k-123")
+        }
+
+        assertEquals(1, result.matched)
+        assertEquals(0, result.forwarded)
+        assertEquals(1, result.failed)
+        assertEquals(0, result.skipped)
+    }
+
+    @Test
+    fun skippedAndUnresolvedStatusesCountAsSkippedFailures() {
+        server.enqueue(MockResponse().setBody("""{"senders":[{"pattern":"hdfcbk","provider":"HDFC","kind":"bank"}]}"""))
+        server.enqueue(MockResponse().setBody("""{"status":"skipped","id":"e1"}"""))
+        server.enqueue(MockResponse().setBody("""{"status":"unresolved_account","id":"e2"}"""))
+        val inbox = listOf(
+            InboxSms("VM-HDFCBK-S", "Rs 500 debited from a/c XX1234", 1_700_000_000_000L),
+            InboxSms("VM-HDFCBK-S", "Rs 900 debited from a/c XX1234", 1_700_000_100_000L),
+        )
+
+        val result = runBlocking {
+            SmsIngestClient(repository).ingest(inbox, apiKey = "k-123")
+        }
+
+        assertEquals(2, result.matched)
+        assertEquals(0, result.forwarded)
+        assertEquals(2, result.failed)
+        assertEquals(2, result.skipped)
+    }
+
+    @Test
+    fun duplicatesAndMergedStatusesCountAsForwarded() {
+        server.enqueue(MockResponse().setBody("""{"senders":[{"pattern":"hdfcbk","provider":"HDFC","kind":"bank"}]}"""))
+        server.enqueue(MockResponse().setBody("""{"status":"duplicate","id":"e1"}"""))
+        server.enqueue(MockResponse().setBody("""{"status":"merged","id":"e2"}"""))
+        val inbox = listOf(
+            InboxSms("VM-HDFCBK-S", "Rs 500 debited from a/c XX1234", 1_700_000_000_000L),
+            InboxSms("VM-HDFCBK-S", "Rs 900 debited from a/c XX1234", 1_700_000_100_000L),
+        )
+
+        val result = runBlocking {
+            SmsIngestClient(repository).ingest(inbox, apiKey = "k-123")
+        }
+
+        assertEquals(2, result.matched)
+        assertEquals(2, result.forwarded)
+        assertEquals(0, result.failed)
+        assertEquals(0, result.skipped)
+    }
 }

@@ -1,6 +1,12 @@
 package com.finsure.mobile.core.network
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Cookie
@@ -13,6 +19,10 @@ import javax.inject.Singleton
 /**
  * Cookie store scoped by host, so switching servers can never replay one instance's
  * `finos_session` cookie against another. Persisted as JSON in DataStore.
+ *
+ * Persistence is fully asynchronous: mutations update an in-memory snapshot immediately
+ * (so OkHttp request threads never block) and a serialized writer flushes snapshots on
+ * an IO scope after the initial preload completes.
  */
 @Singleton
 class PersistentCookieJar @Inject constructor(
@@ -31,28 +41,38 @@ class PersistentCookieJar @Inject constructor(
 
     private val store = ConcurrentHashMap<String, StoredCookie>()
     private val json = Json { ignoreUnknownKeys = true }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val writeMutex = Mutex()
+    private val preloadDone = CompletableDeferred<Unit>()
 
     @Volatile
     private var loaded = false
 
-    private fun key(host: String, name: String, path: String) = "$host|$name|$path"
-
-    private fun ensureLoaded() {
-        if (loaded) return
-        synchronized(this) {
-            if (loaded) return
-            val saved = prefs.getCookieHeaderBlocking()
-            if (!saved.isNullOrBlank()) {
-                runCatching { json.decodeFromString<List<StoredCookie>>(saved) }
-                    .getOrDefault(emptyList())
-                    .forEach { store[key(it.host, it.name, it.path)] = it }
+    init {
+        scope.launch {
+            try {
+                val saved = runCatching { prefs.readCookieHeader() }.getOrNull()
+                if (!saved.isNullOrBlank()) {
+                    runCatching { json.decodeFromString<List<StoredCookie>>(saved) }
+                        .getOrDefault(emptyList())
+                        .forEach { cookie ->
+                            // Never clobber a cookie written while preload was in flight.
+                            store.putIfAbsent(key(cookie.host, cookie.name, cookie.path), cookie)
+                        }
+                }
+            } finally {
+                loaded = true
+                preloadDone.complete(Unit)
             }
-            loaded = true
         }
     }
 
+    private fun key(host: String, name: String, path: String) = "$host|$name|$path"
+
+    /** Suspends until the persisted cookie snapshot has been merged in-memory. */
+    suspend fun awaitLoaded() = preloadDone.await()
+
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        ensureLoaded()
         var changed = false
         for (cookie in cookies) {
             val stored = StoredCookie(
@@ -72,11 +92,12 @@ class PersistentCookieJar @Inject constructor(
                 changed = true
             }
         }
-        if (changed) persist()
+        if (changed) persistAsync()
     }
 
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        ensureLoaded()
+        // Reads only the in-memory snapshot; never blocks the request thread on disk.
+        if (!loaded) return emptyList()
         val now = System.currentTimeMillis()
         return store.values
             .asSequence()
@@ -99,22 +120,36 @@ class PersistentCookieJar @Inject constructor(
             .toList()
     }
 
-    fun clearHost(host: String) {
-        ensureLoaded()
+    suspend fun clearHost(host: String) {
+        awaitLoaded()
         val removed = store.keys.filter { it.startsWith("$host|") }
         removed.forEach(store::remove)
-        if (removed.isNotEmpty()) persist()
+        if (removed.isNotEmpty()) persistAndAwait()
     }
 
-    fun clear() {
-        ensureLoaded()
+    suspend fun clear() {
+        awaitLoaded()
         store.clear()
-        persist()
+        persistAndAwait()
     }
 
-    private fun persist() {
+    /** Fire-and-forget write that always serializes *after* the preload merge. */
+    private fun persistAsync() {
+        scope.launch {
+            preloadDone.await()
+            writeMutex.withLock { writeSnapshotLocked() }
+        }
+    }
+
+    /** Awaits the write so logout/server-switch cannot race a stale cookie back in. */
+    private suspend fun persistAndAwait() {
+        preloadDone.await()
+        writeMutex.withLock { writeSnapshotLocked() }
+    }
+
+    private suspend fun writeSnapshotLocked() {
         val snapshot = store.values.toList()
         val serialized = runCatching { json.encodeToString(snapshot) }.getOrNull()
-        runBlocking { prefs.saveCookieHeader(serialized) }
+        prefs.saveCookieHeader(serialized)
     }
 }
