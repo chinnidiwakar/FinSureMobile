@@ -571,6 +571,11 @@ private fun TabletSpendChartCard(
     }
 }
 
+internal fun dashboardHeroLabel(scrubbedDate: String?): String {
+    if (scrubbedDate.isNullOrBlank()) return "NET WORTH"
+    return "NET WORTH \u00B7 ${CurrencyFormatter.formatShortDate(scrubbedDate)}"
+}
+
 internal fun dashboardGreeting(hour: Int, userName: String): String {
     val prefix = when (hour) {
         in 5..11 -> "Good morning"
@@ -739,8 +744,7 @@ private fun NetWorthBentoHero(
                     horizontalArrangement = Arrangement.spacedBy(FinSpacing.sm),
                 ) {
                     Text(
-                        text = scrubbedPoint?.let { "NET WORTH \u00B7 ${CurrencyFormatter.formatShortDate(it.date)}" }
-                            ?: "TOTAL LIQUIDITY",
+                        text = dashboardHeroLabel(scrubbedPoint?.date),
                         style = FinLabelSmall,
                         color = colors.heroInk.copy(alpha = 0.72f),
                     )
