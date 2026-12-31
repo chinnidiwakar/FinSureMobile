@@ -30,6 +30,8 @@ class DemoDataStore {
 
     private val accounts = mutableListOf<MutableMap<String, JsonElement>>()
     private val investments = mutableListOf<MutableMap<String, JsonElement>>()
+    private val insights = mutableListOf<MutableMap<String, JsonElement>>()
+    private val loans = mutableListOf<MutableMap<String, JsonElement>>()
     private val transactions = mutableListOf<MutableMap<String, JsonElement>>()
     private val bills = mutableListOf<MutableMap<String, JsonElement>>()
     private val rules = mutableListOf<MutableMap<String, JsonElement>>()
@@ -44,6 +46,8 @@ class DemoDataStore {
     fun reset() = synchronized(lock) {
         accounts.clear()
         investments.clear()
+        insights.clear()
+        loans.clear()
         transactions.clear()
         bills.clear()
         rules.clear()
@@ -62,6 +66,14 @@ class DemoDataStore {
         accounts += acct("acc-cc-amazon", "Amazon Pay Card", "ICICI Bank", "credit_card", false, 7850.0, todayIso, "3109", creditLimit = 180000.0)
         accounts += acct("acc-fd", "Emergency FD", "HDFC Bank", "fd", true, 250000.0, todayIso, "7712")
         accounts += acct("acc-ppf", "PPF Account", "SBI", "ppf", true, 315000.0, todayIso, "2204")
+        accounts += acct("acc-home", "Whitefield Flat", "Self", "property", true, 8500000.0, todayIso, null)
+        accounts += acct("acc-car", "City Hatchback", "Self", "vehicle", true, 620000.0, todayIso, null)
+        accounts += acct("acc-btc", "Bitcoin", "Self custody", "crypto", true, 185000.0, todayIso, null)
+        accounts += acct("acc-art", "Studio prints", "Self", "other_asset", true, 45000.0, todayIso, null)
+        accounts += acct("acc-family", "Family advance", "Family", "other_liability", false, 25000.0, todayIso, null)
+        loans += loan("loan-home", "Home loan", "HDFC Bank", 4200000.0, 38500.0)
+        insights += insight("ins-1", "idle_cash", "high", "Idle cash in savings", "HDFC Savings has sat above ₹1L for 30 days.")
+        insights += insight("ins-2", "net_worth_milestone", "medium", "Net worth crossed a milestone", "Your INR net worth moved up this month.")
 
         // ── Investments ─────────────────────────────────────────────────────
         investments += inv("inv-1", "mutual_fund", "Nifty 50 Index Fund", "NIFTY50", 240000.0, 298400.0, 1280.4, 187.44, "Groww", todayIso)
@@ -70,6 +82,7 @@ class DemoDataStore {
         investments += inv("inv-4", "stock", "TCS", "TCS", 74000.0, 81400.0, 20.0, 3700.0, "Zerodha", todayIso)
         investments += inv("inv-5", "gold", "Sovereign Gold Bond", "SGB2031", 92000.0, 114600.0, 14.0, 6571.4, "Zerodha", todayIso)
         investments += inv("inv-6", "us_stock", "Vanguard S&P 500 ETF", "VOO", 110000.0, 131500.0, 2.5, 44000.0, "INDmoney", todayIso)
+        investments += inv("inv-7", "crypto", "Bitcoin", "BTC", 140000.0, 185000.0, 0.12, 1541666.0, "Manual", todayIso)
 
         // ── Transactions (last 4 months) ────────────────────────────────────
         val ymNow = YearMonth.from(today)
@@ -170,10 +183,23 @@ class DemoDataStore {
 
         return@synchronized when {
             method == "GET" && clean == "/v1/auth/me" -> 200 to json.encodeToString(DemoSessionState.demoPerson)
+            method == "GET" && clean == "/v1/appearance" -> 200 to """{"theme_switching_enabled":true}"""
             method == "POST" && clean == "/v1/auth/logout" -> 200 to """{"ok":true}"""
             method == "POST" && clean == "/v1/auth/change-password" -> 400 to """{"detail":"Password changes are disabled in Demo Mode."}"""
 
             method == "GET" && clean == "/v1/dashboard/summary" -> 200 to dashboardSummary()
+            method == "GET" && clean == "/v1/insights" -> 200 to jsonObjString(JsonArray(insights.map { JsonObject(it) }))
+            method == "POST" && clean.matches(Regex("/v1/insights/[^/]+/ack")) -> {
+                val id = clean.split("/")[3]
+                val row = insights.firstOrNull { it["id"]?.jsonPrimitive?.contentOrNull == id }
+                if (row == null) 404 to """{"detail":"Insight not found"}"""
+                else {
+                    insights.remove(row)
+                    200 to JsonObject(row).toString()
+                }
+            }
+            method == "GET" && clean == "/v1/loans" -> 200 to loansSummary()
+            method == "GET" && clean == "/v1/holdings/sparklines" -> 200 to holdingsSparklines()
 
             method == "GET" && clean == "/v1/transactions" -> 200 to listTransactions(query)
             method == "GET" && clean == "/v1/transactions/duplicates" -> 200 to "[]"
@@ -278,11 +304,14 @@ class DemoDataStore {
             }
         }
         val totalInv = investments.sumOf { it["current_value"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
-        val cashAssets = accounts.filter { it["is_asset"]?.jsonPrimitive?.contentOrNull == "true" }
-            .sumOf { it["current_balance"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
+        val cashAssets = accounts.filter {
+            it["is_asset"]?.jsonPrimitive?.contentOrNull == "true" &&
+                it["holding_type"]?.jsonPrimitive?.contentOrNull != "crypto"
+        }.sumOf { it["current_balance"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
         val liabilities = accounts.filter { it["is_asset"]?.jsonPrimitive?.contentOrNull == "false" }
             .sumOf { it["current_balance"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
-        val nw = cashAssets + totalInv - liabilities
+        val loanLiabilities = loans.sumOf { it["outstanding_balance"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
+        val nw = cashAssets + totalInv - liabilities - loanLiabilities
         return buildJsonObject {
             put("monthly_spend", JsonArray(monthly))
             put("recent_transactions", JsonArray(transactions.take(8).map { JsonObject(it) }))
@@ -296,6 +325,8 @@ class DemoDataStore {
             put("total_investments", totalInv)
             put("net_worth_as_of", today.toString())
             put("net_worth_synced_at", "${today}T09:30:00Z")
+            put("fx_missing", false)
+            put("unlinked_loan_liabilities", loanLiabilities)
         }.toString()
     }
 
@@ -516,7 +547,13 @@ class DemoDataStore {
         val totalInv = investments.sumOf { it["invested_value"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
         val totalCur = investments.sumOf { it["current_value"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
         val totalPnl = totalCur - totalInv
-        val labels = mapOf("mutual_fund" to "Mutual Funds", "stock" to "Stocks", "gold" to "Gold", "us_stock" to "US Stocks")
+        val labels = mapOf(
+            "mutual_fund" to "Mutual Funds",
+            "stock" to "Stocks",
+            "gold" to "Gold",
+            "us_stock" to "US Stocks",
+            "crypto" to "Crypto",
+        )
         val byType = investments.groupBy { it["holding_type"]?.jsonPrimitive?.contentOrNull.orEmpty() }
             .map { (type, rows) ->
                 val invSum = rows.sumOf { it["invested_value"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
@@ -602,9 +639,65 @@ class DemoDataStore {
             "is_active" to JsonPrimitive(true),
             "metadata" to meta,
             "current_balance" to JsonPrimitive(balance),
+            "current_balance_inr" to JsonPrimitive(balance),
+            "fx_missing" to JsonPrimitive(false),
             "balance_as_of" to JsonPrimitive(asOf),
         )
     }
+
+    private fun insight(
+        id: String, type: String, priority: String, title: String, body: String,
+    ): MutableMap<String, JsonElement> = mutableMapOf(
+        "id" to JsonPrimitive(id),
+        "insight_type" to JsonPrimitive(type),
+        "priority" to JsonPrimitive(priority),
+        "status" to JsonPrimitive("open"),
+        "title" to JsonPrimitive(title),
+        "body" to JsonPrimitive(body),
+        "dedup_key" to JsonPrimitive(id),
+        "payload" to buildJsonObject { },
+        "created_at" to JsonPrimitive("${LocalDate.now()}T09:00:00Z"),
+    )
+
+    private fun loan(
+        id: String, name: String, lender: String, outstanding: Double, emi: Double,
+    ): MutableMap<String, JsonElement> = mutableMapOf(
+        "id" to JsonPrimitive(id),
+        "name" to JsonPrimitive(name),
+        "lender" to JsonPrimitive(lender),
+        "loan_type" to JsonPrimitive("home"),
+        "principal_amount" to JsonPrimitive(outstanding + 350000.0),
+        "outstanding_balance" to JsonPrimitive(outstanding),
+        "annual_interest_rate" to JsonPrimitive(8.4),
+        "tenure_months" to JsonPrimitive(240),
+        "emi_amount" to JsonPrimitive(emi),
+        "emi_day" to JsonPrimitive(5),
+        "paid_pct" to JsonPrimitive(12.0),
+        "months_remaining" to JsonPrimitive(210),
+    )
+
+    private fun loansSummary(): String {
+        val outstanding = loans.sumOf { it["outstanding_balance"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
+        val emi = loans.sumOf { it["emi_amount"]?.jsonPrimitive?.doubleOrNull ?: 0.0 }
+        return buildJsonObject {
+            put("loans", JsonArray(loans.map { JsonObject(it) }))
+            put("total_outstanding", outstanding)
+            put("total_monthly_emi", emi)
+        }.toString()
+    }
+
+    private fun holdingsSparklines(): String = buildJsonObject {
+        accounts.forEach { acct ->
+            val id = acct["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
+            val balance = acct["current_balance"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+            put(id, JsonArray((6 downTo 0).map { offset ->
+                buildJsonObject {
+                    put("date", LocalDate.now().minusDays(offset * 7L).toString())
+                    put("value", balance * (0.94 + (6 - offset) * 0.01))
+                }
+            }))
+        }
+    }.toString()
 
     private fun inv(
         id: String, type: String, name: String, symbol: String, invested: Double, current: Double,

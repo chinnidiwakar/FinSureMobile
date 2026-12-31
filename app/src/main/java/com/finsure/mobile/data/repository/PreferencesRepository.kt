@@ -36,7 +36,7 @@ class PreferencesRepository @Inject constructor(
 
     val themeModeFlow: Flow<ThemeMode> = prefs.isDarkThemeFlow.map { dark ->
         when (dark) {
-            null -> ThemeMode.SYSTEM
+            null -> ThemeMode.DARK
             false -> ThemeMode.LIGHT
             true -> ThemeMode.DARK
         }

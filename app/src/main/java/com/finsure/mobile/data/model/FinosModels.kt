@@ -151,6 +151,10 @@ data class DashboardSummaryDto(
     val totalInvestments: Double = 0.0,
     @SerialName("net_worth_as_of") val netWorthAsOf: String? = null,
     @SerialName("net_worth_synced_at") val netWorthSyncedAt: String? = null,
+    @SerialName("fx_missing") val fxMissing: Boolean = false,
+    @SerialName("unlinked_loan_liabilities")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val unlinkedLoanLiabilities: Double = 0.0,
 )
 
 // ── Holdings / accounts ──────────────────────────────────────────────────────
@@ -172,11 +176,16 @@ data class HoldingDto(
     @SerialName("current_balance")
     @Serializable(with = FlexibleDoubleSerializer::class)
     val currentBalance: Double? = null,
+    @SerialName("current_balance_inr")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val currentBalanceInr: Double? = null,
+    @SerialName("fx_missing") val fxMissing: Boolean = false,
     @SerialName("balance_as_of") val balanceAsOf: String? = null,
     val reconciled: Int? = null,
 ) {
     val mask: String? get() = last4?.takeIf { it.isNotBlank() }?.let { "••$it" }
     val balance: Double get() = currentBalance ?: 0.0
+    val balanceInr: Double get() = currentBalanceInr ?: currentBalance ?: 0.0
     val displayType: String get() = holdingType.replace("_", " ")
     val accountGroup: String
         get() = when (holdingType) {
@@ -186,11 +195,16 @@ data class HoldingDto(
             "fd" -> "Fixed Deposits"
             "ppf", "nps", "epf", "gold" -> "Retirement & Gold"
             "stock", "etf", "mutual_fund", "us_stock" -> "Investments"
+            "property" -> "Property"
+            "vehicle" -> "Vehicles"
+            "crypto" -> "Crypto"
+            "other_asset", "other" -> "Other Assets"
+            "other_liability" -> "Other Debts"
             else -> "Other"
         }
 
     val isInvestment: Boolean
-        get() = holdingType in setOf("stock", "etf", "mutual_fund", "us_stock", "ppf", "nps", "epf", "gold", "fd")
+        get() = holdingType in setOf("stock", "etf", "mutual_fund", "us_stock", "ppf", "nps", "epf", "gold", "fd", "crypto")
 
     // Metadata accessors — all keys are optional on the wire.
     val last4: String? get() = metadata?.text("last4")
@@ -808,6 +822,16 @@ data class SignupSettingsUpdateRequest(
     @SerialName("signups_enabled") val signupsEnabled: Boolean,
 )
 
+@Serializable
+data class AppearanceSettingsDto(
+    @SerialName("theme_switching_enabled") val themeSwitchingEnabled: Boolean = true,
+)
+
+@Serializable
+data class AppearanceSettingsUpdateRequest(
+    @SerialName("theme_switching_enabled") val themeSwitchingEnabled: Boolean,
+)
+
 // ── #10 Full Data Export & Import (ZIP) ──────────────────────────────────────
 
 @Serializable
@@ -845,4 +869,25 @@ data class RulePreviewSampleDto(
 data class RulePreviewResultDto(
     @SerialName("match_count") val matchCount: Int = 0,
     val samples: List<RulePreviewSampleDto> = emptyList(),
+)
+
+@Serializable
+data class InsightDto(
+    val id: String,
+    @SerialName("insight_type") val insightType: String,
+    val priority: String = "medium",
+    val status: String = "open",
+    val title: String,
+    val body: String,
+    @SerialName("dedup_key") val dedupKey: String = "",
+    val payload: JsonObject = JsonObject(emptyMap()),
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("acknowledged_at") val acknowledgedAt: String? = null,
+)
+
+@Serializable
+data class SparklinePointDto(
+    val date: String,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val value: Double = 0.0,
 )

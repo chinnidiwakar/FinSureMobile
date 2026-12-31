@@ -68,6 +68,7 @@ import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.HoldingDto
+import com.finsure.mobile.data.model.LoanDto
 
 @Composable
 fun AccountsScreen(
@@ -195,7 +196,7 @@ fun AccountsScreen(
 
                 if (state.isInitialLoading) {
                     items(3) { FinSectionSkeleton(height = 96.dp) }
-                } else if (state.holdings.isEmpty() && state.errorMessage == null) {
+                } else if (state.holdings.isEmpty() && state.loans.isEmpty() && state.errorMessage == null) {
                     item {
                         BentoCard(modifier = Modifier.fillMaxWidth()) {
                             FinEmptyState(
@@ -229,6 +230,15 @@ fun AccountsScreen(
                             HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
                         }
                     }
+                    if (state.loans.isNotEmpty()) {
+                        item(key = "group_loans") {
+                            SectionHeader("Loans", state.loans.size)
+                        }
+                        items(state.loans, key = { "loan_${it.id}" }) { loan ->
+                            LoanRow(loan = loan, isMasked = isMasked)
+                            HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
+                        }
+                    }
                 }
             }
             if (isMasterDetail) {
@@ -244,6 +254,7 @@ fun AccountsScreen(
                                 holding = selected,
                                 isMasked = isMasked,
                                 isBusy = state.isSaving,
+                                sparkline = state.sparklines[selected.id].orEmpty(),
                                 onDismiss = { selectedId = null },
                                 onEdit = {
                                     editingId = selected.id
@@ -327,6 +338,7 @@ fun AccountsScreen(
             holding = selected,
             isMasked = isMasked,
             isBusy = state.isSaving,
+            sparkline = state.sparklines[selected.id].orEmpty(),
             onDismiss = { selectedId = null },
             onEdit = {
                 editingId = selected.id
@@ -482,6 +494,7 @@ private fun HoldingRow(
                     holding.institution,
                     holding.mask,
                     holding.displayType,
+                    holding.currency.takeIf { it != "INR" },
                 ).filter { it.isNotBlank() }.joinToString(" · "),
                 style = FinBodyMedium,
                 color = colors.textSecondary,
@@ -522,8 +535,57 @@ private fun iconFor(holding: HoldingDto): ImageVector = when (holding.holdingTyp
     "wallet" -> Icons.Rounded.AccountBalanceWallet
     "fd" -> Icons.Rounded.Savings
     "savings_account", "current_account" -> Icons.Rounded.AccountBalance
-    "stock", "etf", "mutual_fund", "us_stock", "ppf", "nps", "epf", "gold" -> Icons.AutoMirrored.Rounded.ShowChart
+    "stock", "etf", "mutual_fund", "us_stock", "ppf", "nps", "epf", "gold", "crypto" -> Icons.AutoMirrored.Rounded.ShowChart
     else -> Icons.Rounded.AccountBalanceWallet
+}
+
+@Composable
+private fun LoanRow(
+    loan: LoanDto,
+    isMasked: Boolean,
+) {
+    val colors = FinTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceSecondary),
+        ) {
+            Icon(Icons.Rounded.AccountBalance, contentDescription = null, tint = colors.loss, modifier = Modifier.size(18.dp))
+        }
+        Spacer(modifier = Modifier.width(FinSpacing.md))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(loan.name, style = FinBodyLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = listOfNotNull(loan.lender, loan.loanType.replace("_", " ")).filter { it.isNotBlank() }.joinToString(" · "),
+                style = FinBodyMedium,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.width(FinSpacing.sm))
+        Column(horizontalAlignment = Alignment.End) {
+            FinAmountText(
+                amount = -kotlin.math.abs(loan.outstandingBalance),
+                isMasked = isMasked,
+                style = FinBodyLarge,
+                color = colors.loss,
+            )
+            Text(
+                text = "EMI ${CurrencyFormatter.formatInr(loan.emiAmount)}",
+                style = FinLabelSmall,
+                color = colors.textMuted,
+            )
+        }
+    }
 }
 
 @Composable

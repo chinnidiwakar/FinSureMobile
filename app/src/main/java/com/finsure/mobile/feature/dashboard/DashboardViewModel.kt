@@ -6,6 +6,7 @@ import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.repository.DashboardRepository
 import com.finsure.mobile.data.repository.DashboardSnapshot
+import com.finsure.mobile.data.repository.InsightsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +58,7 @@ data class DashboardUiState(
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val dashboardRepository: DashboardRepository,
+    private val insightsRepository: InsightsRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -133,6 +135,17 @@ class DashboardViewModel @Inject constructor(
     fun markEntrancePlayed() {
         if (!_uiState.value.hasPlayedEntrance) {
             _uiState.update { it.copy(hasPlayedEntrance = true) }
+        }
+    }
+
+    fun acknowledgeInsight(id: String) {
+        viewModelScope.launch {
+            insightsRepository.acknowledge(id).onSuccess {
+                val snapshot = _uiState.value.snapshot ?: return@onSuccess
+                _uiState.update {
+                    it.copy(snapshot = snapshot.copy(insights = snapshot.insights.filter { insight -> insight.id != id }))
+                }
+            }
         }
     }
 }

@@ -119,6 +119,7 @@ fun SettingsScreen(
     userRole: String,
     serverUrl: String,
     isDarkTheme: Boolean,
+    themeSwitchingEnabled: Boolean,
     isAmoled: Boolean,
     onToggleAmoled: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -136,6 +137,7 @@ fun SettingsScreen(
     val reducedMotion = com.finsure.mobile.core.designsystem.LocalReducedMotion.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val themeSwitchingAllowed by viewModel.themeSwitchingEnabled.collectAsStateWithLifecycle()
     val isPrivacyMasked by viewModel.isPrivacyMasked.collectAsStateWithLifecycle()
     val isScreenPrivacy by viewModel.isScreenPrivacy.collectAsStateWithLifecycle()
     val isBiometricLockEnabled by viewModel.isBiometricLockEnabled.collectAsStateWithLifecycle()
@@ -348,43 +350,66 @@ fun SettingsScreen(
                     Text("APPEARANCE & PRIVACY", style = FinLabelSmall, color = colors.textSecondary)
                     Spacer(modifier = Modifier.height(FinSpacing.md))
 
-                    Text("Theme", style = FinBodyLarge, color = colors.textPrimary)
-                    Spacer(modifier = Modifier.height(FinSpacing.sm))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(colors.surfaceSecondary)
-                            .padding(4.dp),
-                    ) {
-                        ThemeMode.entries.forEach { mode ->
-                            val selected = mode == themeMode
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(34.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (selected) colors.brandPrimary else Color.Transparent)
-                                    .clickable {
-                                        haptics.selection()
-                                        viewModel.setThemeMode(mode)
-                                    },
-                            ) {
-                                Text(
-                                    text = mode.label,
-                                    style = FinLabelSmall,
-                                    color = if (selected) colors.brandOnPrimary else colors.textSecondary,
-                                )
+                    if (themeSwitchingAllowed) {
+                        Text("Theme", style = FinBodyLarge, color = colors.textPrimary)
+                        Spacer(modifier = Modifier.height(FinSpacing.sm))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(colors.surfaceSecondary)
+                                .padding(4.dp),
+                        ) {
+                            listOf(ThemeMode.LIGHT, ThemeMode.DARK).forEach { mode ->
+                                val selected = mode == themeMode
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(34.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (selected) colors.brandPrimary else Color.Transparent)
+                                        .clickable {
+                                            haptics.selection()
+                                            viewModel.setThemeMode(mode)
+                                        },
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        style = FinLabelSmall,
+                                        color = if (selected) colors.brandOnPrimary else colors.textSecondary,
+                                    )
+                                }
                             }
                         }
+
+                        HorizontalDivider(
+                            color = colors.borderSubtle,
+                            modifier = Modifier.padding(vertical = FinSpacing.md),
+                        )
                     }
 
-                    HorizontalDivider(
-                        color = colors.borderSubtle,
-                        modifier = Modifier.padding(vertical = FinSpacing.md),
-                    )
+                    if (!isDemo && userRole.equals("admin", ignoreCase = true)) {
+                        SettingsSwitchRow(
+                            title = "Allow theme switching",
+                            subtitle = if (themeSwitchingAllowed) {
+                                "Users can switch between dark and light. Dark stays the default."
+                            } else {
+                                "Users have no theme toggle and stay on dark mode."
+                            },
+                            checked = themeSwitchingAllowed,
+                            onCheckedChange = {
+                                haptics.toggle(it)
+                                viewModel.setThemeSwitchingEnabled(it)
+                            },
+                        )
+
+                        HorizontalDivider(
+                            color = colors.borderSubtle,
+                            modifier = Modifier.padding(vertical = FinSpacing.md),
+                        )
+                    }
 
                     SettingsSwitchRow(
                         title = "AMOLED Black",

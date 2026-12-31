@@ -199,4 +199,28 @@ class HoldingFormStateTest {
         assertNull(request.institution)
         assertEquals("gold", request.holdingType)
     }
+
+    @Test
+    fun buildsManualCryptoAndLiabilityMetadata() {
+        val crypto = HoldingFormState(
+            holdingType = "crypto",
+            nickname = "BTC",
+            currency = "USD",
+            tradingSymbol = "btc",
+            quantity = "0.25",
+            investedValue = "1000",
+        )
+        val metadata = crypto.toMetadata(original = null)
+        assertEquals("BTC", text(metadata, "trading_symbol"))
+        assertEquals(0.25, number(metadata, "quantity"), 0.0001)
+        val request = crypto.toCreateRequest()
+        assertEquals("USD", request.currency)
+        assertTrue(request.isAsset)
+
+        val debt = HoldingFormState(
+            holdingType = "other_liability",
+            nickname = "Family advance",
+        ).toCreateRequest()
+        assertFalse(debt.isAsset)
+    }
 }

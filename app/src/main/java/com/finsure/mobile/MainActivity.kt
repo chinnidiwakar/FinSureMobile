@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,7 +90,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         setContent {
             val gate by appViewModel.gate.collectAsStateWithLifecycle()
-            val darkPref by appViewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = null)
+            val isDark by appViewModel.isDarkTheme.collectAsStateWithLifecycle()
+            val themeSwitchingEnabled by appViewModel.themeSwitchingEnabled.collectAsStateWithLifecycle()
             val amoledPref by appViewModel.isAmoledTheme.collectAsStateWithLifecycle()
             val screenPrivacy by appViewModel.isScreenPrivacyEnabled.collectAsStateWithLifecycle()
             val biometricEnabled by appViewModel.isBiometricLockEnabled.collectAsStateWithLifecycle()
@@ -100,7 +100,6 @@ class MainActivity : FragmentActivity() {
             val soundEnabled by appViewModel.isSoundEnabled.collectAsStateWithLifecycle()
             val serverUrl by appViewModel.serverUrl.collectAsStateWithLifecycle()
             val notificationsAsked by appViewModel.notificationsAsked.collectAsStateWithLifecycle()
-            val isDark = darkPref ?: isSystemInDarkTheme()
             var notificationPromptDismissed by remember { mutableStateOf(false) }
             var notificationPermissionTick by remember { mutableStateOf(0) }
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -174,6 +173,7 @@ class MainActivity : FragmentActivity() {
                                 userRole = state.person.role,
                                 serverUrl = serverUrl,
                                 isDarkTheme = isDark,
+                                themeSwitchingEnabled = themeSwitchingEnabled,
                                 onToggleDarkTheme = appViewModel::setDarkTheme,
                                 isAmoled = amoledPref,
                                 onToggleAmoled = appViewModel::setAmoledTheme,

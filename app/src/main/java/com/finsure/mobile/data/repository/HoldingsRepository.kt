@@ -6,6 +6,8 @@ import com.finsure.mobile.data.model.HoldingCreateRequest
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.HoldingUpdateRequest
 import com.finsure.mobile.data.model.HoldingValuationRequest
+import com.finsure.mobile.data.model.LoansSummaryDto
+import com.finsure.mobile.data.model.SparklinePointDto
 import kotlinx.serialization.json.JsonObject
 import retrofit2.HttpException
 import javax.inject.Inject
@@ -30,16 +32,26 @@ class HoldingsRepository @Inject constructor(
         institution: String?,
         isAsset: Boolean,
         metadata: JsonObject,
+        currency: String = "INR",
     ): Result<HoldingDto> = safeApiCall {
         api.createHolding(
             HoldingCreateRequest(
                 holdingType = holdingType,
                 nickname = nickname.trim(),
                 institution = institution?.trim()?.takeIf { it.isNotBlank() },
+                currency = currency,
                 isAsset = isAsset,
                 metadata = metadata,
             ),
         )
+    }
+
+    suspend fun sparklines(): Result<Map<String, List<SparklinePointDto>>> = safeApiCall {
+        api.getHoldingSparklines()
+    }
+
+    suspend fun loans(): Result<LoansSummaryDto> = safeApiCall {
+        api.getLoans()
     }
 
     suspend fun update(

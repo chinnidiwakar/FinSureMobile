@@ -15,6 +15,8 @@ object AssetColors {
             "nps", "epf", "ppf" -> colors.assetRetirement
             "gold" -> colors.assetGold
             "fd" -> colors.assetFixedDeposit
+            "crypto" -> colors.assetUsStocks
+            "property", "vehicle", "other_asset", "other" -> colors.brandPrimary
             "savings_account", "current_account", "wallet", "credit_card" -> colors.brandPrimary
             else -> colors.textMuted
         }

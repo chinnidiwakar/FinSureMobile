@@ -24,8 +24,19 @@ val MANUAL_HOLDING_TYPES = listOf(
     HoldingTypeOption("ppf", "PPF"),
     HoldingTypeOption("nps", "NPS"),
     HoldingTypeOption("gold", "Gold"),
+    HoldingTypeOption("property", "Property"),
+    HoldingTypeOption("vehicle", "Vehicle"),
+    HoldingTypeOption("crypto", "Crypto"),
+    HoldingTypeOption("stock", "Stock"),
+    HoldingTypeOption("mutual_fund", "Mutual Fund"),
+    HoldingTypeOption("other_asset", "Other Asset"),
+    HoldingTypeOption("other_liability", "Other Debt"),
     HoldingTypeOption("other", "Other"),
 )
+
+val CURRENCY_OPTIONS = listOf("INR", "USD", "EUR", "GBP", "AED", "SGD")
+private val LIABILITY_TYPES = setOf("credit_card", "other_liability")
+private val LIVE_MANUAL_TYPES = setOf("stock", "etf", "mutual_fund", "crypto")
 
 private val BANK_TYPES = setOf("savings_account", "current_account")
 private val RETIREMENT_TYPES = setOf("ppf", "nps")
@@ -59,6 +70,8 @@ data class HoldingFormState(
     val purity: String = "",
     val formType: String = "",
     val purchaseDate: String = "",
+    val tradingSymbol: String = "",
+    val quantity: String = "",
     val balanceInput: String = "",
     val isActive: Boolean = true,
 ) {
@@ -70,6 +83,7 @@ data class HoldingFormState(
     val isGold: Boolean get() = holdingType == "gold"
     val isNps: Boolean get() = holdingType == "nps"
     val isPpf: Boolean get() = holdingType == "ppf"
+    val isLiveManual: Boolean get() = holdingType in LIVE_MANUAL_TYPES
     val showInstitution: Boolean get() = holdingType in INSTITUTION_TYPES
 
     fun validate(): String? {
@@ -103,6 +117,7 @@ data class HoldingFormState(
             invalidNumber(units, "units"),
             invalidNumber(investedValue, "invested amount"),
             invalidNumber(quantityGrams, "quantity"),
+            invalidNumber(quantity, "quantity"),
             invalidNumber(balanceInput, "balance"),
             invalidDate(startDate, "start date"),
             invalidDate(maturityDate, "maturity date"),
@@ -124,7 +139,7 @@ data class HoldingFormState(
         nickname = nickname.trim(),
         institution = institutionForSave(),
         currency = currency,
-        isAsset = holdingType != "credit_card",
+        isAsset = holdingType !in LIABILITY_TYPES,
         metadata = toMetadata(original = null),
     )
 
@@ -195,6 +210,14 @@ data class HoldingFormState(
                 putNumber("quantity", units)
                 putNumber("invested_value", investedValue)
             }
+            in LIVE_MANUAL_TYPES -> {
+                putText("trading_symbol", tradingSymbol.trim().uppercase())
+                putText("symbol", tradingSymbol.trim().uppercase())
+                if (holdingType == "mutual_fund") putText("scheme_code", schemeCode.trim())
+                putNumber("quantity", quantity)
+                putNumber("units", quantity)
+                putNumber("invested_value", investedValue)
+            }
             "gold" -> {
                 putText("metal", metal.ifBlank { "gold" })
                 putText("platform", platform)
@@ -227,6 +250,7 @@ data class HoldingFormState(
             "metal", "platform", "quantity_grams", "quantity", "purity", "form",
             "invested_value", "average_price", "purchase_date",
         )
+        in LIVE_MANUAL_TYPES -> setOf("trading_symbol", "symbol", "scheme_code", "quantity", "units", "invested_value")
         else -> emptySet()
     }
 }
@@ -257,6 +281,8 @@ fun holdingFormOf(holding: HoldingDto): HoldingFormState = HoldingFormState(
     purity = holding.purity.orEmpty(),
     formType = holding.goldForm.orEmpty(),
     purchaseDate = holding.purchaseDate.orEmpty(),
+    tradingSymbol = holding.tradingSymbol.orEmpty(),
+    quantity = (holding.quantity ?: holding.units).toInputString(),
     balanceInput = "",
     isActive = holding.isActive,
 )

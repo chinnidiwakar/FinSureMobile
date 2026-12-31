@@ -80,6 +80,7 @@ import com.finsure.mobile.core.designsystem.txnFlowStyle
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.NetWorthTimeframe
 import com.finsure.mobile.core.util.RefreshOnResume
+import com.finsure.mobile.data.model.InsightDto
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.repository.DashboardSnapshot
 import java.time.LocalDate
@@ -94,6 +95,7 @@ import com.finsure.mobile.navigation.Routes
 fun DashboardScreen(
     userName: String,
     isDarkTheme: Boolean,
+    themeSwitchingEnabled: Boolean,
     onToggleDarkTheme: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onNavigate: (String) -> Unit,
@@ -137,6 +139,7 @@ fun DashboardScreen(
                     animateEntrance = animateEntrance,
                     userName = userName,
                     isDarkTheme = isDarkTheme,
+                    themeSwitchingEnabled = themeSwitchingEnabled,
                     onToggleDarkTheme = onToggleDarkTheme,
                     onOpenSettings = onOpenSettings,
                     onNavigate = onNavigate,
@@ -153,6 +156,10 @@ fun DashboardScreen(
                         viewModel.togglePrivacyMask()
                     },
                     onRetry = { viewModel.refresh(initial = false) },
+                    onAckInsight = { id ->
+                        haptics.lightTap()
+                        viewModel.acknowledgeInsight(id)
+                    },
                 )
             } else {
             LazyColumn(
@@ -175,6 +182,7 @@ fun DashboardScreen(
                         syncedAt = state.snapshot?.summary?.netWorthSyncedAt,
                         isPrivacyMasked = state.isPrivacyMasked,
                         isDarkTheme = isDarkTheme,
+                        showThemeToggle = themeSwitchingEnabled,
                         onOpenSettings = onOpenSettings,
                         onToggleTheme = {
                             val next = !isDarkTheme
@@ -311,6 +319,20 @@ fun DashboardScreen(
                             }
                         }
 
+                        if (snap.insights.isNotEmpty()) {
+                            item {
+                                StaggeredEntrance(index = 4, animate = animateEntrance) {
+                                    InsightsBento(
+                                        insights = snap.insights,
+                                        onAck = { id ->
+                                            haptics.lightTap()
+                                            viewModel.acknowledgeInsight(id)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
                         // 5. Recent Activity Preview (Lightweight, borderless list)
                         if (snap.summary.recentTransactions.isNotEmpty()) {
                             item {
@@ -338,6 +360,7 @@ private fun DashboardTabletContent(
     animateEntrance: Boolean,
     userName: String,
     isDarkTheme: Boolean,
+    themeSwitchingEnabled: Boolean,
     onToggleDarkTheme: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onNavigate: (String) -> Unit,
@@ -345,6 +368,7 @@ private fun DashboardTabletContent(
     onSelectTimeframe: (com.finsure.mobile.core.util.NetWorthTimeframe) -> Unit,
     onTogglePrivacy: () -> Unit,
     onRetry: () -> Unit,
+    onAckInsight: (String) -> Unit,
 ) {
     val colors = FinTheme.colors
     Column(
@@ -361,6 +385,7 @@ private fun DashboardTabletContent(
             syncedAt = state.snapshot?.summary?.netWorthSyncedAt,
             isPrivacyMasked = state.isPrivacyMasked,
             isDarkTheme = isDarkTheme,
+            showThemeToggle = themeSwitchingEnabled,
             onOpenSettings = onOpenSettings,
             onToggleTheme = { onToggleDarkTheme(!isDarkTheme) },
             onTogglePrivacy = onTogglePrivacy,
@@ -424,8 +449,16 @@ private fun DashboardTabletContent(
                                     onOpenAssets = { onNavigate(Routes.WEALTH) },
                                 )
                             }
-                            if (snap.summary.recentTransactions.isNotEmpty()) {
+                            if (snap.insights.isNotEmpty()) {
                                 StaggeredEntrance(index = 4, animate = animateEntrance) {
+                                    InsightsBento(
+                                        insights = snap.insights,
+                                        onAck = onAckInsight,
+                                    )
+                                }
+                            }
+                            if (snap.summary.recentTransactions.isNotEmpty()) {
+                                StaggeredEntrance(index = 5, animate = animateEntrance) {
                                     RecentActivityBento(
                                         snapshot = snap,
                                         isMasked = state.isPrivacyMasked,
@@ -472,8 +505,16 @@ private fun DashboardTabletContent(
                             onOpenAssets = { onNavigate(Routes.WEALTH) },
                         )
                     }
-                    if (snap.summary.recentTransactions.isNotEmpty()) {
+                    if (snap.insights.isNotEmpty()) {
                         StaggeredEntrance(index = 4, animate = animateEntrance) {
+                            InsightsBento(
+                                insights = snap.insights,
+                                onAck = onAckInsight,
+                            )
+                        }
+                    }
+                    if (snap.summary.recentTransactions.isNotEmpty()) {
+                        StaggeredEntrance(index = 5, animate = animateEntrance) {
                             RecentActivityBento(
                                 snapshot = snap,
                                 isMasked = state.isPrivacyMasked,
@@ -595,6 +636,7 @@ private fun DashboardHeader(
     syncedAt: String?,
     isPrivacyMasked: Boolean,
     isDarkTheme: Boolean,
+    showThemeToggle: Boolean,
     onOpenSettings: () -> Unit,
     onToggleTheme: () -> Unit,
     onTogglePrivacy: () -> Unit,
@@ -643,12 +685,14 @@ private fun DashboardHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SubtleHeaderIcon(
-                icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
-                tint = colors.textSecondary,
-                onClick = onToggleTheme,
-            )
+            if (showThemeToggle) {
+                SubtleHeaderIcon(
+                    icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
+                    tint = colors.textSecondary,
+                    onClick = onToggleTheme,
+                )
+            }
             SubtleHeaderIcon(
                 icon = if (isPrivacyMasked) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                 contentDescription = if (isPrivacyMasked) "Show balances" else "Hide balances",
@@ -1064,6 +1108,34 @@ private fun RecentActivityBento(
                     showPlusSign = isCredit,
                     color = if (txn.isExcludedFromSpend) flow.tint else if (isCredit) colors.gain else colors.loss,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightsBento(
+    insights: List<InsightDto>,
+    onAck: (String) -> Unit,
+) {
+    val colors = FinTheme.colors
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("INSIGHTS", style = FinLabelSmall, color = colors.textSecondary)
+        Spacer(modifier = Modifier.height(FinSpacing.sm))
+        insights.take(5).forEach { insight ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(insight.title, style = FinBodyLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(insight.body, style = FinBodyMedium, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                TextButton(onClick = { onAck(insight.id) }) {
+                    Text("Ack", style = FinLabelSmall, color = colors.brandPrimary)
+                }
             }
         }
     }

@@ -6,6 +6,9 @@ import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.HoldingUpdateRequest
+import com.finsure.mobile.data.model.LoanDto
+import com.finsure.mobile.data.model.LoansSummaryDto
+import com.finsure.mobile.data.model.SparklinePointDto
 import com.finsure.mobile.data.repository.HoldingsRepository
 import com.finsure.mobile.data.repository.PreferencesRepository
 import com.finsure.mobile.data.repository.TransactionsRepository
@@ -22,7 +25,8 @@ import kotlin.math.abs
 import javax.inject.Inject
 
 private val GROUP_ORDER = listOf(
-    "Bank", "Cards", "Wallets", "Fixed Deposits", "Retirement & Gold", "Investments", "Other",
+    "Bank", "Cards", "Wallets", "Fixed Deposits", "Retirement & Gold", "Investments",
+    "Property", "Vehicles", "Crypto", "Other Assets", "Other Debts", "Other",
 )
 
 data class AccountsUiState(
@@ -34,6 +38,8 @@ data class AccountsUiState(
     val notice: String? = null,
     val isSaving: Boolean = false,
     val isDeleting: Boolean = false,
+    val loans: List<LoanDto> = emptyList(),
+    val sparklines: Map<String, List<SparklinePointDto>> = emptyMap(),
 ) {
     val groups: List<Pair<String, List<HoldingDto>>>
         get() = GROUP_ORDER.mapNotNull { group ->
@@ -70,29 +76,39 @@ class AccountsViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            repository.list().fold(
-                onSuccess = { holdings ->
-                    _uiState.update {
-                        it.copy(
-                            holdings = holdings.sortedWith(
-                                compareBy({ GROUP_ORDER.indexOf(it.accountGroup) }, { it.nickname.lowercase() }),
-                            ),
-                            isInitialLoading = false,
-                            isRefreshing = false,
-                            errorMessage = null,
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            isInitialLoading = false,
-                            isRefreshing = false,
-                            errorMessage = err.userMessage(),
-                        )
-                    }
-                },
-            )
+            coroutineScope {
+                val holdingsD = async { repository.list() }
+                val loansD = async { repository.loans() }
+                val sparksD = async { repository.sparklines() }
+                val holdingsResult = holdingsD.await()
+                val loansResult = loansD.await()
+                val sparksResult = sparksD.await()
+                holdingsResult.fold(
+                    onSuccess = { holdings ->
+                        _uiState.update {
+                            it.copy(
+                                holdings = holdings.sortedWith(
+                                    compareBy({ GROUP_ORDER.indexOf(it.accountGroup) }, { it.nickname.lowercase() }),
+                                ),
+                                loans = loansResult.getOrDefault(LoansSummaryDto()).loans,
+                                sparklines = sparksResult.getOrDefault(emptyMap()),
+                                isInitialLoading = false,
+                                isRefreshing = false,
+                                errorMessage = null,
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        _uiState.update {
+                            it.copy(
+                                isInitialLoading = false,
+                                isRefreshing = false,
+                                errorMessage = err.userMessage(),
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 
@@ -110,6 +126,7 @@ class AccountsViewModel @Inject constructor(
                 institution = request.institution,
                 isAsset = request.isAsset,
                 metadata = request.metadata,
+                currency = request.currency,
             ).fold(
                 onSuccess = { created ->
                     val balance = form.balanceValue()

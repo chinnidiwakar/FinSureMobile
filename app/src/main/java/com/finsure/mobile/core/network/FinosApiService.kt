@@ -19,6 +19,8 @@ import com.finsure.mobile.data.model.HoldingCreateRequest
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.HoldingUpdateRequest
 import com.finsure.mobile.data.model.HoldingValuationRequest
+import com.finsure.mobile.data.model.InsightDto
+import com.finsure.mobile.data.model.SparklinePointDto
 import com.finsure.mobile.data.model.IngestEventDto
 import com.finsure.mobile.data.model.LoanDto
 import com.finsure.mobile.data.model.LoansSummaryDto
@@ -52,6 +54,8 @@ import com.finsure.mobile.data.model.InviteCodeDto
 import com.finsure.mobile.data.model.MergeTransactionRequest
 import com.finsure.mobile.data.model.RulePreviewRequest
 import com.finsure.mobile.data.model.RulePreviewResultDto
+import com.finsure.mobile.data.model.AppearanceSettingsDto
+import com.finsure.mobile.data.model.AppearanceSettingsUpdateRequest
 import com.finsure.mobile.data.model.SignupSettingsDto
 import com.finsure.mobile.data.model.SignupSettingsUpdateRequest
 import okhttp3.MultipartBody
@@ -83,6 +87,12 @@ interface FinosApiService {
 
     @GET("/v1/loans")
     suspend fun getLoans(): LoansSummaryDto
+
+    @GET("/v1/insights")
+    suspend fun getInsights(): List<InsightDto>
+
+    @POST("/v1/insights/{id}/ack")
+    suspend fun ackInsight(@Path("id") id: String): InsightDto
 
     @GET("/v1/retirement/plan")
     suspend fun getRetirementPlan(): RetirementProjectionDto
@@ -191,6 +201,9 @@ interface FinosApiService {
 
     @GET("/v1/holdings")
     suspend fun getHoldings(@Query("accounts_only") accountsOnly: Boolean = false): List<HoldingDto>
+
+    @GET("/v1/holdings/sparklines")
+    suspend fun getHoldingSparklines(@Query("days") days: Int = 90): Map<String, List<SparklinePointDto>>
 
     @POST("/v1/holdings")
     suspend fun createHolding(@Body request: HoldingCreateRequest): HoldingDto
@@ -311,6 +324,12 @@ interface FinosApiService {
 
     @POST("/v1/transactions/duplicates/dismiss")
     suspend fun dismissDuplicatePair(@Body request: DismissDuplicateRequest): JsonElement
+
+    @GET("/v1/appearance")
+    suspend fun getAppearanceSettings(): AppearanceSettingsDto
+
+    @PATCH("/v1/appearance")
+    suspend fun updateAppearanceSettings(@Body request: AppearanceSettingsUpdateRequest): AppearanceSettingsDto
 
     // ── #9 Invite Codes & Global Signup Toggle (Admin) ──────────────────────
 

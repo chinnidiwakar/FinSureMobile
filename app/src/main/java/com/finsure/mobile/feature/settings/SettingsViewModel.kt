@@ -19,6 +19,7 @@ import com.finsure.mobile.data.model.IngestEventDto
 import com.finsure.mobile.data.model.ProviderCardDto
 import com.finsure.mobile.data.model.RulePreviewResultDto
 import com.finsure.mobile.data.repository.AdminBackupRepository
+import com.finsure.mobile.data.repository.AppearanceRepository
 import com.finsure.mobile.data.repository.CategoriesRepository
 import com.finsure.mobile.data.repository.ConnectionsRepository
 import com.finsure.mobile.data.repository.PreferencesRepository
@@ -68,6 +69,7 @@ class SettingsViewModel @Inject constructor(
     private val smsClient: SmsIngestClient,
     private val credentialStore: SecureCredentialStore,
     private val adminBackupRepository: AdminBackupRepository,
+    private val appearanceRepository: AppearanceRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -77,8 +79,10 @@ class SettingsViewModel @Inject constructor(
     val themeMode: StateFlow<ThemeMode> = preferences.themeModeFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ThemeMode.SYSTEM,
+        initialValue = ThemeMode.DARK,
     )
+
+    val themeSwitchingEnabled: StateFlow<Boolean> = appearanceRepository.themeSwitchingEnabled
 
     val isPrivacyMasked: StateFlow<Boolean> = preferences.isPrivacyMaskedState
 
@@ -192,7 +196,25 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        if (!appearanceRepository.themeSwitchingEnabled.value) return
         viewModelScope.launch { preferences.setThemeMode(mode) }
+    }
+
+    fun setThemeSwitchingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            appearanceRepository.setThemeSwitchingEnabled(enabled).fold(
+                onSuccess = {
+                    showFeedback(
+                        if (it.themeSwitchingEnabled) {
+                            "Users can switch theme"
+                        } else {
+                            "Theme switching turned off — everyone stays on dark"
+                        },
+                    )
+                },
+                onFailure = { showFeedback(it.userMessage()) },
+            )
+        }
     }
 
     fun setPrivacyMasked(masked: Boolean) {

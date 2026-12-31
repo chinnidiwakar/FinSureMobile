@@ -7,6 +7,7 @@ import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.data.model.BillDto
 import com.finsure.mobile.data.model.ConnectionsResponseDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
+import com.finsure.mobile.data.model.InsightDto
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PortfolioSummaryDto
 import com.finsure.mobile.data.model.RecurringListDto
@@ -25,16 +26,18 @@ data class DashboardSnapshot(
     val recurring: RecurringListDto = RecurringListDto(),
     val connections: ConnectionsResponseDto = ConnectionsResponseDto(),
     val usedCategories: List<String> = emptyList(),
+    val insights: List<InsightDto> = emptyList(),
     val failedSections: Set<String> = emptySet(),
     val sectionErrors: List<String> = emptyList(),
 ) {
     val latestAssets: Double
         get() = netWorthHistory.lastOrNull()?.totalAssets
-            ?: (summary.accounts.filter { it.isAsset }.sumOf { it.balance } + summary.totalInvestments)
+            ?: (summary.accounts.filter { it.isAsset }.sumOf { it.balanceInr } + summary.totalInvestments)
 
     val latestLiabilities: Double
         get() = netWorthHistory.lastOrNull()?.totalLiabilities
-            ?: summary.accounts.filter { !it.isAsset }.sumOf { kotlin.math.abs(it.balance) }
+            ?: (summary.accounts.filter { !it.isAsset }.sumOf { kotlin.math.abs(it.balanceInr) } +
+                summary.unlinkedLoanLiabilities)
 }
 
 @Singleton
@@ -65,6 +68,7 @@ class DashboardRepository @Inject constructor(
         val recurringD = async { safeApiCall { api.getRecurring() } }
         val connectionsD = async { safeApiCall { api.getConnections() } }
         val categoriesD = async { safeApiCall { api.getUsedCategories() } }
+        val insightsD = async { safeApiCall { api.getInsights() } }
 
         val summary = summaryD.await()
         val history = historyD.await()
@@ -73,6 +77,7 @@ class DashboardRepository @Inject constructor(
         val recurring = recurringD.await()
         val connections = connectionsD.await()
         val categories = categoriesD.await()
+        val insights = insightsD.await()
 
         val failed = mutableSetOf<String>()
         val errors = mutableListOf<String>()
@@ -90,6 +95,7 @@ class DashboardRepository @Inject constructor(
         record("Recurring", recurring)
         record("Connections", connections)
         record("Categories", categories)
+        record("Insights", insights)
 
         DashboardSnapshot(
             summary = summary.getOrNull() ?: DashboardSummaryDto(),
@@ -99,6 +105,7 @@ class DashboardRepository @Inject constructor(
             recurring = recurring.getOrDefault(RecurringListDto()),
             connections = connections.getOrDefault(ConnectionsResponseDto()),
             usedCategories = categories.getOrDefault(emptyList()),
+            insights = insights.getOrDefault(emptyList()),
             failedSections = failed,
             sectionErrors = errors,
         )

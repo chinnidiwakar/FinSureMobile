@@ -9,6 +9,7 @@ import com.finsure.mobile.core.network.SessionPreferences
 import com.finsure.mobile.core.session.SessionEvent
 import com.finsure.mobile.core.session.SessionEventBus
 import com.finsure.mobile.data.model.PersonInfo
+import com.finsure.mobile.data.repository.AppearanceRepository
 import com.finsure.mobile.data.repository.AuthRepository
 import com.finsure.mobile.data.repository.PreferencesRepository
 import com.finsure.mobile.data.repository.SessionState
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -33,6 +35,7 @@ class AppViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val preferences: SessionPreferences,
     private val preferencesRepository: PreferencesRepository,
+    private val appearanceRepository: AppearanceRepository,
     private val sessionEventBus: SessionEventBus,
     private val demoDataStore: DemoDataStore,
 ) : ViewModel() {
@@ -42,10 +45,17 @@ class AppViewModel @Inject constructor(
 
     val serverUrl: StateFlow<String> = authRepository.serverUrlState
 
-    val isDarkTheme: StateFlow<Boolean?> = preferences.isDarkThemeFlow.stateIn(
+    val themeSwitchingEnabled: StateFlow<Boolean> = appearanceRepository.themeSwitchingEnabled
+
+    val isDarkTheme: StateFlow<Boolean> = combine(
+        preferences.isDarkThemeFlow,
+        appearanceRepository.themeSwitchingEnabled,
+    ) { darkPref, switchingEnabled ->
+        if (!switchingEnabled) true else darkPref ?: true
+    }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = null,
+        initialValue = true,
     )
 
     val isAmoledTheme: StateFlow<Boolean> = preferences.isAmoledThemeFlow.stateIn(
@@ -103,6 +113,11 @@ class AppViewModel @Inject constructor(
             }
         }
         checkSession()
+        refreshAppearance()
+    }
+
+    fun refreshAppearance() {
+        viewModelScope.launch { appearanceRepository.refresh() }
     }
 
     fun checkSession() {
@@ -115,6 +130,7 @@ class AppViewModel @Inject constructor(
                 SessionState.Unauthenticated -> _gate.value = AuthGate.Login()
                 SessionState.Unreachable -> _gate.value = AuthGate.Unreachable
             }
+            appearanceRepository.refresh()
             isChecking = false
         }
     }
@@ -122,12 +138,14 @@ class AppViewModel @Inject constructor(
     fun onLoginSuccess(person: PersonInfo) {
         DemoSessionState.disable()
         _gate.value = AuthGate.Authenticated(person)
+        refreshAppearance()
     }
 
     fun enterDemoMode() {
         demoDataStore.reset()
         DemoSessionState.enable()
         _gate.value = AuthGate.Authenticated(DemoSessionState.demoPerson)
+        refreshAppearance()
     }
 
     fun signOut() {
@@ -152,6 +170,7 @@ class AppViewModel @Inject constructor(
     }
 
     fun setDarkTheme(isDark: Boolean) {
+        if (!appearanceRepository.themeSwitchingEnabled.value) return
         viewModelScope.launch { preferences.setDarkTheme(isDark) }
     }
 

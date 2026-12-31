@@ -109,6 +109,7 @@ fun FinSureShell(
     userRole: String,
     serverUrl: String,
     isDarkTheme: Boolean,
+    themeSwitchingEnabled: Boolean,
     onToggleDarkTheme: (Boolean) -> Unit,
     isAmoled: Boolean,
     onToggleAmoled: (Boolean) -> Unit,
@@ -272,6 +273,7 @@ fun FinSureShell(
                 DashboardScreen(
                     userName = userName,
                     isDarkTheme = isDarkTheme,
+                    themeSwitchingEnabled = themeSwitchingEnabled,
                     onToggleDarkTheme = onToggleDarkTheme,
                     onOpenSettings = openSettings,
                     onNavigate = navigateToRoute,
@@ -305,6 +307,7 @@ fun FinSureShell(
                     userRole = userRole,
                     serverUrl = serverUrl,
                     isDarkTheme = isDarkTheme,
+                    themeSwitchingEnabled = themeSwitchingEnabled,
                     isAmoled = isAmoled,
                     onToggleAmoled = onToggleAmoled,
                     onBack = { navController.popBackStack() },

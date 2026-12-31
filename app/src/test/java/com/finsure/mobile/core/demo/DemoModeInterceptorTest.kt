@@ -4,6 +4,8 @@ import com.finsure.mobile.data.model.BillsSummaryDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.PersonInfo
+import com.finsure.mobile.data.model.InsightDto
+import com.finsure.mobile.data.model.LoansSummaryDto
 import com.finsure.mobile.data.model.PortfolioSummaryDto
 import com.finsure.mobile.data.model.SpendSummaryDto
 import kotlinx.serialization.json.Json
@@ -66,6 +68,13 @@ class DemoModeInterceptorTest {
 
         val portfolio = json.decodeFromString<PortfolioSummaryDto>(get("/v1/investments/portfolio"))
         assertTrue(portfolio.holdings.isNotEmpty())
+        assertTrue(portfolio.byType.any { it.holdingType == "crypto" })
+
+        val insights = json.decodeFromString<List<InsightDto>>(get("/v1/insights"))
+        assertTrue(insights.isNotEmpty())
+
+        val loans = json.decodeFromString<LoansSummaryDto>(get("/v1/loans"))
+        assertTrue(loans.loans.isNotEmpty())
     }
 
     @Test

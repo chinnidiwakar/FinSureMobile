@@ -129,6 +129,22 @@ fun HoldingFormSheet(
                 placeholder = if (form.isCreditCard) "e.g. Axis Select CC" else "e.g. Axis Salary Account",
             )
 
+            if (!isEdit) {
+                FormLabel("CURRENCY")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CURRENCY_OPTIONS.forEach { option ->
+                        FinPillChip(
+                            label = option,
+                            selected = form.currency == option,
+                            onClick = { update { it.copy(currency = option) } },
+                        )
+                    }
+                }
+            }
+
             if (form.showInstitution) {
                 FormInput(
                     value = form.institution,
@@ -289,6 +305,40 @@ fun HoldingFormSheet(
                         onChange = { value -> update { it.copy(investedValue = value) } },
                         label = "Total invested (₹, optional)",
                         keyboardType = KeyboardType.Decimal,
+                    )
+                }
+            }
+
+            if (form.isLiveManual) {
+                FormSection("LIVE PRICE DETAILS") {
+                    if (form.holdingType == "mutual_fund") {
+                        FormInput(
+                            value = form.schemeCode,
+                            onChange = { value -> update { it.copy(schemeCode = value) } },
+                            label = "Scheme code (optional)",
+                        )
+                    }
+                    FormInput(
+                        value = form.tradingSymbol,
+                        onChange = { value -> update { it.copy(tradingSymbol = value.uppercase()) } },
+                        label = if (form.holdingType == "crypto") "Symbol (e.g. BTC)" else "Trading symbol",
+                    )
+                    FormInput(
+                        value = form.quantity,
+                        onChange = { value -> update { it.copy(quantity = value) } },
+                        label = "Quantity",
+                        keyboardType = KeyboardType.Decimal,
+                    )
+                    FormInput(
+                        value = form.investedValue,
+                        onChange = { value -> update { it.copy(investedValue = value) } },
+                        label = "Invested amount (optional)",
+                        keyboardType = KeyboardType.Decimal,
+                    )
+                    Text(
+                        text = "Quantity plus a symbol is live-priced unless a connector already owns this holding.",
+                        style = FinBodyMedium,
+                        color = colors.textSecondary,
                     )
                 }
             }

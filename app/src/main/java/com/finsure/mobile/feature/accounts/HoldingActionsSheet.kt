@@ -1,11 +1,13 @@
 package com.finsure.mobile.feature.accounts
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.designsystem.FinAmountText
@@ -41,6 +46,7 @@ import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleMedium
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
+import com.finsure.mobile.data.model.SparklinePointDto
 import com.finsure.mobile.core.adaptive.AdaptiveSheet
 
 @Composable
@@ -48,6 +54,7 @@ fun HoldingActionsSheet(
     holding: HoldingDto,
     isMasked: Boolean,
     isBusy: Boolean,
+    sparkline: List<SparklinePointDto> = emptyList(),
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onUpdateBalance: () -> Unit,
@@ -60,6 +67,7 @@ fun HoldingActionsSheet(
             holding = holding,
             isMasked = isMasked,
             isBusy = isBusy,
+            sparkline = sparkline,
             onDismiss = onDismiss,
             onEdit = onEdit,
             onUpdateBalance = onUpdateBalance,
@@ -76,6 +84,7 @@ fun HoldingActionsContent(
     holding: HoldingDto,
     isMasked: Boolean,
     isBusy: Boolean,
+    sparkline: List<SparklinePointDto> = emptyList(),
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onUpdateBalance: () -> Unit,
@@ -85,7 +94,8 @@ fun HoldingActionsContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
-    val isGold = holding.holdingType == "gold" && holding.quantityGrams != null
+    val canAutoValue = (holding.holdingType == "gold" && holding.quantityGrams != null) ||
+        holding.holdingType in setOf("stock", "etf", "mutual_fund", "crypto", "nps")
 
     Column(
         verticalArrangement = Arrangement.spacedBy(FinSpacing.sm),
@@ -134,6 +144,17 @@ fun HoldingActionsContent(
                 Text("Inactive — hidden from summaries", style = FinLabelSmall, color = colors.warning)
             }
 
+            if (sparkline.size >= 2) {
+                Text("90-DAY BALANCE", style = FinLabelSmall, color = colors.textSecondary)
+                HoldingSparkline(
+                    points = sparkline,
+                    color = if (holding.isAsset) colors.brandPrimary else colors.loss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                )
+            }
+
             HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
 
             ActionRow(
@@ -150,10 +171,10 @@ fun HoldingActionsContent(
                 enabled = !isBusy,
                 onClick = onEdit,
             )
-            if (isGold) {
+            if (canAutoValue) {
                 ActionRow(
                     icon = Icons.Rounded.Refresh,
-                    label = "Use today's metal price",
+                    label = if (holding.holdingType == "gold") "Use today's metal price" else "Refresh live price",
                     tint = colors.textPrimary,
                     enabled = !isBusy,
                     onClick = onAutoValue,
@@ -174,6 +195,28 @@ fun HoldingActionsContent(
                 enabled = !isBusy,
                 onClick = onDelete,
             )
+    }
+}
+
+@Composable
+private fun HoldingSparkline(
+    points: List<SparklinePointDto>,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val values = points.map { it.value }
+    val min = values.minOrNull() ?: 0.0
+    val max = values.maxOrNull() ?: 0.0
+    val span = (max - min).takeIf { it > 0.0 } ?: 1.0
+    Canvas(modifier = modifier) {
+        if (values.size < 2) return@Canvas
+        val path = Path()
+        values.forEachIndexed { index, value ->
+            val x = size.width * index / (values.size - 1).toFloat()
+            val y = size.height - ((value - min) / span).toFloat() * size.height
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, color = color, style = Stroke(width = 4f, cap = StrokeCap.Round))
     }
 }
 
