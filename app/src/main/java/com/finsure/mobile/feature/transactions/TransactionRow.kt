@@ -111,7 +111,7 @@ fun TransactionRow(
                 if (excluded) {
                     TransactionBadge(label = txn.txnType.replace("_", " "))
                 } else if (txn.isPending) {
-                    TransactionBadge(label = "pending")
+                    TransactionBadge(label = "partial")
                 }
                 if (txn.needsReview) {
                     Icon(

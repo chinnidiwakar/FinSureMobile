@@ -176,6 +176,9 @@ fun FinSureShell(
     val openSettings: () -> Unit = {
         navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
     }
+    val openAccountSettings: () -> Unit = {
+        navController.navigate(Routes.ACCOUNT_SETTINGS) { launchSingleTop = true }
+    }
     val selectTab: (Int) -> Unit = { index ->
         val route = Routes.tabRoutes.getOrNull(index)
         if (route != null && route != currentRoute) {
@@ -200,6 +203,7 @@ fun FinSureShell(
                 onSelect = selectTab,
                 userName = userName,
                 onOpenSettings = openSettings,
+                onOpenAccount = openAccountSettings,
                 showFab = showQuickAddAction,
                 onFabClick = {
                     quickAddViewModel.clearError()
@@ -315,6 +319,27 @@ fun FinSureShell(
                     onOpenCategoryRules = { navController.navigate(Routes.CATEGORY_RULES) },
                     onOpenSmsActivity = { navController.navigate(Routes.SMS_ACTIVITY) },
                     onOpenInviteCodes = { navController.navigate(Routes.INVITE_CODES) },
+                    section = "services",
+                    onChangeServer = onChangeServer,
+                    onLoggedOut = onLoggedOut,
+                )
+            }
+            composable(Routes.ACCOUNT_SETTINGS) {
+                SettingsScreen(
+                    userName = userName,
+                    userEmail = userEmail,
+                    userRole = userRole,
+                    serverUrl = serverUrl,
+                    isDarkTheme = isDarkTheme,
+                    themeSwitchingEnabled = themeSwitchingEnabled,
+                    isAmoled = isAmoled,
+                    onToggleAmoled = onToggleAmoled,
+                    onBack = { navController.popBackStack() },
+                    onOpenConnections = { navController.navigate(Routes.CONNECTIONS) },
+                    onOpenCategoryRules = { navController.navigate(Routes.CATEGORY_RULES) },
+                    onOpenSmsActivity = { navController.navigate(Routes.SMS_ACTIVITY) },
+                    onOpenInviteCodes = { navController.navigate(Routes.INVITE_CODES) },
+                    section = "account",
                     onChangeServer = onChangeServer,
                     onLoggedOut = onLoggedOut,
                 )
@@ -346,6 +371,7 @@ fun FinSureShell(
                     quickAddViewModel.clearError()
                     showQuickAdd = true
                 },
+                onOpenAccount = openAccountSettings,
                 onExpandRequest = {
                     navSettleJob?.cancel()
                     isNavCompact = false

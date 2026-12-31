@@ -8,6 +8,7 @@ object Routes {
     const val WEALTH = "wealth"
     const val ACCOUNTS = "accounts"
     const val SETTINGS = "settings"
+    const val ACCOUNT_SETTINGS = "account_settings"
     const val CONNECTIONS = "connections"
     const val CATEGORY_RULES = "category_rules"
     const val SMS_ACTIVITY = "sms_activity"

@@ -129,8 +129,11 @@ fun SettingsScreen(
     onOpenInviteCodes: () -> Unit = {},
     onChangeServer: (String) -> Unit,
     onLoggedOut: () -> Unit,
+    section: String = "services",
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
+    val showAccount = section == "account"
+    val showServices = !showAccount
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val adaptive = com.finsure.mobile.core.adaptive.LocalFinAdaptive.current
@@ -235,12 +238,12 @@ fun SettingsScreen(
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Settings", style = FinTitleLarge, color = colors.textPrimary)
+                    Text(if (showAccount) "You" else "Settings", style = FinTitleLarge, color = colors.textPrimary)
                 }
             }
 
             // 1. Account & Security
-            item {
+            if (showAccount) item {
                 BentoCard(modifier = Modifier.fillMaxWidth()) {
                     Text("ACCOUNT & SECURITY", style = FinLabelSmall, color = colors.textSecondary)
                     Spacer(modifier = Modifier.height(FinSpacing.md))
@@ -303,19 +306,6 @@ fun SettingsScreen(
                         },
                     )
 
-                    if (!isDemo && userRole.equals("admin", ignoreCase = true)) {
-                        HorizontalDivider(
-                            color = colors.borderSubtle,
-                            modifier = Modifier.padding(vertical = FinSpacing.sm),
-                        )
-                        SettingsNavRow(
-                            icon = Icons.Rounded.Key,
-                            title = "Invite Codes & Signups",
-                            subtitle = "Generate/revoke codes & toggle signups on/off",
-                            onClick = onOpenInviteCodes,
-                        )
-                    }
-
                     if (!isDemo) {
                         val ctx = LocalContext.current
                         val canBio = remember { BiometricHelper.canAuthenticate(ctx) }
@@ -345,7 +335,7 @@ fun SettingsScreen(
             }
 
             // 2. Appearance & Privacy
-            item {
+            if (showAccount) item {
                 BentoCard(modifier = Modifier.fillMaxWidth()) {
                     Text("APPEARANCE & PRIVACY", style = FinLabelSmall, color = colors.textSecondary)
                     Spacer(modifier = Modifier.height(FinSpacing.md))
@@ -383,27 +373,6 @@ fun SettingsScreen(
                                 }
                             }
                         }
-
-                        HorizontalDivider(
-                            color = colors.borderSubtle,
-                            modifier = Modifier.padding(vertical = FinSpacing.md),
-                        )
-                    }
-
-                    if (!isDemo && userRole.equals("admin", ignoreCase = true)) {
-                        SettingsSwitchRow(
-                            title = "Allow theme switching",
-                            subtitle = if (themeSwitchingAllowed) {
-                                "Users can switch between dark and light. Dark stays the default."
-                            } else {
-                                "Users have no theme toggle and stay on dark mode."
-                            },
-                            checked = themeSwitchingAllowed,
-                            onCheckedChange = {
-                                haptics.toggle(it)
-                                viewModel.setThemeSwitchingEnabled(it)
-                            },
-                        )
 
                         HorizontalDivider(
                             color = colors.borderSubtle,
@@ -549,7 +518,7 @@ fun SettingsScreen(
             }
 
             // 3. Notifications (Android 13+ runtime permission + app toggle)
-            item {
+            if (showAccount) item {
                 val notificationStatus = remember(notificationRefreshTick, notificationsAsked, alertsEnabled, hostActivity) {
                     NotificationPermission.status(appContext, hostActivity, notificationsAsked)
                 }
@@ -654,8 +623,21 @@ fun SettingsScreen(
                 }
             }
 
+            if (showAccount) item {
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("STATEMENT UNLOCK", style = FinLabelSmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(FinSpacing.sm))
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Key,
+                        title = "Statement Passwords (DOB)",
+                        subtitle = if (state.hasDob) "DOB configured for PDF unlocking" else "Not set",
+                        onClick = { showDobSheet = true },
+                    )
+                }
+            }
+
             // 4. Connections & Data
-            item {
+            if (showServices) item {
                 BentoCard(modifier = Modifier.fillMaxWidth()) {
                     Text("CONNECTIONS & DATA", style = FinLabelSmall, color = colors.textSecondary)
                     Spacer(modifier = Modifier.height(FinSpacing.sm))
@@ -665,18 +647,6 @@ fun SettingsScreen(
                         title = "Connections & Sync",
                         subtitle = if (activeConns > 0) "$activeConns active integration(s)" else "Manage Gmail & broker connectors",
                         onClick = onOpenConnections,
-                    )
-
-                    HorizontalDivider(
-                        color = colors.borderSubtle,
-                        modifier = Modifier.padding(vertical = FinSpacing.sm),
-                    )
-
-                    SettingsNavRow(
-                        icon = Icons.Rounded.Key,
-                        title = "Statement Passwords (DOB)",
-                        subtitle = if (state.hasDob) "DOB configured for PDF unlocking" else "Not set",
-                        onClick = { showDobSheet = true },
                     )
 
                     HorizontalDivider(
@@ -948,8 +918,38 @@ fun SettingsScreen(
                 }
             }
 
+            if (showServices && !isDemo && userRole.equals("admin", ignoreCase = true)) item {
+                BentoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("HOUSEHOLD", style = FinLabelSmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(FinSpacing.md))
+                    SettingsSwitchRow(
+                        title = "Allow theme switching",
+                        subtitle = if (themeSwitchingAllowed) {
+                            "Users can switch between dark and light. Dark stays the default."
+                        } else {
+                            "Users have no theme toggle and stay on dark mode."
+                        },
+                        checked = themeSwitchingAllowed,
+                        onCheckedChange = {
+                            haptics.toggle(it)
+                            viewModel.setThemeSwitchingEnabled(it)
+                        },
+                    )
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Key,
+                        title = "Invite Codes & Signups",
+                        subtitle = "Generate/revoke codes & toggle signups on/off",
+                        onClick = onOpenInviteCodes,
+                    )
+                }
+            }
+
             // 5. Server & Diagnostics
-            item {
+            if (showServices) item {
                 BentoCard(modifier = Modifier.fillMaxWidth()) {
                     Text("SERVER & DIAGNOSTICS", style = FinLabelSmall, color = colors.textSecondary)
                     Spacer(modifier = Modifier.height(FinSpacing.sm))
@@ -992,7 +992,7 @@ fun SettingsScreen(
             }
 
             // Sign Out
-            item {
+            if (showAccount) item {
                 Button(
                     onClick = { showSignOutDialog = true },
                     shape = RoundedCornerShape(999.dp),

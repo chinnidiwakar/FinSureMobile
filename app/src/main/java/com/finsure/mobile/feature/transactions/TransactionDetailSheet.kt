@@ -148,7 +148,7 @@ fun TransactionDetailContent(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusChip(transaction.txnType.replace("_", " "))
                 StatusChip(transaction.source)
-                if (transaction.isPending) StatusChip("pending")
+                if (transaction.isPending) StatusChip("partial")
                 if (transaction.observationCount > 1) {
                     StatusChip("${transaction.observationCount} sources")
                 }

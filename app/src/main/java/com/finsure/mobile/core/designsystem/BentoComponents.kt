@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CurrencyRupee
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -617,6 +618,7 @@ fun FloatingBottomNav(
     hazeState: HazeState? = null,
     showFab: Boolean = false,
     onFabClick: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
@@ -672,6 +674,29 @@ fun FloatingBottomNav(
                 .widthIn(max = 620.dp)
                 .fillMaxWidth(),
         ) {
+            val accountInteraction = remember { MutableInteractionSource() }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(if (isCompact) 52.dp else 64.dp)
+                    .tactilePress(interactionSource = accountInteraction, pressedScale = 0.90f)
+                    .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = CircleShape)
+                    .clickable(
+                        interactionSource = accountInteraction,
+                        indication = null,
+                    ) {
+                        haptics.lightTap()
+                        onOpenAccount()
+                    },
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Person,
+                    contentDescription = "You",
+                    tint = contentColor,
+                    modifier = Modifier.size(if (isCompact) 22.dp else 26.dp),
+                )
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -895,6 +920,7 @@ fun FinNavRail(
     onSelect: (Int) -> Unit,
     userName: String,
     onOpenSettings: () -> Unit,
+    onOpenAccount: () -> Unit = onOpenSettings,
     showFab: Boolean,
     onFabClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1176,6 +1202,7 @@ fun FinNavRail(
 
             Spacer(modifier = Modifier.height(8.dp))
             val settingsInteraction = remember { MutableInteractionSource() }
+            val accountInteraction = remember { MutableInteractionSource() }
             val initial = userName.firstOrNull()?.uppercaseChar()?.toString() ?: "F"
             if (extended) {
                 Row(
@@ -1191,6 +1218,34 @@ fun FinNavRail(
                         )
                         .padding(horizontal = 12.dp),
                 ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = "Settings",
+                        tint = unselectedColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Settings",
+                        style = FinBodyMedium,
+                        color = unselectedColor,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(itemShape)
+                        .clickable(
+                            interactionSource = accountInteraction,
+                            indication = null,
+                            onClick = onOpenAccount,
+                        )
+                        .padding(horizontal = 12.dp),
+                ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -1203,16 +1258,10 @@ fun FinNavRail(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Settings",
+                        text = "You",
                         style = FinBodyMedium,
                         color = unselectedColor,
                         modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = null,
-                        tint = unselectedColor,
-                        modifier = Modifier.size(18.dp),
                     )
                 }
             } else {
@@ -1221,12 +1270,40 @@ fun FinNavRail(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(60.dp)
+                        .height(52.dp)
                         .clip(itemShape)
                         .clickable(
                             interactionSource = settingsInteraction,
                             indication = null,
                             onClick = onOpenSettings,
+                        ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = "Settings",
+                        tint = unselectedColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Settings",
+                        style = HudTabLabelStyle,
+                        color = unselectedColor,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(60.dp)
+                        .clip(itemShape)
+                        .clickable(
+                            interactionSource = accountInteraction,
+                            indication = null,
+                            onClick = onOpenAccount,
                         ),
                 ) {
                     Box(
@@ -1241,7 +1318,7 @@ fun FinNavRail(
                     }
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = "Settings",
+                        text = "You",
                         style = HudTabLabelStyle,
                         color = unselectedColor,
                         maxLines = 1,
