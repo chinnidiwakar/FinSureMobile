@@ -76,6 +76,7 @@ fun WealthScreen(
     userName: String,
     onOpenSettings: () -> Unit,
     onOpenAccounts: () -> Unit,
+    onOpenAnalytics: () -> Unit = {},
     viewModel: WealthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +112,7 @@ fun WealthScreen(
                     userName = userName,
                     onOpenSettings = onOpenSettings,
                     onOpenAccounts = onOpenAccounts,
+                    onOpenAnalytics = onOpenAnalytics,
                     onSelectTimeframe = viewModel::selectTimeframe,
                     onSelectType = viewModel::selectType,
                     selectedInvestment = selectedInvestment,
@@ -139,6 +141,9 @@ fun WealthScreen(
                         userName = userName,
                         onOpenSettings = onOpenSettings,
                         trailing = {
+                            TextButton(onClick = onOpenAnalytics) {
+                                Text("Analytics", style = FinLabelSmall, color = colors.brandPrimary)
+                            }
                             TextButton(onClick = onOpenAccounts) {
                                 Text("Accounts", style = FinLabelSmall, color = colors.brandPrimary)
                             }
@@ -255,6 +260,7 @@ private fun WealthTabletContent(
     userName: String,
     onOpenSettings: () -> Unit,
     onOpenAccounts: () -> Unit,
+    onOpenAnalytics: () -> Unit,
     onSelectTimeframe: (NetWorthTimeframe) -> Unit,
     onSelectType: (String) -> Unit,
     selectedInvestment: InvestmentHoldingDto?,
@@ -277,6 +283,9 @@ private fun WealthTabletContent(
             userName = userName,
             onOpenSettings = onOpenSettings,
             trailing = {
+                TextButton(onClick = onOpenAnalytics) {
+                    Text("Analytics", style = FinLabelSmall, color = colors.brandPrimary)
+                }
                 TextButton(onClick = onOpenAccounts) {
                     Text("Accounts", style = FinLabelSmall, color = colors.brandPrimary)
                 }

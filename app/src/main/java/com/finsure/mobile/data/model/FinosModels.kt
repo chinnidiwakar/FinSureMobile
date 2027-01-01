@@ -674,6 +674,104 @@ data class CalendarFeedDto(
     val url: String? = null,
 )
 
+// ── Portfolio analytics (valuation-first) ────────────────────────────────────
+
+@Serializable
+data class PortfolioRiskDto(
+    @SerialName("volatility_pct") val volatilityPct: Double? = null,
+    val sharpe: Double? = null,
+    val sortino: Double? = null,
+    @SerialName("max_drawdown_pct") val maxDrawdownPct: Double? = null,
+    @SerialName("peak_date") val peakDate: String? = null,
+    @SerialName("trough_date") val troughDate: String? = null,
+    val observations: Int = 0,
+)
+
+@Serializable
+data class HoldingXirrDto(
+    @SerialName("holding_id") val holdingId: String = "",
+    val nickname: String = "",
+    @SerialName("xirr_pct") val xirrPct: Double? = null,
+    val basis: String? = null,
+    val reason: String? = null,
+)
+
+@Serializable
+data class PortfolioCoverageDto(
+    @SerialName("snapshot_from") val snapshotFrom: String? = null,
+    @SerialName("snapshot_to") val snapshotTo: String? = null,
+    @SerialName("snapshot_count") val snapshotCount: Int = 0,
+    val notes: List<String> = emptyList(),
+)
+
+@Serializable
+data class PortfolioPerformanceDto(
+    val period: String = "1Y",
+    @SerialName("start_date") val startDate: String? = null,
+    @SerialName("end_date") val endDate: String? = null,
+    @SerialName("twr_pct") val twrPct: Double? = null,
+    val risk: PortfolioRiskDto = PortfolioRiskDto(),
+    val xirr: List<HoldingXirrDto> = emptyList(),
+    val coverage: PortfolioCoverageDto = PortfolioCoverageDto(),
+)
+
+@Serializable
+data class PortfolioXrayCheckDto(
+    val id: String = "",
+    val title: String = "",
+    val status: String = "ok",
+    val value: String = "",
+    val detail: String = "",
+)
+
+@Serializable
+data class PortfolioXrayDto(
+    val checks: List<PortfolioXrayCheckDto> = emptyList(),
+)
+
+@Serializable
+data class AllocationBucketDto(
+    val bucket: String = "",
+    val label: String = "",
+    @SerialName("current_value")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val currentValue: Double = 0.0,
+    @SerialName("current_pct") val currentPct: Double = 0.0,
+    @SerialName("target_pct") val targetPct: Double? = null,
+    @SerialName("drift_pp") val driftPp: Double? = null,
+    val status: String = "no_target",
+)
+
+@Serializable
+data class RebalanceActionDto(
+    val bucket: String = "",
+    val action: String = "hold",
+    @SerialName("amount_inr")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amountInr: Double = 0.0,
+)
+
+@Serializable
+data class PortfolioAllocationDto(
+    @SerialName("total_value")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val totalValue: Double = 0.0,
+    val buckets: List<AllocationBucketDto> = emptyList(),
+    @SerialName("rebalance_plan") val rebalancePlan: List<RebalanceActionDto> = emptyList(),
+    @SerialName("targets_set") val targetsSet: Boolean = false,
+)
+
+@Serializable
+data class TargetInputDto(
+    val bucket: String,
+    @SerialName("target_pct") val targetPct: Double? = null,
+)
+
+@Serializable
+data class TargetsUpdateRequest(
+    val targets: List<TargetInputDto>,
+)
+
 // ── Recurring ────────────────────────────────────────────────────────────────
 
 @Serializable

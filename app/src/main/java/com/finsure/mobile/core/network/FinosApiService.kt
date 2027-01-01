@@ -39,7 +39,11 @@ import com.finsure.mobile.data.model.MfaVerifyLoginRequest
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.PersonInfo
+import com.finsure.mobile.data.model.PortfolioAllocationDto
+import com.finsure.mobile.data.model.PortfolioPerformanceDto
 import com.finsure.mobile.data.model.PortfolioSummaryDto
+import com.finsure.mobile.data.model.PortfolioXrayDto
+import com.finsure.mobile.data.model.TargetsUpdateRequest
 import com.finsure.mobile.data.model.RecurringListDto
 import com.finsure.mobile.data.model.RecurringSeriesDto
 import com.finsure.mobile.data.model.RecurringVerdictRequest
@@ -235,6 +239,18 @@ interface FinosApiService : ImportCatalogApi {
 
     @GET("/v1/calendar/feed")
     suspend fun getCalendarFeed(): CalendarFeedDto
+
+    @GET("/v1/investments/analytics/performance")
+    suspend fun getPortfolioPerformance(@Query("period") period: String = "1Y"): PortfolioPerformanceDto
+
+    @GET("/v1/investments/analytics/xray")
+    suspend fun getPortfolioXray(): PortfolioXrayDto
+
+    @GET("/v1/investments/analytics/allocation")
+    suspend fun getPortfolioAllocation(): PortfolioAllocationDto
+
+    @PUT("/v1/investments/analytics/targets")
+    suspend fun savePortfolioTargets(@Body request: TargetsUpdateRequest): PortfolioAllocationDto
 
     @POST("/v1/calendar/feed")
     suspend fun createCalendarFeed(): CalendarFeedDto

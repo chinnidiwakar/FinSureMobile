@@ -73,6 +73,7 @@ import com.finsure.mobile.feature.settings.SmsActivityScreen
 import com.finsure.mobile.feature.settings.StatementVaultScreen
 import com.finsure.mobile.feature.spend.SpendScreen
 import com.finsure.mobile.feature.bills.BillsCalendarScreen
+import com.finsure.mobile.feature.wealth.PortfolioAnalyticsScreen
 import com.finsure.mobile.feature.transactions.TransactionsScreen
 import com.finsure.mobile.feature.wealth.WealthScreen
 import com.finsure.mobile.navigation.Routes
@@ -302,7 +303,11 @@ fun FinSureShell(
                     userName = userName,
                     onOpenSettings = openSettings,
                     onOpenAccounts = { navController.navigate(Routes.ACCOUNTS) },
+                    onOpenAnalytics = { navController.navigate(Routes.WEALTH_ANALYTICS) },
                 )
+            }
+            composable(Routes.WEALTH_ANALYTICS) {
+                PortfolioAnalyticsScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.ACCOUNTS) {
                 AccountsScreen(
