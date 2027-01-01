@@ -72,6 +72,7 @@ import com.finsure.mobile.feature.settings.SettingsScreen
 import com.finsure.mobile.feature.settings.SmsActivityScreen
 import com.finsure.mobile.feature.settings.StatementVaultScreen
 import com.finsure.mobile.feature.spend.SpendScreen
+import com.finsure.mobile.feature.bills.BillsCalendarScreen
 import com.finsure.mobile.feature.transactions.TransactionsScreen
 import com.finsure.mobile.feature.wealth.WealthScreen
 import com.finsure.mobile.navigation.Routes
@@ -290,7 +291,11 @@ fun FinSureShell(
                 BillsScreen(
                     userName = userName,
                     onOpenSettings = openSettings,
+                    onOpenCalendar = { navController.navigate(Routes.BILLS_CALENDAR) },
                 )
+            }
+            composable(Routes.BILLS_CALENDAR) {
+                BillsCalendarScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.WEALTH) {
                 WealthScreen(

@@ -99,6 +99,7 @@ private val BILL_CATEGORIES = listOf(
 fun BillsScreen(
     userName: String,
     onOpenSettings: () -> Unit,
+    onOpenCalendar: () -> Unit = {},
     viewModel: BillsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -108,6 +109,10 @@ fun BillsScreen(
     val adaptive = LocalFinAdaptive.current
     var showAddBill by rememberSaveable { mutableStateOf(false) }
     var showSettled by rememberSaveable { mutableStateOf(false) }
+    val onSnooze: (String) -> Unit = { id ->
+        haptics.mediumTap()
+        viewModel.snooze(id)
+    }
 
     RefreshOnResume { viewModel.refresh() }
 
@@ -126,6 +131,8 @@ fun BillsScreen(
                     showSettled = showSettled,
                     onToggleSettled = { showSettled = !showSettled },
                     onOpenSettings = onOpenSettings,
+                    onOpenCalendar = onOpenCalendar,
+                    onSnooze = { id -> haptics.mediumTap(); viewModel.snooze(id) },
                     onAddBill = { showAddBill = true },
                     onRetry = { viewModel.refresh() },
                     onDismissError = viewModel::clearActionError,
@@ -158,6 +165,9 @@ fun BillsScreen(
                         userName = userName,
                         onOpenSettings = onOpenSettings,
                         trailing = {
+                            TextButton(onClick = onOpenCalendar) {
+                                Text("Calendar", style = FinLabelSmall, color = colors.brandPrimary)
+                            }
                             TextButton(onClick = { showAddBill = true }) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -344,6 +354,8 @@ private fun BillsTabletContent(
     showSettled: Boolean,
     onToggleSettled: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onSnooze: (String) -> Unit,
     onAddBill: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
@@ -364,6 +376,9 @@ private fun BillsTabletContent(
             userName = userName,
             onOpenSettings = onOpenSettings,
             trailing = {
+                TextButton(onClick = onOpenCalendar) {
+                    Text("Calendar", style = FinLabelSmall, color = colors.brandPrimary)
+                }
                 TextButton(onClick = onAddBill) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -418,6 +433,7 @@ private fun BillsTabletContent(
                                 isMasked = isMasked,
                                 pendingIds = state.pendingIds,
                                 onStatus = onStatus,
+                                    onSnooze = onSnooze,
                             )
                         }
                         if (state.dueSoonBills.isNotEmpty()) {
@@ -428,6 +444,7 @@ private fun BillsTabletContent(
                                 isMasked = isMasked,
                                 pendingIds = state.pendingIds,
                                 onStatus = onStatus,
+                                    onSnooze = onSnooze,
                             )
                         }
                         if (state.upcomingBills.isNotEmpty()) {
@@ -438,6 +455,7 @@ private fun BillsTabletContent(
                                 isMasked = isMasked,
                                 pendingIds = state.pendingIds,
                                 onStatus = onStatus,
+                                    onSnooze = onSnooze,
                             )
                         }
                     }
@@ -475,6 +493,7 @@ private fun BillsTabletContent(
                         isMasked = isMasked,
                         pendingIds = state.pendingIds,
                         onStatus = onStatus,
+                                    onSnooze = onSnooze,
                     )
                 }
                 if (state.dueSoonBills.isNotEmpty()) {
@@ -485,6 +504,7 @@ private fun BillsTabletContent(
                         isMasked = isMasked,
                         pendingIds = state.pendingIds,
                         onStatus = onStatus,
+                                    onSnooze = onSnooze,
                     )
                 }
                 if (state.upcomingBills.isNotEmpty()) {
@@ -495,6 +515,7 @@ private fun BillsTabletContent(
                         isMasked = isMasked,
                         pendingIds = state.pendingIds,
                         onStatus = onStatus,
+                                    onSnooze = onSnooze,
                     )
                 }
                 if (state.recurring.active.isNotEmpty() || state.recurring.candidates.isNotEmpty()) {
@@ -637,6 +658,7 @@ private fun BillSection(
     isMasked: Boolean,
     pendingIds: Set<String>,
     onStatus: (String, String) -> Unit,
+    onSnooze: (String) -> Unit = {},
 ) {
     val colors = FinTheme.colors
     BentoCard(modifier = Modifier.fillMaxWidth()) {
@@ -657,6 +679,7 @@ private fun BillSection(
                 isMasked = isMasked,
                 pending = bill.id in pendingIds,
                 onStatus = onStatus,
+                onSnooze = { onSnooze(bill.id) },
             )
             if (index < bills.lastIndex) {
                 HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
@@ -671,6 +694,7 @@ private fun OpenBillRow(
     isMasked: Boolean,
     pending: Boolean,
     onStatus: (String, String) -> Unit,
+    onSnooze: () -> Unit = {},
 ) {
     val colors = FinTheme.colors
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
@@ -687,6 +711,8 @@ private fun OpenBillRow(
                     text = listOfNotNull(
                         bill.category?.replace("_", " "),
                         dueLabel(bill),
+                        bill.snoozedUntil?.let { "snoozed until $it" },
+                        bill.installmentTotal?.let { "installment ${bill.installmentNo ?: 1}/$it" },
                     ).joinToString(" · "),
                     style = FinBodyMedium,
                     color = if (bill.displayStatus == "overdue") colors.loss else colors.textSecondary,
@@ -714,8 +740,14 @@ private fun OpenBillRow(
             LinearProgress()
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(FinSpacing.xs)) {
+                TextButton(onClick = onSnooze) {
+                    Text("Snooze 7d", style = FinLabelSmall, color = colors.textSecondary)
+                }
                 TextButton(onClick = { onStatus(bill.id, "paid") }) {
                     Text("Paid", style = FinLabelSmall, color = colors.gain)
+                }
+                TextButton(onClick = { onStatus(bill.id, "skipped") }) {
+                    Text("Skip", style = FinLabelSmall, color = colors.textMuted)
                 }
                 TextButton(onClick = { onStatus(bill.id, "dismissed") }) {
                     Text("Dismiss", style = FinLabelSmall, color = colors.textMuted)

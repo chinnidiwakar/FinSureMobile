@@ -5,6 +5,7 @@ object Routes {
     const val TRANSACTIONS = "transactions"
     const val SPEND = "spend"
     const val BILLS = "bills"
+    const val BILLS_CALENDAR = "bills_calendar"
     const val WEALTH = "wealth"
     const val ACCOUNTS = "accounts"
     const val SETTINGS = "settings"

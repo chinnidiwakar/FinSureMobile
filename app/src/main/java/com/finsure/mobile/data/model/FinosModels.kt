@@ -576,9 +576,14 @@ data class BillDto(
     @SerialName("paid_at") val paidAt: String? = null,
     @SerialName("paid_via") val paidVia: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("bill_type") val billType: String = "bill",
+    @SerialName("snoozed_until") val snoozedUntil: String? = null,
+    @SerialName("is_snoozed") val isSnoozed: Boolean = false,
+    @SerialName("installment_no") val installmentNo: Int? = null,
+    @SerialName("installment_total") val installmentTotal: Int? = null,
 ) {
     val isOpen: Boolean get() = status == "open"
-    val isSettled: Boolean get() = status == "paid" || status == "dismissed"
+    val isSettled: Boolean get() = status == "paid" || status == "dismissed" || status == "skipped"
 }
 
 @Serializable
@@ -599,6 +604,7 @@ data class BillPatchRequest(
     val status: String? = null,
     val kind: String? = null,
     val category: String? = null,
+    @SerialName("snoozed_until") val snoozedUntil: String? = null,
 )
 
 @Serializable
@@ -608,6 +614,64 @@ data class BillCreateRequest(
     val biller: String,
     @SerialName("amount_due") val amountDue: String,
     @SerialName("due_date") val dueDate: String,
+)
+
+@Serializable
+data class PaymentCandidateDto(
+    @SerialName("txn_id") val txnId: String = "",
+    @SerialName("txn_date") val txnDate: String = "",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amount: Double = 0.0,
+    val description: String = "",
+    val confidence: String = "medium",
+    val reason: String = "",
+)
+
+@Serializable
+data class TxnIdRequest(
+    @SerialName("txn_id") val txnId: String,
+)
+
+@Serializable
+data class CalendarEventDto(
+    val date: String = "",
+    val type: String = "bill",
+    @SerialName("bill_id") val billId: String? = null,
+    @SerialName("paycheck_id") val paycheckId: String? = null,
+    val title: String = "",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amount: Double = 0.0,
+    val status: String = "",
+    @SerialName("bill_type") val billType: String = "bill",
+    @SerialName("installment_no") val installmentNo: Int? = null,
+    @SerialName("installment_total") val installmentTotal: Int? = null,
+    @SerialName("account_id") val accountId: String? = null,
+)
+
+@Serializable
+data class PaycheckDto(
+    val id: String,
+    val label: String = "",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amount: Double = 0.0,
+    val cadence: String = "monthly",
+    @SerialName("next_date") val nextDate: String = "",
+    @SerialName("account_id") val accountId: String? = null,
+    @SerialName("is_active") val isActive: Boolean = true,
+)
+
+@Serializable
+data class PaycheckCreateRequest(
+    val label: String,
+    val amount: String,
+    val cadence: String,
+    @SerialName("next_date") val nextDate: String,
+)
+
+@Serializable
+data class CalendarFeedDto(
+    val token: String? = null,
+    val url: String? = null,
 )
 
 // ── Recurring ────────────────────────────────────────────────────────────────

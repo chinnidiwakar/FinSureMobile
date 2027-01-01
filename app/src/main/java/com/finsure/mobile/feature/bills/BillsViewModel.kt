@@ -97,6 +97,24 @@ class BillsViewModel @Inject constructor(
         }
     }
 
+    fun snooze(id: String, days: Int = 7) {
+        val until = java.time.LocalDate.now().plusDays(days.toLong()).toString()
+        _uiState.update { it.copy(pendingIds = it.pendingIds + id, actionError = null) }
+        viewModelScope.launch {
+            repository.snooze(id, until).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(pendingIds = it.pendingIds - id) }
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(pendingIds = it.pendingIds - id, actionError = err.userMessage())
+                    }
+                },
+            )
+        }
+    }
+
     fun setStatus(id: String, status: String) {
         optimisticStatus(id, status)
         viewModelScope.launch {
@@ -178,6 +196,7 @@ class BillsViewModel @Inject constructor(
                             displayStatus = when (status) {
                                 "paid" -> "paid"
                                 "dismissed" -> "dismissed"
+                                "skipped" -> "skipped"
                                 else -> when {
                                     bill.daysUntilDue < 0 -> "overdue"
                                     bill.daysUntilDue <= 7 -> "due_soon"

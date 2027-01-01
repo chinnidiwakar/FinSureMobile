@@ -3,6 +3,12 @@ package com.finsure.mobile.core.network
 import com.finsure.mobile.data.model.ApplyCategorizationResultDto
 import com.finsure.mobile.data.model.AutoSyncUpdateRequest
 import com.finsure.mobile.data.model.BillCreateRequest
+import com.finsure.mobile.data.model.CalendarEventDto
+import com.finsure.mobile.data.model.CalendarFeedDto
+import com.finsure.mobile.data.model.PaycheckCreateRequest
+import com.finsure.mobile.data.model.PaycheckDto
+import com.finsure.mobile.data.model.PaymentCandidateDto
+import com.finsure.mobile.data.model.TxnIdRequest
 import com.finsure.mobile.data.model.BillDto
 import com.finsure.mobile.data.model.BillPatchRequest
 import com.finsure.mobile.data.model.BillsSummaryDto
@@ -202,6 +208,39 @@ interface FinosApiService : ImportCatalogApi {
 
     @POST("/v1/bills")
     suspend fun createBill(@Body request: BillCreateRequest): BillDto
+
+    @GET("/v1/bills/calendar")
+    suspend fun getBillsCalendar(
+        @Query("from") from: String,
+        @Query("to") to: String,
+    ): List<CalendarEventDto>
+
+    @GET("/v1/bills/{id}/payment-candidates")
+    suspend fun getBillPaymentCandidates(@Path("id") id: String): List<PaymentCandidateDto>
+
+    @POST("/v1/bills/{id}/confirm-payment")
+    suspend fun confirmBillPayment(@Path("id") id: String, @Body request: TxnIdRequest): BillDto
+
+    @POST("/v1/bills/{id}/reject-payment")
+    suspend fun rejectBillPayment(@Path("id") id: String, @Body request: TxnIdRequest): JsonElement
+
+    @GET("/v1/paychecks")
+    suspend fun getPaychecks(): List<PaycheckDto>
+
+    @POST("/v1/paychecks")
+    suspend fun createPaycheck(@Body request: PaycheckCreateRequest): PaycheckDto
+
+    @DELETE("/v1/paychecks/{id}")
+    suspend fun deletePaycheck(@Path("id") id: String): Response<Unit>
+
+    @GET("/v1/calendar/feed")
+    suspend fun getCalendarFeed(): CalendarFeedDto
+
+    @POST("/v1/calendar/feed")
+    suspend fun createCalendarFeed(): CalendarFeedDto
+
+    @DELETE("/v1/calendar/feed")
+    suspend fun revokeCalendarFeed(): JsonElement
 
     // ── Recurring ───────────────────────────────────────────────────────────
 
