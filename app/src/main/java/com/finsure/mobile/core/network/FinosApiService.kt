@@ -46,6 +46,8 @@ import com.finsure.mobile.data.model.SmsSendersDto
 import com.finsure.mobile.data.model.SmsTokenDto
 import com.finsure.mobile.data.model.StatementSecretsStatusDto
 import com.finsure.mobile.data.model.TransactionDto
+import com.finsure.mobile.data.model.StatementDocumentDto
+import com.finsure.mobile.data.model.VaultAssignRequest
 import com.finsure.mobile.data.model.TransferConfirmRequest
 import com.finsure.mobile.data.model.TransferConfirmResultDto
 import com.finsure.mobile.data.model.TransferMatchDto
@@ -297,6 +299,19 @@ interface FinosApiService : ImportCatalogApi {
 
     @POST("/v1/transfer-matches/reject")
     suspend fun rejectTransferMatch(@Body request: TransferRejectRequest): JsonElement
+
+    @GET("/v1/statements/vault")
+    suspend fun getStatementVault(@Query("status") status: String? = null): List<StatementDocumentDto>
+
+    @POST("/v1/statements/vault/{id}/assign")
+    suspend fun assignStatementDocument(@Path("id") id: String, @Body request: VaultAssignRequest): StatementDocumentDto
+
+    @DELETE("/v1/statements/vault/{id}")
+    suspend fun deleteStatementDocument(@Path("id") id: String): Response<Unit>
+
+    @Streaming
+    @GET("/v1/statements/vault/{id}/download")
+    suspend fun downloadStatementDocument(@Path("id") id: String): Response<ResponseBody>
 
     @GET("/v1/transactions/{id}/splits")
     suspend fun getSplits(@Path("id") id: String): List<com.finsure.mobile.data.model.SplitItemDto>

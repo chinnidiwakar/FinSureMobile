@@ -378,6 +378,33 @@ data class TransferConfirmResultDto(
 )
 
 @Serializable
+data class StatementDocumentDto(
+    val id: String = "",
+    val filename: String = "",
+    val source: String = "upload",
+    @SerialName("content_type") val contentType: String? = null,
+    @SerialName("file_size") val fileSize: Int = 0,
+    val sha256: String = "",
+    @SerialName("statement_period") val statementPeriod: String? = null,
+    @SerialName("parser_name") val parserName: String? = null,
+    @SerialName("parser_label") val parserLabel: String? = null,
+    val status: String = "unsupported",
+    val error: String? = null,
+    val inserted: Int = 0,
+    val skipped: Int = 0,
+    @SerialName("holding_id") val holdingId: String? = null,
+    @SerialName("holding_nickname") val holdingNickname: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+)
+
+@Serializable
+data class VaultAssignRequest(
+    @SerialName("holding_id") val holdingId: String,
+    val password: String? = null,
+)
+
+@Serializable
 data class UpdateCategoryRequest(
     @SerialName("user_category") val userCategory: String,)
 

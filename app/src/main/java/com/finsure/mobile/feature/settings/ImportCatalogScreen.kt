@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -73,6 +74,8 @@ fun ImportCatalogScreen(
     var merchantCategory by remember { mutableStateOf("") }
     var editingMerchant by remember { mutableStateOf<String?>(null) }
     var categoryName by remember { mutableStateOf("") }
+    var profileDialog by remember { mutableStateOf(false) }
+    var profileName by remember { mutableStateOf("") }
 
     Box(Modifier.fillMaxSize().background(colors.bgCanvas), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -139,6 +142,28 @@ fun ImportCatalogScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = mapping.mode == "signed", onClick = { viewModel.setMapping(mapping.copy(mode = "signed")) }, label = { Text("Signed") })
                                 FilterChip(selected = mapping.mode == "debit_credit", onClick = { viewModel.setMapping(mapping.copy(mode = "debit_credit")) }, label = { Text("Debit / credit") })
+                            }
+                            if (state.profiles.isNotEmpty()) {
+                                Text("SAVED PROFILES", style = FinLabelSmall, color = colors.textSecondary)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    state.profiles.forEach { profile ->
+                                        FilterChip(
+                                            selected = state.selectedProfileId == profile.id,
+                                            onClick = { viewModel.applyProfile(profile.id) },
+                                            label = { Text(profile.name) },
+                                        )
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { profileName = ""; profileDialog = true }) {
+                                    Text("Save mapping as profile")
+                                }
+                                if (state.selectedProfileId.isNotBlank()) {
+                                    TextButton(onClick = { viewModel.deleteProfile(state.selectedProfileId) }) {
+                                        Text("Delete profile")
+                                    }
+                                }
                             }
                             mapping.error?.let { Text(it, color = colors.loss, style = FinBodyMedium) }
                             Button(onClick = viewModel::parse, enabled = mapping.error == null && !state.busy, modifier = Modifier.fillMaxWidth()) {
@@ -245,6 +270,35 @@ fun ImportCatalogScreen(
                 }
             }
         }
+    }
+
+    if (profileDialog) {
+        AlertDialog(
+            onDismissRequest = { profileDialog = false },
+            title = { Text("Save CSV profile") },
+            text = {
+                OutlinedTextField(
+                    profileName,
+                    { profileName = it },
+                    label = { Text("Profile name") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (profileName.isNotBlank()) {
+                            viewModel.saveProfile(profileName)
+                            profileDialog = false
+                        }
+                    },
+                    enabled = profileName.isNotBlank() && !state.busy,
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { profileDialog = false }) { Text("Cancel") }
+            },
+        )
     }
 }
 

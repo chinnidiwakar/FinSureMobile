@@ -8,6 +8,8 @@ import com.finsure.mobile.data.model.CsvMapping
 import com.finsure.mobile.data.model.CsvParseRequest
 import com.finsure.mobile.data.model.CsvParseResultDto
 import com.finsure.mobile.data.model.CsvPreviewDto
+import com.finsure.mobile.data.model.CsvProfileDto
+import com.finsure.mobile.data.model.CsvProfileRequest
 import com.finsure.mobile.data.model.CsvReviewRow
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.MerchantApplied
@@ -43,6 +45,22 @@ class ImportCatalogRepository @Inject constructor(
         val request = com.finsure.mobile.feature.settings.commitRequest(accountId, rows)
             ?: throw IllegalArgumentException("Fix or skip every row before importing")
         api.commitCsvImport(request)
+    }
+
+    suspend fun profiles(): Result<List<CsvProfileDto>> = safeApiCall { api.getCsvProfiles() }
+
+    suspend fun saveProfile(
+        name: String,
+        mapping: Map<String, String?>,
+        dateFormat: String,
+        amountMode: String,
+    ): Result<CsvProfileDto> = safeApiCall {
+        api.saveCsvProfile(CsvProfileRequest(name.trim(), mapping, dateFormat, amountMode))
+    }
+
+    suspend fun deleteProfile(id: String): Result<Unit> = safeApiCall {
+        val response = api.deleteCsvProfile(id)
+        if (!response.isSuccessful) throw HttpException(response)
     }
 
     suspend fun accounts(): Result<List<HoldingDto>> = safeApiCall { api.getHoldings(accountsOnly = true) }

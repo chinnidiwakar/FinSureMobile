@@ -152,6 +152,25 @@ data class CsvMapping(
 }
 
 @Serializable
+data class CsvProfileDto(
+    val id: String,
+    val name: String,
+    val mapping: Map<String, String?> = emptyMap(),
+    @SerialName("date_format") val dateFormat: String = "YYYY-MM-DD",
+    @SerialName("amount_mode") val amountMode: String = "signed",
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+)
+
+@Serializable
+data class CsvProfileRequest(
+    val name: String,
+    val mapping: Map<String, String?>,
+    @SerialName("date_format") val dateFormat: String,
+    @SerialName("amount_mode") val amountMode: String,
+)
+
+@Serializable
 data class MerchantDto(
     val id: String,
     @SerialName("person_id") val personId: String? = null,

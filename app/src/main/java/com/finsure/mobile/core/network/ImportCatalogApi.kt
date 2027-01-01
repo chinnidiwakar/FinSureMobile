@@ -5,6 +5,8 @@ import com.finsure.mobile.data.model.CsvCommitResultDto
 import com.finsure.mobile.data.model.CsvParseRequest
 import com.finsure.mobile.data.model.CsvParseResultDto
 import com.finsure.mobile.data.model.CsvPreviewDto
+import com.finsure.mobile.data.model.CsvProfileDto
+import com.finsure.mobile.data.model.CsvProfileRequest
 import com.finsure.mobile.data.model.CustomCategoryDto
 import com.finsure.mobile.data.model.CustomCategoryWrite
 import com.finsure.mobile.data.model.MerchantApplied
@@ -37,6 +39,15 @@ interface ImportCatalogApi {
 
     @POST("/v1/imports/commit")
     suspend fun commitCsvImport(@Body request: CsvCommitRequest): CsvCommitResultDto
+
+    @GET("/v1/imports/profiles")
+    suspend fun getCsvProfiles(): List<CsvProfileDto>
+
+    @POST("/v1/imports/profiles")
+    suspend fun saveCsvProfile(@Body request: CsvProfileRequest): CsvProfileDto
+
+    @DELETE("/v1/imports/profiles/{id}")
+    suspend fun deleteCsvProfile(@Path("id") id: String): Response<Unit>
 
     @GET("/v1/merchants")
     suspend fun getMerchants(): List<MerchantDto>

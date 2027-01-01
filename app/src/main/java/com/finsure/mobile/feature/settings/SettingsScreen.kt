@@ -126,6 +126,7 @@ fun SettingsScreen(
     onOpenConnections: () -> Unit,
     onOpenCategoryRules: () -> Unit,
     onOpenImportCatalog: () -> Unit = {},
+    onOpenStatementVault: () -> Unit = {},
     onOpenSmsActivity: () -> Unit = {},
     onOpenInviteCodes: () -> Unit = {},
     onChangeServer: (String) -> Unit,
@@ -672,6 +673,18 @@ fun SettingsScreen(
                         title = "Import and merchants",
                         subtitle = "CSV review, merchant history, and custom categories",
                         onClick = onOpenImportCatalog,
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Category,
+                        title = "Statement Vault",
+                        subtitle = "Private statement archive — assign, download or delete",
+                        onClick = onOpenStatementVault,
                     )
 
                     HorizontalDivider(

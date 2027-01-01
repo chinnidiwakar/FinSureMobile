@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.data.model.CsvMapping
 import com.finsure.mobile.data.model.CsvPreviewDto
+import com.finsure.mobile.data.model.CsvProfileDto
 import com.finsure.mobile.data.model.CsvReviewRow
 import com.finsure.mobile.data.model.CustomCategoryDto
 import com.finsure.mobile.data.model.HoldingDto
@@ -36,6 +37,8 @@ data class ImportCatalogState(
     val busy: Boolean = false,
     val message: String? = null,
     val error: String? = null,
+    val profiles: List<CsvProfileDto> = emptyList(),
+    val selectedProfileId: String = "",
 )
 
 @HiltViewModel
@@ -53,7 +56,38 @@ class ImportCatalogViewModel @Inject constructor(
             catalog.accounts().onSuccess { rows -> _state.update { it.copy(accounts = rows, accountId = it.accountId.ifBlank { rows.firstOrNull()?.id.orEmpty() }) } }
             catalog.merchants().onSuccess { rows -> _state.update { it.copy(merchants = rows) } }
             categories.customRows().onSuccess { rows -> _state.update { it.copy(categories = rows) } }
+            catalog.profiles().onSuccess { rows -> _state.update { it.copy(profiles = rows) } }
         }
+    }
+
+    fun applyProfile(id: String) {
+        val current = _state.value
+        val profile = current.profiles.find { it.id == id } ?: return
+        val headers = current.preview?.headers.orEmpty()
+        val columns = profile.mapping.mapNotNull { (key, value) ->
+            value?.takeIf { headers.isEmpty() || it in headers }?.let { key to it }
+        }.toMap()
+        val mapping = current.mapping?.copy(
+            columns = columns,
+            dateFormat = profile.dateFormat,
+            mode = profile.amountMode,
+        ) ?: CsvMapping(columns, profile.dateFormat, profile.amountMode)
+        _state.update { it.copy(mapping = mapping, selectedProfileId = id) }
+    }
+
+    fun saveProfile(name: String) = launch {
+        val mapping = _state.value.mapping ?: throw IllegalArgumentException("Preview a CSV first")
+        val saved = catalog.saveProfile(name, mapping.active, mapping.dateFormat, mapping.mode).getOrThrow()
+        val rows = catalog.profiles().getOrThrow()
+        _state.update {
+            it.copy(profiles = rows, selectedProfileId = saved.id, message = "Saved profile ${saved.name}")
+        }
+    }
+
+    fun deleteProfile(id: String) = launch {
+        catalog.deleteProfile(id).getOrThrow()
+        val rows = catalog.profiles().getOrThrow()
+        _state.update { it.copy(profiles = rows, selectedProfileId = "") }
     }
 
     fun setUseAi(value: Boolean) = _state.update { it.copy(useAi = value) }
