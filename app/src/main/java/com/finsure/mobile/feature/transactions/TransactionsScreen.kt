@@ -135,10 +135,12 @@ fun TransactionsScreen(
     RefreshOnResume {
         viewModel.refresh()
         viewModel.loadDuplicates()
+        viewModel.loadTransferMatches()
     }
 
     LaunchedEffect(Unit) {
         viewModel.loadDuplicates()
+        viewModel.loadTransferMatches()
     }
 
     // A saved manual transaction belongs at the top of the list: reload once.
@@ -506,6 +508,112 @@ fun TransactionsScreen(
                                                 onClick = { viewModel.dismissDuplicate(pair.keep.id, pair.drop.id) },
                                             ) {
                                                 Text("Keep both", color = colors.textSecondary)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (state.transferMatches.isNotEmpty()) {
+                    item(key = "transfer_matches_banner") {
+                        var expanded by rememberSaveable { mutableStateOf(false) }
+                        BentoCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        haptics.selection()
+                                        expanded = !expanded
+                                    },
+                            ) {
+                                Text(
+                                    text = "${state.transferMatches.size} possible transfer(s) to confirm",
+                                    style = FinTitleMedium,
+                                    color = colors.brandPrimary,
+                                )
+                                Text(
+                                    text = if (expanded) "Hide" else "Review",
+                                    style = FinLabelSmall,
+                                    color = colors.brandPrimary,
+                                )
+                            }
+                            if (expanded) {
+                                Spacer(modifier = Modifier.height(FinSpacing.sm))
+                                state.transferMatches.forEach { match ->
+                                    var kind by rememberSaveable(match.key) {
+                                        mutableStateOf(match.suggestedKind)
+                                    }
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = "${match.reason} · ${match.confidence.uppercase()}",
+                                            style = FinLabelSmall,
+                                            color = colors.textSecondary,
+                                        )
+                                        Text(
+                                            text = "Out: ${match.debit.displayName} (${CurrencyFormatter.formatShortDate(match.debit.txnDate)}, ${CurrencyFormatter.formatInr(match.debit.amount)})",
+                                            style = FinBodyMedium,
+                                            color = colors.textPrimary,
+                                            modifier = Modifier.privacyBlur(isMasked),
+                                        )
+                                        Text(
+                                            text = match.debit.accountLabel,
+                                            style = FinLabelSmall,
+                                            color = colors.textSecondary,
+                                        )
+                                        Text(
+                                            text = "In: ${match.credit.displayName} (${CurrencyFormatter.formatShortDate(match.credit.txnDate)}, ${CurrencyFormatter.formatInr(match.credit.amount)})",
+                                            style = FinBodyMedium,
+                                            color = colors.textSecondary,
+                                            modifier = Modifier.privacyBlur(isMasked),
+                                        )
+                                        Text(
+                                            text = match.credit.accountLabel,
+                                            style = FinLabelSmall,
+                                            color = colors.textSecondary,
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            listOf(
+                                                "funds_movement" to "Transfer",
+                                                "cc_payment" to "CC pay",
+                                                "investment_contribution" to "Invest",
+                                                "loan_payment" to "Loan",
+                                            ).forEach { (value, label) ->
+                                                FinPillChip(
+                                                    label = label,
+                                                    selected = kind == value,
+                                                    onClick = {
+                                                        haptics.selection()
+                                                        kind = value
+                                                    },
+                                                )
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            TextButton(
+                                                onClick = {
+                                                    haptics.mediumTap()
+                                                    viewModel.confirmTransferMatch(match, kind)
+                                                },
+                                            ) {
+                                                Text("Confirm", color = colors.brandPrimary)
+                                            }
+                                            TextButton(
+                                                onClick = {
+                                                    haptics.softImpact()
+                                                    viewModel.rejectTransferMatch(match)
+                                                },
+                                            ) {
+                                                Text("Not a transfer", color = colors.textSecondary)
                                             }
                                         }
                                     }

@@ -106,6 +106,22 @@ class TransactionsRepository @Inject constructor(
         api.unlinkTransfer(com.finsure.mobile.data.model.UnlinkTransferRequest(id))
     }
 
+    suspend fun transferMatches(limit: Int = 50) = safeApiCall {
+        api.getTransferMatches(limit)
+    }
+
+    suspend fun confirmTransferMatch(debitId: String, creditId: String, kind: String) = safeApiCall {
+        api.confirmTransferMatch(
+            com.finsure.mobile.data.model.TransferConfirmRequest(debitId, creditId, kind)
+        )
+    }
+
+    suspend fun rejectTransferMatch(txnAId: String, txnBId: String) = safeApiCall {
+        api.rejectTransferMatch(
+            com.finsure.mobile.data.model.TransferRejectRequest(txnAId, txnBId)
+        )
+    }
+
     suspend fun splits(id: String) = safeApiCall { api.getSplits(id) }
 
     suspend fun replaceSplits(id: String, request: com.finsure.mobile.data.model.ReplaceSplitsRequest) = safeApiCall {

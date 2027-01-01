@@ -46,6 +46,10 @@ import com.finsure.mobile.data.model.SmsSendersDto
 import com.finsure.mobile.data.model.SmsTokenDto
 import com.finsure.mobile.data.model.StatementSecretsStatusDto
 import com.finsure.mobile.data.model.TransactionDto
+import com.finsure.mobile.data.model.TransferConfirmRequest
+import com.finsure.mobile.data.model.TransferConfirmResultDto
+import com.finsure.mobile.data.model.TransferMatchDto
+import com.finsure.mobile.data.model.TransferRejectRequest
 import com.finsure.mobile.data.model.UpdateCategoryRequest
 import com.finsure.mobile.data.model.UpdateNotesRequest
 import com.finsure.mobile.data.model.ZerodhaLoginUrlDto
@@ -284,6 +288,15 @@ interface FinosApiService : ImportCatalogApi {
 
     @POST("/v1/transactions/unlink-transfer")
     suspend fun unlinkTransfer(@Body request: com.finsure.mobile.data.model.UnlinkTransferRequest): TransactionDto
+
+    @GET("/v1/transfer-matches")
+    suspend fun getTransferMatches(@Query("limit") limit: Int = 50): List<TransferMatchDto>
+
+    @POST("/v1/transfer-matches/confirm")
+    suspend fun confirmTransferMatch(@Body request: TransferConfirmRequest): TransferConfirmResultDto
+
+    @POST("/v1/transfer-matches/reject")
+    suspend fun rejectTransferMatch(@Body request: TransferRejectRequest): JsonElement
 
     @GET("/v1/transactions/{id}/splits")
     suspend fun getSplits(@Path("id") id: String): List<com.finsure.mobile.data.model.SplitItemDto>

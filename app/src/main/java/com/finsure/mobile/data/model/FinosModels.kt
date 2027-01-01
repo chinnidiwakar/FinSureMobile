@@ -325,6 +325,59 @@ data class PaginatedTransactionsDto(
 )
 
 @Serializable
+data class TransferLegDto(
+    val id: String = "",
+    @SerialName("txn_date") val txnDate: String = "",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amount: Double = 0.0,
+    @SerialName("description_raw") val descriptionRaw: String = "",
+    @SerialName("merchant_clean") val merchantClean: String? = null,
+    @SerialName("account_id") val accountId: String = "",
+    @SerialName("account_label") val accountLabel: String = "",
+    @SerialName("txn_type") val txnType: String = "standard",
+    val category: String? = null,
+    @SerialName("user_category") val userCategory: String? = null,
+) {
+    val displayName: String
+        get() = merchantClean?.takeIf { it.isNotBlank() }
+            ?: descriptionRaw.ifBlank { "Transaction" }
+}
+
+@Serializable
+data class TransferMatchDto(
+    val debit: TransferLegDto,
+    val credit: TransferLegDto,
+    val confidence: String = "medium",
+    val reason: String = "",
+    @SerialName("amount_diff")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val amountDiff: Double = 0.0,
+    @SerialName("date_diff_days") val dateDiffDays: Int = 0,
+    @SerialName("suggested_kind") val suggestedKind: String = "funds_movement",
+) {
+    val key: String get() = "${debit.id}:${credit.id}"
+}
+
+@Serializable
+data class TransferConfirmRequest(
+    @SerialName("debit_id") val debitId: String,
+    @SerialName("credit_id") val creditId: String,
+    val kind: String? = null,
+)
+
+@Serializable
+data class TransferRejectRequest(
+    @SerialName("txn_a_id") val txnAId: String,
+    @SerialName("txn_b_id") val txnBId: String,
+)
+
+@Serializable
+data class TransferConfirmResultDto(
+    val ok: Boolean = true,
+    @SerialName("transfer_pair_id") val transferPairId: String = "",
+)
+
+@Serializable
 data class UpdateCategoryRequest(
     @SerialName("user_category") val userCategory: String,)
 

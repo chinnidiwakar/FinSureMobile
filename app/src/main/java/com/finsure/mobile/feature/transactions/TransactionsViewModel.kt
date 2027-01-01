@@ -73,6 +73,7 @@ data class TransactionsUiState(
     val usedCategories: List<String> = emptyList(),
     val standardCategories: List<String> = emptyList(),
     val duplicates: List<DuplicatePairDto> = emptyList(),
+    val transferMatches: List<com.finsure.mobile.data.model.TransferMatchDto> = emptyList(),
 ) {
     val hasMore: Boolean get() = items.size < total
     val grouped: List<Pair<String, List<TransactionDto>>>
@@ -595,6 +596,39 @@ class TransactionsViewModel @Inject constructor(
             repository.duplicates().onSuccess { pairs ->
                 _uiState.update { it.copy(duplicates = pairs) }
             }
+        }
+    }
+
+    fun loadTransferMatches() {
+        viewModelScope.launch {
+            repository.transferMatches().onSuccess { matches ->
+                _uiState.update { it.copy(transferMatches = matches) }
+            }
+        }
+    }
+
+    fun confirmTransferMatch(match: com.finsure.mobile.data.model.TransferMatchDto, kind: String) {
+        viewModelScope.launch {
+            repository.confirmTransferMatch(match.debit.id, match.credit.id, kind).fold(
+                onSuccess = {
+                    loadTransferMatches()
+                    refresh()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(actionError = err.userMessage()) }
+                },
+            )
+        }
+    }
+
+    fun rejectTransferMatch(match: com.finsure.mobile.data.model.TransferMatchDto) {
+        viewModelScope.launch {
+            repository.rejectTransferMatch(match.debit.id, match.credit.id).fold(
+                onSuccess = { loadTransferMatches() },
+                onFailure = { err ->
+                    _uiState.update { it.copy(actionError = err.userMessage()) }
+                },
+            )
         }
     }
 
