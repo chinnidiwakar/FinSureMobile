@@ -5,6 +5,7 @@ import com.finsure.mobile.core.network.safeApiCall
 import com.finsure.mobile.data.model.CashflowSummaryDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.SpendSummaryDto
+import com.finsure.mobile.data.model.SpendingVsNormalDto
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,6 +19,19 @@ class SpendRepository @Inject constructor(
 
     suspend fun cashflow(month: String): Result<CashflowSummaryDto> = safeApiCall {
         api.getCashflow(month)
+    }
+
+    suspend fun vsNormal(month: String): Result<SpendingVsNormalDto> = safeApiCall {
+        api.getSpendingVsNormal(month)
+    }
+
+    suspend fun biggestExpenses(month: String): Result<PaginatedTransactionsDto> = safeApiCall {
+        api.getSpendTransactions(
+            month = month,
+            sort = "amount",
+            txnTypeFilter = "expense",
+            pageSize = 10,
+        )
     }
 
     suspend fun transactions(

@@ -39,6 +39,7 @@ import com.finsure.mobile.data.model.RecurringSeriesDto
 import com.finsure.mobile.data.model.RecurringVerdictRequest
 import com.finsure.mobile.data.model.RetirementProjectionDto
 import com.finsure.mobile.data.model.SpendSummaryDto
+import com.finsure.mobile.data.model.SpendingVsNormalDto
 import com.finsure.mobile.data.model.SmsIngestRequest
 import com.finsure.mobile.data.model.SmsIngestResultDto
 import com.finsure.mobile.data.model.SmsSendersDto
@@ -168,9 +169,16 @@ interface FinosApiService : ImportCatalogApi {
         @Query("category") category: String? = null,
         @Query("review") review: Boolean? = null,
         @Query("sort") sort: String? = null,
+        @Query("txn_type_filter") txnTypeFilter: String? = null,
         @Query("page") page: Int = 1,
         @Query("page_size") pageSize: Int = 50,
     ): PaginatedTransactionsDto
+
+    @GET("/v1/reports/spending-vs-normal")
+    suspend fun getSpendingVsNormal(
+        @Query("month") month: String,
+        @Query("window") window: Int = 3,
+    ): SpendingVsNormalDto
 
     // ── Bills ───────────────────────────────────────────────────────────────
 

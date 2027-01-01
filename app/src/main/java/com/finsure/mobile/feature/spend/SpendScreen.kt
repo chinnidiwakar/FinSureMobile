@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +46,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,11 +69,15 @@ import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
 import com.finsure.mobile.core.designsystem.privacyMaskText
 import com.finsure.mobile.core.haptics.LocalHapticEngine
+import com.finsure.mobile.core.report.ReportHtml
+import com.finsure.mobile.core.report.ReportPrinter
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.RefreshOnResume
 import com.finsure.mobile.data.model.CashflowItemDto
 import com.finsure.mobile.data.model.CategorySpendDto
 import com.finsure.mobile.data.model.SpendSummaryDto
+import com.finsure.mobile.data.model.SpendingVsNormalDto
+import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.feature.dashboard.ProportionalSplitBar
 import com.finsure.mobile.feature.transactions.TransactionRow
 import java.time.YearMonth
@@ -91,6 +97,7 @@ fun SpendScreen(
     val colors = FinTheme.colors
     val haptics = LocalHapticEngine.current
     val adaptive = LocalFinAdaptive.current
+    val context = LocalContext.current
     val summary = state.summary
 
     RefreshOnResume { viewModel.refresh() }
@@ -137,6 +144,20 @@ fun SpendScreen(
                         subtitle = "Where your money went",
                         userName = userName,
                         onOpenSettings = onOpenSettings,
+                        trailing = {
+                            IconButton(onClick = {
+                                val html = ReportHtml.build(
+                                    month = state.month,
+                                    summary = state.summary,
+                                    vsNormal = state.vsNormal,
+                                    biggestExpenses = state.biggestExpenses,
+                                    masked = isMasked,
+                                )
+                                ReportPrinter.print(context, html)
+                            }) {
+                                Icon(Icons.Rounded.Print, contentDescription = "Print report", tint = colors.textPrimary)
+                            }
+                        },
                     )
                 }
 
@@ -190,6 +211,14 @@ fun SpendScreen(
                                     viewModel.openDrilldown(DrilldownTarget.Category(category))
                                 },
                             )
+                        }
+
+                        state.vsNormal?.let { vs ->
+                            item { SpendingVsNormalCard(vsNormal = vs, isMasked = isMasked) }
+                        }
+
+                        if (state.biggestExpenses.isNotEmpty()) {
+                            item { BiggestExpensesCard(items = state.biggestExpenses, isMasked = isMasked) }
                         }
 
                         item {
@@ -247,6 +276,8 @@ private fun SpendTabletContent(
     onOpenReview: () -> Unit,
 ) {
     val summary = state.summary
+    val context = LocalContext.current
+    val colors = FinTheme.colors
     Column(
         verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
         modifier = Modifier
@@ -259,6 +290,20 @@ private fun SpendTabletContent(
             subtitle = "Where your money went",
             userName = userName,
             onOpenSettings = onOpenSettings,
+            trailing = {
+                IconButton(onClick = {
+                    val html = ReportHtml.build(
+                        month = state.month,
+                        summary = state.summary,
+                        vsNormal = state.vsNormal,
+                        biggestExpenses = state.biggestExpenses,
+                        masked = isMasked,
+                    )
+                    ReportPrinter.print(context, html)
+                }) {
+                    Icon(Icons.Rounded.Print, contentDescription = "Print report", tint = colors.textPrimary)
+                }
+            },
         )
         MonthSwitcher(
             month = state.month,
@@ -292,6 +337,12 @@ private fun SpendTabletContent(
                                 onToggleIncome = onToggleIncome,
                                 onClickCategory = onOpenCategory,
                             )
+                            state.vsNormal?.let { vs ->
+                                SpendingVsNormalCard(vsNormal = vs, isMasked = isMasked)
+                            }
+                            if (state.biggestExpenses.isNotEmpty()) {
+                                BiggestExpensesCard(items = state.biggestExpenses, isMasked = isMasked)
+                            }
                         }
                         Column(
                             verticalArrangement = Arrangement.spacedBy(adaptive.cardGap),
@@ -319,6 +370,12 @@ private fun SpendTabletContent(
                         onToggleIncome = onToggleIncome,
                         onClickCategory = onOpenCategory,
                     )
+                    state.vsNormal?.let { vs ->
+                        SpendingVsNormalCard(vsNormal = vs, isMasked = isMasked)
+                    }
+                    if (state.biggestExpenses.isNotEmpty()) {
+                        BiggestExpensesCard(items = state.biggestExpenses, isMasked = isMasked)
+                    }
                     DailyBurnCard(summary = summary)
                     val cashflow = state.cashflow
                     if (cashflow != null && cashflow.items.isNotEmpty()) {
@@ -796,6 +853,155 @@ private fun SpendDrilldownSheet(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+internal fun vsNormalDeltaLabel(deltaPct: Double?, masked: Boolean): String {
+    if (masked) return "\u2022\u2022\u2022\u2022"
+    if (deltaPct == null) return "\u2014"
+    val sign = if (deltaPct > 0) "+" else ""
+    return sign + String.format(Locale.US, "%.0f", deltaPct) + "%"
+}
+
+@Composable
+private fun SpendingVsNormalCard(vsNormal: SpendingVsNormalDto, isMasked: Boolean) {
+    val colors = FinTheme.colors
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("VS NORMAL", style = FinLabelSmall, color = colors.textSecondary)
+            Text("${vsNormal.window}-mo average", style = FinLabelSmall, color = colors.textMuted)
+        }
+        Spacer(modifier = Modifier.height(FinSpacing.md))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(FinSpacing.md),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            NormalFact("CURRENT", vsNormal.currentTotal, colors.textPrimary, isMasked, Modifier.weight(1f))
+            NormalFact("PRIOR", vsNormal.priorTotal, colors.textPrimary, isMasked, Modifier.weight(1f))
+            NormalFact("NORMAL", vsNormal.normalTotal, colors.textSecondary, isMasked, Modifier.weight(1f))
+        }
+        if (vsNormal.categories.isEmpty()) {
+            Spacer(modifier = Modifier.height(FinSpacing.md))
+            Text(
+                "No spending categories this month.",
+                style = FinBodyMedium,
+                color = colors.textSecondary,
+            )
+        } else {
+            Spacer(modifier = Modifier.height(FinSpacing.md))
+            val shown = vsNormal.categories.take(6)
+            shown.forEachIndexed { index, cat ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = cat.category,
+                        style = FinBodyMedium,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FinAmountText(
+                        amount = cat.current,
+                        isMasked = isMasked,
+                        style = FinBodyMedium,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    val deltaColor = when {
+                        isMasked -> colors.textMuted
+                        cat.direction == "up" -> colors.loss
+                        cat.direction == "down" -> colors.gain
+                        else -> colors.textSecondary
+                    }
+                    Text(
+                        text = vsNormalDeltaLabel(cat.deltaVsNormalPct, isMasked),
+                        style = FinLabelSmall,
+                        color = deltaColor,
+                    )
+                }
+                if (index < shown.lastIndex) {
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        thickness = 1.dp,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
+        }
+        vsNormal.coverageNote?.let {
+            Spacer(modifier = Modifier.height(FinSpacing.sm))
+            Text(it, style = FinLabelSmall, color = colors.textMuted)
+        }
+    }
+}
+
+@Composable
+private fun NormalFact(
+    label: String,
+    value: Double,
+    color: androidx.compose.ui.graphics.Color,
+    isMasked: Boolean,
+    modifier: Modifier,
+) {
+    val colors = FinTheme.colors
+    Column(modifier = modifier) {
+        Text(label, style = FinLabelSmall, color = colors.textSecondary)
+        Spacer(modifier = Modifier.height(2.dp))
+        FinAmountText(amount = value, isMasked = isMasked, style = FinBodyLarge, color = color)
+    }
+}
+
+@Composable
+private fun BiggestExpensesCard(items: List<TransactionDto>, isMasked: Boolean) {
+    val colors = FinTheme.colors
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("BIGGEST EXPENSES", style = FinLabelSmall, color = colors.textSecondary)
+        Spacer(modifier = Modifier.height(FinSpacing.md))
+        val shown = items.take(10)
+        shown.forEachIndexed { index, txn ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = txn.displayName,
+                        style = FinBodyMedium,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${CurrencyFormatter.formatShortDate(txn.txnDate)} \u00b7 ${txn.effectiveCategory ?: "Uncategorized"}",
+                        style = FinLabelSmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                FinAmountText(
+                    amount = txn.amount,
+                    isMasked = isMasked,
+                    style = FinBodyMedium,
+                    color = colors.textPrimary,
+                )
+            }
+            if (index < shown.lastIndex) {
+                HorizontalDivider(
+                    color = colors.borderSubtle,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
             }
         }
     }

@@ -439,6 +439,38 @@ data class BreakdownRowDto(
     @SerialName("txn_count") val txnCount: Int = 0,
 )
 
+@Serializable
+data class CategoryVsNormalDto(
+    val category: String = "",
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val current: Double = 0.0,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val prior: Double = 0.0,
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val normal: Double = 0.0,
+    @SerialName("delta_vs_prior_pct") val deltaVsPriorPct: Double? = null,
+    @SerialName("delta_vs_normal_pct") val deltaVsNormalPct: Double? = null,
+    val direction: String = "flat",
+)
+
+@Serializable
+data class SpendingVsNormalDto(
+    val month: String = "",
+    val window: Int = 3,
+    @SerialName("current_total")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val currentTotal: Double = 0.0,
+    @SerialName("prior_total")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val priorTotal: Double = 0.0,
+    @SerialName("normal_total")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val normalTotal: Double = 0.0,
+    @SerialName("normal_months") val normalMonths: List<String> = emptyList(),
+    val categories: List<CategoryVsNormalDto> = emptyList(),
+    @SerialName("coverage_note") val coverageNote: String? = null,
+)
+
 // ── Bills ────────────────────────────────────────────────────────────────────
 
 @Serializable

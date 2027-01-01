@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.data.model.CashflowSummaryDto
 import com.finsure.mobile.data.model.SpendSummaryDto
+import com.finsure.mobile.data.model.SpendingVsNormalDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.repository.PreferencesRepository
 import com.finsure.mobile.data.repository.SpendRepository
@@ -46,6 +47,8 @@ data class SpendUiState(
     val month: YearMonth = YearMonth.now(),
     val summary: SpendSummaryDto? = null,
     val cashflow: CashflowSummaryDto? = null,
+    val vsNormal: SpendingVsNormalDto? = null,
+    val biggestExpenses: List<TransactionDto> = emptyList(),
     val isInitialLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
@@ -94,8 +97,12 @@ class SpendViewModel @Inject constructor(
             coroutineScope {
                 val summaryD = async { repository.summary(monthKey) }
                 val cashflowD = async { repository.cashflow(monthKey) }
+                val vsNormalD = async { repository.vsNormal(monthKey) }
+                val biggestD = async { repository.biggestExpenses(monthKey) }
                 val summary = summaryD.await()
                 val cashflow = cashflowD.await()
+                val vsNormal = vsNormalD.await()
+                val biggest = biggestD.await()
 
                 // A previous month's response must never overwrite the month the
                 // user is currently viewing.
@@ -107,6 +114,8 @@ class SpendViewModel @Inject constructor(
                             it.copy(
                                 summary = data,
                                 cashflow = cashflow.getOrNull(),
+                                vsNormal = vsNormal.getOrNull(),
+                                biggestExpenses = biggest.getOrNull()?.items.orEmpty(),
                                 isInitialLoading = false,
                                 isRefreshing = false,
                                 errorMessage = null,
@@ -135,6 +144,8 @@ class SpendViewModel @Inject constructor(
                 month = next,
                 summary = null,
                 cashflow = null,
+                vsNormal = null,
+                biggestExpenses = emptyList(),
                 drilldown = null,
                 isInitialLoading = true,
                 isRefreshing = false,
