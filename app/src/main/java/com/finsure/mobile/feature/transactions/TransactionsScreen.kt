@@ -103,6 +103,9 @@ fun TransactionsScreen(
     var swipeHint by remember { mutableStateOf<String?>(null) }
 
     val selected = state.items.firstOrNull { it.id == selectedId }
+    LaunchedEffect(selectedId) {
+        selectedId?.let(viewModel::loadDetailExtras)
+    }
 
     BackHandler(enabled = isMasterDetail && selectedId != null) {
         selectedId = null
@@ -237,6 +240,86 @@ fun TransactionsScreen(
                                 },
                                 leadingIcon = Icons.Rounded.Flag,
                             )
+                        }
+                        item {
+                            FinPillChip(
+                                label = "Transfers",
+                                selected = state.txnType == "transfer",
+                                onClick = {
+                                    haptics.selection()
+                                    viewModel.setTxnType("transfer")
+                                },
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    OutlinedTextField(
+                        value = state.merchant,
+                        onValueChange = viewModel::setMerchant,
+                        placeholder = { Text("Filter by merchant") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = state.amountMin,
+                            onValueChange = viewModel::setAmountMin,
+                            placeholder = { Text("Min ₹") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = state.amountMax,
+                            onValueChange = viewModel::setAmountMax,
+                            placeholder = { Text("Max ₹") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = state.customFrom,
+                            onValueChange = viewModel::setCustomFrom,
+                            placeholder = { Text("From YYYY-MM-DD") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = state.customTo,
+                            onValueChange = viewModel::setCustomTo,
+                            placeholder = { Text("To YYYY-MM-DD") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                if (state.tags.isNotEmpty()) {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(state.tags, key = { it.id }) { tag ->
+                                FinPillChip(
+                                    label = "#${tag.name}",
+                                    selected = state.tagId == tag.id,
+                                    onClick = {
+                                        haptics.selection()
+                                        viewModel.setTagId(tag.id)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -491,6 +574,8 @@ fun TransactionsScreen(
                                     haptics.success()
                                     viewModel.setNotes(selected.id, notes)
                                 },
+                                tags = state.detailTags,
+                                attachments = state.detailAttachments,
                                 onDelete = if (selected.source == "manual") {
                                     {
                                         haptics.warning()
@@ -566,6 +651,8 @@ fun TransactionsScreen(
                 haptics.success()
                 viewModel.setNotes(selected.id, notes)
             },
+            tags = state.detailTags,
+            attachments = state.detailAttachments,
             // The backend only deletes manual rows; offering it otherwise is a guaranteed 4xx.
             onDelete = if (selected.source == "manual") {
                 {

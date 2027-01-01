@@ -408,11 +408,15 @@ class SettingsViewModel @Inject constructor(
         pattern: String,
         category: String,
         patternType: String,
+        amountMin: String = "",
+        amountMax: String = "",
         onDone: () -> Unit,
         onError: (String) -> Unit,
     ) {
         viewModelScope.launch {
-            categoriesRepository.createRule(pattern, category, patternType).fold(
+            categoriesRepository.createRule(
+                pattern, category, patternType, amountMin = amountMin, amountMax = amountMax,
+            ).fold(
                 onSuccess = {
                     _uiState.update { it.copy(feedbackMessage = "Rule added") }
                     refresh()

@@ -8,7 +8,10 @@ import com.finsure.mobile.data.model.BillPatchRequest
 import com.finsure.mobile.data.model.BillsSummaryDto
 import com.finsure.mobile.data.model.CashflowSummaryDto
 import com.finsure.mobile.data.model.CategoryRuleCreateRequest
+import com.finsure.mobile.data.model.AttachmentDto
 import com.finsure.mobile.data.model.CategoryRuleDto
+import com.finsure.mobile.data.model.CustomCategoryDto
+import com.finsure.mobile.data.model.TagDto
 import com.finsure.mobile.data.model.ChangePasswordRequest
 import com.finsure.mobile.data.model.ConnectionReadDto
 import com.finsure.mobile.data.model.ConnectionsResponseDto
@@ -124,6 +127,12 @@ interface FinosApiService {
         @Query("needs_review") needsReview: Boolean? = null,
         @Query("account_id") accountId: String? = null,
         @Query("txn_id") txnId: String? = null,
+        @Query("txn_type") txnType: String? = null,
+        @Query("merchant") merchant: String? = null,
+        @Query("amount_min") amountMin: String? = null,
+        @Query("amount_max") amountMax: String? = null,
+        @Query("categories") categories: List<String>? = null,
+        @Query("tag_id") tagId: String? = null,
     ): PaginatedTransactionsDto
 
     @PATCH("/v1/transactions/{id}/category")
@@ -231,6 +240,9 @@ interface FinosApiService {
     @GET("/v1/categories/used")
     suspend fun getUsedCategories(): List<String>
 
+    @GET("/v1/categories/custom")
+    suspend fun getCustomCategories(): List<CustomCategoryDto>
+
     @GET("/v1/categories/standard")
     suspend fun getStandardCategories(): List<String>
 
@@ -244,7 +256,20 @@ interface FinosApiService {
     suspend fun deleteCategoryRule(@Path("id") id: String): Response<Unit>
 
     @POST("/v1/categories/apply")
-    suspend fun applyCategorization(@Query("use_llm") useLlm: Boolean = true): ApplyCategorizationResultDto
+    suspend fun applyCategorization(
+        @Query("use_llm") useLlm: Boolean = true,
+        @Query("from_date") fromDate: String? = null,
+        @Query("to_date") toDate: String? = null,
+    ): ApplyCategorizationResultDto
+
+    @GET("/v1/tags")
+    suspend fun getTags(): List<TagDto>
+
+    @GET("/v1/tags/transactions/{id}")
+    suspend fun getTransactionTags(@Path("id") id: String): List<TagDto>
+
+    @GET("/v1/transactions/{id}/attachments")
+    suspend fun getTransactionAttachments(@Path("id") id: String): List<AttachmentDto>
 
     // ── Connections ─────────────────────────────────────────────────────────
 

@@ -45,6 +45,17 @@ data class TransactionsUiState(
     val search: String = "",
     val period: TransactionPeriod = TransactionPeriod.ALL,
     val needsReviewOnly: Boolean = false,
+    val txnType: String = "",
+    val merchant: String = "",
+    val category: String = "",
+    val amountMin: String = "",
+    val amountMax: String = "",
+    val customFrom: String = "",
+    val customTo: String = "",
+    val tagId: String = "",
+    val tags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
+    val detailTags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
+    val detailAttachments: List<com.finsure.mobile.data.model.AttachmentDto> = emptyList(),
     val items: List<TransactionDto> = emptyList(),
     val total: Int = 0,
     val page: Int = 1,
@@ -94,8 +105,16 @@ class TransactionsViewModel @Inject constructor(
     private fun loadCategories() {
         viewModelScope.launch {
             val used = categoriesRepository.used().getOrDefault(emptyList())
+            val custom = categoriesRepository.custom().getOrDefault(emptyList())
             val standard = categoriesRepository.standard().getOrDefault(emptyList())
-            _uiState.update { it.copy(usedCategories = used, standardCategories = standard) }
+            val tags = repository.tags().getOrDefault(emptyList())
+            _uiState.update {
+                it.copy(
+                    usedCategories = (used + custom).distinct(),
+                    standardCategories = standard,
+                    tags = tags,
+                )
+            }
         }
     }
 
@@ -126,6 +145,61 @@ class TransactionsViewModel @Inject constructor(
         refresh()
     }
 
+    fun setTxnType(value: String) {
+        _uiState.update { it.copy(txnType = if (it.txnType == value) "" else value) }
+        refresh()
+    }
+
+    fun setMerchant(value: String) {
+        _uiState.update { it.copy(merchant = value) }
+        refresh()
+    }
+
+    fun setCategory(value: String) {
+        _uiState.update { it.copy(category = if (it.category == value) "" else value) }
+        refresh()
+    }
+
+    fun setAmountMin(value: String) {
+        _uiState.update { it.copy(amountMin = value) }
+        refresh()
+    }
+
+    fun setAmountMax(value: String) {
+        _uiState.update { it.copy(amountMax = value) }
+        refresh()
+    }
+
+    fun setCustomFrom(value: String) {
+        _uiState.update { it.copy(customFrom = value) }
+        refresh()
+    }
+
+    fun setCustomTo(value: String) {
+        _uiState.update { it.copy(customTo = value) }
+        refresh()
+    }
+
+    fun setTagId(value: String) {
+        _uiState.update { it.copy(tagId = if (it.tagId == value) "" else value) }
+        refresh()
+    }
+
+    fun loadDetailExtras(txnId: String) {
+        viewModelScope.launch {
+            val tags = repository.transactionTags(txnId).getOrDefault(emptyList())
+            val attachments = repository.attachments(txnId).getOrDefault(emptyList())
+            _uiState.update { it.copy(detailTags = tags, detailAttachments = attachments) }
+        }
+    }
+
+    private fun dateRange(state: TransactionsUiState): Pair<String?, String?> {
+        if (state.customFrom.isNotBlank() || state.customTo.isNotBlank()) {
+            return state.customFrom.takeIf { it.isNotBlank() } to state.customTo.takeIf { it.isNotBlank() }
+        }
+        return state.period.range()
+    }
+
     fun refresh(initial: Boolean = false) {
         refreshJob?.cancel()
         loadMoreJob?.cancel()
@@ -139,7 +213,7 @@ class TransactionsViewModel @Inject constructor(
             )
         }
         refreshJob = viewModelScope.launch {
-            val range = snapshot.period.range()
+            val range = dateRange(snapshot)
             val result = repository.list(
                 page = 1,
                 pageSize = PAGE_SIZE,
@@ -147,6 +221,12 @@ class TransactionsViewModel @Inject constructor(
                 fromDate = range.first,
                 toDate = range.second,
                 needsReview = snapshot.needsReviewOnly,
+                txnType = snapshot.txnType,
+                merchant = snapshot.merchant,
+                category = snapshot.category,
+                amountMin = snapshot.amountMin,
+                amountMax = snapshot.amountMax,
+                tagId = snapshot.tagId,
             )
             result.fold(
                 onSuccess = { page ->
@@ -180,7 +260,7 @@ class TransactionsViewModel @Inject constructor(
         val nextPage = state.page + 1
         _uiState.update { it.copy(isLoadingMore = true) }
         loadMoreJob = viewModelScope.launch {
-            val range = state.period.range()
+            val range = dateRange(state)
             repository.list(
                 page = nextPage,
                 pageSize = PAGE_SIZE,
@@ -188,6 +268,12 @@ class TransactionsViewModel @Inject constructor(
                 fromDate = range.first,
                 toDate = range.second,
                 needsReview = state.needsReviewOnly,
+                txnType = state.txnType,
+                merchant = state.merchant,
+                category = state.category,
+                amountMin = state.amountMin,
+                amountMax = state.amountMax,
+                tagId = state.tagId,
             ).fold(
                 onSuccess = { page ->
                     _uiState.update {

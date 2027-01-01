@@ -17,6 +17,8 @@ class CategoriesRepository @Inject constructor(
 ) {
     suspend fun used(): Result<List<String>> = safeApiCall { api.getUsedCategories() }
 
+    suspend fun custom(): Result<List<String>> = safeApiCall { api.getCustomCategories().map { it.name } }
+
     suspend fun standard(): Result<List<String>> = safeApiCall { api.getStandardCategories() }
 
     suspend fun rules(): Result<List<CategoryRuleDto>> = safeApiCall { api.getCategoryRules() }
@@ -26,6 +28,8 @@ class CategoriesRepository @Inject constructor(
         category: String,
         patternType: String = "contains",
         merchantClean: String? = null,
+        amountMin: String? = null,
+        amountMax: String? = null,
     ): Result<CategoryRuleDto> = safeApiCall {
         api.createCategoryRule(
             CategoryRuleCreateRequest(
@@ -33,6 +37,8 @@ class CategoriesRepository @Inject constructor(
                 patternType = patternType,
                 merchantClean = merchantClean?.trim()?.takeIf { it.isNotEmpty() },
                 category = category.trim(),
+                amountMin = amountMin?.trim()?.takeIf { it.isNotEmpty() },
+                amountMax = amountMax?.trim()?.takeIf { it.isNotEmpty() },
             ),
         )
     }

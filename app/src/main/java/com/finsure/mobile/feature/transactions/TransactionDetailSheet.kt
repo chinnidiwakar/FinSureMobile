@@ -66,6 +66,8 @@ fun TransactionDetailSheet(
     onSaveCategory: (String) -> Unit,
     onSaveNotes: (String?) -> Unit,
     onDelete: (() -> Unit)? = null,
+    tags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
+    attachments: List<com.finsure.mobile.data.model.AttachmentDto> = emptyList(),
 ) {
     AdaptiveSheet(onDismissRequest = onDismiss) {
         TransactionDetailContent(
@@ -77,6 +79,8 @@ fun TransactionDetailSheet(
             onSaveCategory = onSaveCategory,
             onSaveNotes = onSaveNotes,
             onDelete = onDelete,
+            tags = tags,
+            attachments = attachments,
             modifier = Modifier.navigationBarsPadding(),
         )
     }
@@ -93,6 +97,8 @@ fun TransactionDetailContent(
     onSaveCategory: (String) -> Unit,
     onSaveNotes: (String?) -> Unit,
     onDelete: (() -> Unit)? = null,
+    tags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
+    attachments: List<com.finsure.mobile.data.model.AttachmentDto> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
@@ -164,6 +170,15 @@ fun TransactionDetailContent(
             }
             if (!transaction.notes.isNullOrBlank()) {
                 DetailRow("Notes", transaction.notes)
+            }
+            if (tags.isNotEmpty()) {
+                DetailRow("Tags", tags.joinToString(" ") { "#${it.name}" })
+            }
+            if (attachments.isNotEmpty()) {
+                DetailRow("Receipts", attachments.joinToString(", ") { it.filename.ifBlank { "Receipt" } })
+            }
+            if (!transaction.transferPairId.isNullOrBlank()) {
+                DetailRow("Transfer", "Linked")
             }
 
             HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)

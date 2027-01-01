@@ -196,6 +196,8 @@ fun CategoryRulesScreen(
         }
         var pattern by remember { mutableStateOf("") }
         var patternType by remember { mutableStateOf("contains") }
+        var amountMin by remember { mutableStateOf("") }
+        var amountMax by remember { mutableStateOf("") }
         var selectedCategory by remember { mutableStateOf(categories.first()) }
         var error by remember { mutableStateOf<String?>(null) }
         var preview by remember { mutableStateOf<RulePreviewResultDto?>(null) }
@@ -220,6 +222,22 @@ fun CategoryRulesScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = amountMin,
+                        onValueChange = { amountMin = it },
+                        label = { Text("Min amount") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = amountMax,
+                        onValueChange = { amountMax = it },
+                        label = { Text("Max amount") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("contains", "exact", "regex").forEach { type ->
                         FilterChip(
@@ -270,7 +288,7 @@ fun CategoryRulesScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     TextButton(
-                        enabled = pattern.isNotBlank() && !previewing,
+                        enabled = (pattern.isNotBlank() || amountMin.isNotBlank() || amountMax.isNotBlank()) && !previewing,
                         onClick = {
                             previewing = true
                             error = null
@@ -293,13 +311,15 @@ fun CategoryRulesScreen(
                     }
                     Button(
                         onClick = {
-                            if (pattern.isBlank()) {
-                                error = "Pattern is required"
+                            if (pattern.isBlank() && amountMin.isBlank() && amountMax.isBlank()) {
+                                error = "Pattern or amount bound is required"
                             } else {
                                 viewModel.createCategoryRule(
                                     pattern = pattern,
                                     category = selectedCategory,
                                     patternType = patternType,
+                                    amountMin = amountMin,
+                                    amountMax = amountMax,
                                     onDone = { showAddSheet = false },
                                     onError = { msg -> error = msg },
                                 )

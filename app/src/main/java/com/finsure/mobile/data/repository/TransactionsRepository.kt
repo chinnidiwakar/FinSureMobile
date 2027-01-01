@@ -26,6 +26,12 @@ class TransactionsRepository @Inject constructor(
         toDate: String? = null,
         needsReview: Boolean? = null,
         accountId: String? = null,
+        txnType: String? = null,
+        merchant: String? = null,
+        amountMin: String? = null,
+        amountMax: String? = null,
+        category: String? = null,
+        tagId: String? = null,
     ): Result<PaginatedTransactionsDto> = safeApiCall {
         api.getTransactions(
             page = page,
@@ -35,8 +41,20 @@ class TransactionsRepository @Inject constructor(
             toDate = toDate,
             needsReview = needsReview?.takeIf { it },
             accountId = accountId,
+            txnType = txnType?.takeIf { it.isNotBlank() },
+            merchant = merchant?.takeIf { it.isNotBlank() },
+            amountMin = amountMin?.takeIf { it.isNotBlank() },
+            amountMax = amountMax?.takeIf { it.isNotBlank() },
+            categories = category?.takeIf { it.isNotBlank() }?.let { listOf(it) },
+            tagId = tagId?.takeIf { it.isNotBlank() },
         )
     }
+
+    suspend fun tags(): Result<List<com.finsure.mobile.data.model.TagDto>> = safeApiCall { api.getTags() }
+
+    suspend fun transactionTags(id: String) = safeApiCall { api.getTransactionTags(id) }
+
+    suspend fun attachments(id: String) = safeApiCall { api.getTransactionAttachments(id) }
 
     suspend fun updateCategory(id: String, category: String): Result<TransactionDto> = safeApiCall {
         api.updateTransactionCategory(id, UpdateCategoryRequest(category))

@@ -292,6 +292,7 @@ data class TransactionDto(
     @SerialName("description_raw") val descriptionRaw: String = "",
     @SerialName("merchant_clean") val merchantClean: String? = null,
     @SerialName("txn_ref") val txnRef: String? = null,
+    @SerialName("transfer_pair_id") val transferPairId: String? = null,
     val category: String? = null,
     @SerialName("user_category") val userCategory: String? = null,
     val notes: String? = null,
@@ -676,6 +677,9 @@ data class CategoryRuleDto(
     @SerialName("merchant_clean") val merchantClean: String? = null,
     val category: String,
     val subcategory: String? = null,
+    @SerialName("amount_min") val amountMin: String? = null,
+    @SerialName("amount_max") val amountMax: String? = null,
+    @SerialName("amount_exact") val amountExact: String? = null,
     val priority: Int = 0,
     @SerialName("is_active") val isActive: Boolean = true,
     @SerialName("hit_count") val hitCount: Int = 0,
@@ -687,6 +691,8 @@ data class CategoryRuleCreateRequest(
     @SerialName("pattern_type") val patternType: String = "contains",
     @SerialName("merchant_clean") val merchantClean: String? = null,
     val category: String,
+    @SerialName("amount_min") val amountMin: String? = null,
+    @SerialName("amount_max") val amountMax: String? = null,
 )
 
 @Serializable
@@ -890,4 +896,24 @@ data class SparklinePointDto(
     val date: String,
     @Serializable(with = FlexibleDoubleSerializer::class)
     val value: Double = 0.0,
+)
+
+@Serializable
+data class CustomCategoryDto(
+    val id: String,
+    val name: String,
+)
+
+@Serializable
+data class TagDto(
+    val id: String,
+    val name: String,
+    val color: String? = null,
+)
+
+@Serializable
+data class AttachmentDto(
+    val id: String,
+    val filename: String = "",
+    @SerialName("content_type") val contentType: String? = null,
 )
