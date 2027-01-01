@@ -74,7 +74,9 @@ import com.finsure.mobile.core.designsystem.StaggeredEntrance
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
 import com.finsure.mobile.core.designsystem.TwelveMonthBarChart
 import com.finsure.mobile.core.designsystem.WalletSourceCard
+import com.finsure.mobile.core.designsystem.maskInsightCopy
 import com.finsure.mobile.core.designsystem.privacyBlur
+import com.finsure.mobile.core.designsystem.privacyMaskText
 import com.finsure.mobile.core.designsystem.tactilePress
 import com.finsure.mobile.core.designsystem.txnFlowStyle
 import com.finsure.mobile.core.util.CurrencyFormatter
@@ -324,6 +326,7 @@ fun DashboardScreen(
                                 StaggeredEntrance(index = 4, animate = animateEntrance) {
                                     InsightsBento(
                                         insights = snap.insights,
+                                        isMasked = state.isPrivacyMasked,
                                         onAck = { id ->
                                             haptics.lightTap()
                                             viewModel.acknowledgeInsight(id)
@@ -453,6 +456,7 @@ private fun DashboardTabletContent(
                                 StaggeredEntrance(index = 4, animate = animateEntrance) {
                                     InsightsBento(
                                         insights = snap.insights,
+                                        isMasked = state.isPrivacyMasked,
                                         onAck = onAckInsight,
                                     )
                                 }
@@ -509,6 +513,7 @@ private fun DashboardTabletContent(
                         StaggeredEntrance(index = 4, animate = animateEntrance) {
                             InsightsBento(
                                 insights = snap.insights,
+                                isMasked = state.isPrivacyMasked,
                                 onAck = onAckInsight,
                             )
                         }
@@ -1116,6 +1121,7 @@ private fun RecentActivityBento(
 @Composable
 private fun InsightsBento(
     insights: List<InsightDto>,
+    isMasked: Boolean,
     onAck: (String) -> Unit,
 ) {
     val colors = FinTheme.colors
@@ -1130,8 +1136,22 @@ private fun InsightsBento(
                     .padding(vertical = 8.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(insight.title, style = FinBodyLarge, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(insight.body, style = FinBodyMedium, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        maskInsightCopy(insight.title, isMasked),
+                        style = FinBodyLarge,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Insight hidden"),
+                    )
+                    Text(
+                        maskInsightCopy(insight.body, isMasked),
+                        style = FinBodyMedium,
+                        color = colors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Insight hidden"),
+                    )
                 }
                 TextButton(onClick = { onAck(insight.id) }) {
                     Text("Ack", style = FinLabelSmall, color = colors.brandPrimary)

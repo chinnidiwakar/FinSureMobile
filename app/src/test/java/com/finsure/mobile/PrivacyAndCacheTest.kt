@@ -82,6 +82,26 @@ class PrivacyAndCacheTest {
     }
 
     @Test
+    fun insightCopyMasksFiguresOnlyWhilePrivacyIsOn() {
+        assertEquals(
+            "Spend is 84210 vs 60100 last month.",
+            com.finsure.mobile.core.designsystem.maskInsightCopy("Spend is 84210 vs 60100 last month.", false),
+        )
+        assertEquals(
+            "Spend is •••• vs •••• last month.",
+            com.finsure.mobile.core.designsystem.maskInsightCopy("Spend is 84210 vs 60100 last month.", true),
+        )
+        assertEquals(
+            "EMI moved from •••• to ••••.",
+            com.finsure.mobile.core.designsystem.maskInsightCopy("EMI moved from 18000 to 19500.", true),
+        )
+        assertEquals(
+            "Food is at •••• of its monthly limit.",
+            com.finsure.mobile.core.designsystem.maskInsightCopy("Food is at 92% of its monthly limit.", true),
+        )
+    }
+
+    @Test
     fun serverUrlCacheSnapshotIsNonBlockingAndUpdatedExplicitly() {
         val cache = com.finsure.mobile.core.network.ServerUrlCache()
         assertEquals("", cache.snapshot())
