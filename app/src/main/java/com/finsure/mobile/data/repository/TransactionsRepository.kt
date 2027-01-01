@@ -10,6 +10,8 @@ import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.model.UpdateCategoryRequest
 import com.finsure.mobile.data.model.UpdateNotesRequest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,7 +42,7 @@ class TransactionsRepository @Inject constructor(
             fromDate = fromDate,
             toDate = toDate,
             needsReview = needsReview?.takeIf { it },
-            accountId = accountId,
+            accountId = accountId?.takeIf { it.isNotBlank() },
             txnType = txnType?.takeIf { it.isNotBlank() },
             merchant = merchant?.takeIf { it.isNotBlank() },
             amountMin = amountMin?.takeIf { it.isNotBlank() },
@@ -84,5 +86,59 @@ class TransactionsRepository @Inject constructor(
 
     suspend fun dismissDuplicate(txnAId: String, txnBId: String): Result<Unit> = safeApiCall {
         api.dismissDuplicatePair(DismissDuplicateRequest(txnAId, txnBId))
+    }
+
+    suspend fun bulkEdit(request: com.finsure.mobile.data.model.BulkEditRequest) = safeApiCall {
+        api.bulkUpdateTransactions(request)
+    }
+
+    suspend fun bulkDelete(ids: List<String>) = safeApiCall {
+        api.bulkDeleteTransactions(com.finsure.mobile.data.model.BulkDeleteRequest(ids))
+    }
+
+    suspend fun transferCandidates(id: String) = safeApiCall { api.getTransferCandidates(id) }
+
+    suspend fun link(id: String, counterId: String) = safeApiCall {
+        api.linkTransfer(com.finsure.mobile.data.model.LinkTransferRequest(id, counterId))
+    }
+
+    suspend fun unlink(id: String) = safeApiCall {
+        api.unlinkTransfer(com.finsure.mobile.data.model.UnlinkTransferRequest(id))
+    }
+
+    suspend fun splits(id: String) = safeApiCall { api.getSplits(id) }
+
+    suspend fun replaceSplits(id: String, request: com.finsure.mobile.data.model.ReplaceSplitsRequest) = safeApiCall {
+        api.replaceSplits(id, request)
+    }
+
+    suspend fun clearSplits(id: String): Result<Unit> = safeApiCall {
+        val response = api.clearSplits(id)
+        if (!response.isSuccessful) throw HttpException(response)
+    }
+
+    suspend fun setTags(id: String, tagIds: List<String>) = safeApiCall {
+        api.setTransactionTags(id, com.finsure.mobile.data.model.TagIdsRequest(tagIds))
+    }
+
+    suspend fun uploadReceipt(id: String, filename: String, contentType: String, body: java.io.InputStream) = safeApiCall {
+        val bytes = body.use { it.readBytes() }
+        val part = okhttp3.MultipartBody.Part.createFormData(
+            "file",
+            filename,
+            bytes.toRequestBody(contentType.toMediaType()),
+        )
+        api.uploadAttachment(id, part)
+    }
+
+    suspend fun downloadReceipt(id: String, attachmentId: String): Result<ByteArray> = safeApiCall {
+        val response = api.downloadAttachment(id, attachmentId)
+        if (!response.isSuccessful) throw HttpException(response)
+        response.body()?.bytes() ?: ByteArray(0)
+    }
+
+    suspend fun deleteReceipt(id: String, attachmentId: String): Result<Unit> = safeApiCall {
+        val response = api.deleteAttachment(id, attachmentId)
+        if (!response.isSuccessful) throw HttpException(response)
     }
 }

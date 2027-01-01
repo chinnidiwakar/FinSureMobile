@@ -67,7 +67,15 @@ fun TransactionDetailSheet(
     onSaveNotes: (String?) -> Unit,
     onDelete: (() -> Unit)? = null,
     tags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
+    availableTags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
     attachments: List<com.finsure.mobile.data.model.AttachmentDto> = emptyList(),
+    splits: List<com.finsure.mobile.data.model.SplitItemDto> = emptyList(),
+    onClearTags: (() -> Unit)? = null,
+    onToggleTag: ((String) -> Unit)? = null,
+    onSaveSplits: ((List<SplitDraft>) -> Unit)? = null,
+    onClearSplits: (() -> Unit)? = null,
+    onUploadReceipt: (() -> Unit)? = null,
+    onDeleteReceipt: ((String) -> Unit)? = null,
 ) {
     AdaptiveSheet(onDismissRequest = onDismiss) {
         TransactionDetailContent(
@@ -80,7 +88,15 @@ fun TransactionDetailSheet(
             onSaveNotes = onSaveNotes,
             onDelete = onDelete,
             tags = tags,
+            availableTags = availableTags,
             attachments = attachments,
+            splits = splits,
+            onClearTags = onClearTags,
+            onToggleTag = onToggleTag,
+            onSaveSplits = onSaveSplits,
+            onClearSplits = onClearSplits,
+            onUploadReceipt = onUploadReceipt,
+            onDeleteReceipt = onDeleteReceipt,
             modifier = Modifier.navigationBarsPadding(),
         )
     }
@@ -98,7 +114,15 @@ fun TransactionDetailContent(
     onSaveNotes: (String?) -> Unit,
     onDelete: (() -> Unit)? = null,
     tags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
+    availableTags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
     attachments: List<com.finsure.mobile.data.model.AttachmentDto> = emptyList(),
+    splits: List<com.finsure.mobile.data.model.SplitItemDto> = emptyList(),
+    onClearTags: (() -> Unit)? = null,
+    onToggleTag: ((String) -> Unit)? = null,
+    onSaveSplits: ((List<SplitDraft>) -> Unit)? = null,
+    onClearSplits: (() -> Unit)? = null,
+    onUploadReceipt: (() -> Unit)? = null,
+    onDeleteReceipt: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = FinTheme.colors
@@ -267,6 +291,51 @@ fun TransactionDetailContent(
                     .height(46.dp),
             ) {
                 Text("Save note", style = FinBodyLarge)
+            }
+
+            HorizontalDivider(color = colors.borderSubtle, thickness = 1.dp)
+            Text("TAGS AND RECEIPTS", style = FinLabelSmall, color = colors.textSecondary)
+            if (availableTags.isNotEmpty() && onToggleTag != null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    availableTags.forEach { tag ->
+                        FinPillChip(
+                            label = "#${tag.name}",
+                            selected = tags.any { it.id == tag.id },
+                            onClick = { onToggleTag(tag.id) },
+                        )
+                    }
+                }
+            }
+            if (tags.isNotEmpty() && onClearTags != null) {
+                TextButton(onClick = onClearTags) { Text("Clear tags") }
+            }
+            attachments.forEach { attachment ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(attachment.filename.ifBlank { "Receipt" }, style = FinBodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                    if (onDeleteReceipt != null) {
+                        TextButton(onClick = { onDeleteReceipt(attachment.id) }) { Text("Remove") }
+                    }
+                }
+            }
+            if (onUploadReceipt != null) {
+                TextButton(onClick = onUploadReceipt) { Text("Attach receipt") }
+            }
+            if (splits.isNotEmpty()) {
+                Text(splits.joinToString { "${it.category} ${it.amount}" }, style = FinBodyMedium, color = colors.textSecondary)
+            }
+            if (onSaveSplits != null) {
+                var splitA by remember(transaction.id) { mutableStateOf("") }
+                var splitB by remember(transaction.id) { mutableStateOf("") }
+                var catA by remember(transaction.id) { mutableStateOf("") }
+                var catB by remember(transaction.id) { mutableStateOf("") }
+                OutlinedTextField(splitA, { splitA = it }, label = { Text("Split 1 amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(catA, { catA = it }, label = { Text("Split 1 category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(splitB, { splitB = it }, label = { Text("Split 2 amount") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(catB, { catB = it }, label = { Text("Split 2 category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { onSaveSplits(listOf(SplitDraft(splitA, catA), SplitDraft(splitB, catB))) }) { Text("Save split") }
+                if (splits.isNotEmpty() && onClearSplits != null) {
+                    TextButton(onClick = onClearSplits) { Text("Clear split") }
+                }
             }
 
             if (onDelete != null) {

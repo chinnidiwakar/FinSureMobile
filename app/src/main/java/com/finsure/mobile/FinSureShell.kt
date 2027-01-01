@@ -65,6 +65,7 @@ import com.finsure.mobile.feature.accounts.AccountsScreen
 import com.finsure.mobile.feature.bills.BillsScreen
 import com.finsure.mobile.feature.dashboard.DashboardScreen
 import com.finsure.mobile.feature.settings.CategoryRulesScreen
+import com.finsure.mobile.feature.settings.ImportCatalogScreen
 import com.finsure.mobile.feature.settings.ConnectionsScreen
 import com.finsure.mobile.feature.settings.InviteCodesScreen
 import com.finsure.mobile.feature.settings.SettingsScreen
@@ -317,6 +318,7 @@ fun FinSureShell(
                     onBack = { navController.popBackStack() },
                     onOpenConnections = { navController.navigate(Routes.CONNECTIONS) },
                     onOpenCategoryRules = { navController.navigate(Routes.CATEGORY_RULES) },
+                    onOpenImportCatalog = { navController.navigate(Routes.IMPORT_CATALOG) },
                     onOpenSmsActivity = { navController.navigate(Routes.SMS_ACTIVITY) },
                     onOpenInviteCodes = { navController.navigate(Routes.INVITE_CODES) },
                     section = "services",
@@ -337,6 +339,7 @@ fun FinSureShell(
                     onBack = { navController.popBackStack() },
                     onOpenConnections = { navController.navigate(Routes.CONNECTIONS) },
                     onOpenCategoryRules = { navController.navigate(Routes.CATEGORY_RULES) },
+                    onOpenImportCatalog = { navController.navigate(Routes.IMPORT_CATALOG) },
                     onOpenSmsActivity = { navController.navigate(Routes.SMS_ACTIVITY) },
                     onOpenInviteCodes = { navController.navigate(Routes.INVITE_CODES) },
                     section = "account",
@@ -349,6 +352,9 @@ fun FinSureShell(
             }
             composable(Routes.CATEGORY_RULES) {
                 CategoryRulesScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.IMPORT_CATALOG) {
+                ImportCatalogScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.SMS_ACTIVITY) {
                 SmsActivityScreen(onBack = { navController.popBackStack() })

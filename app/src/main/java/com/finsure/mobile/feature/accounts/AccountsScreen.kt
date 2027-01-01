@@ -64,6 +64,7 @@ import com.finsure.mobile.core.designsystem.FinSectionSkeleton
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.TactilePullToRefreshBox
+import com.finsure.mobile.core.designsystem.privacyMaskText
 import com.finsure.mobile.core.haptics.LocalHapticEngine
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.core.util.RefreshOnResume
@@ -583,6 +584,7 @@ private fun LoanRow(
                 text = "EMI ${CurrencyFormatter.formatInr(loan.emiAmount)}",
                 style = FinLabelSmall,
                 color = colors.textMuted,
+                modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Balance hidden"),
             )
         }
     }

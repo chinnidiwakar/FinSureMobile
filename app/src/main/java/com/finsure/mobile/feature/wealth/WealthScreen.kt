@@ -587,11 +587,7 @@ private fun MiniFact(label: String, value: String, isMasked: Boolean = false) {
             value,
             style = FinLabelSmall,
             color = colors.heroInk,
-            modifier = if (isMasked) {
-                Modifier.privacyMaskText(true, spokenWhenMasked = "Percentage hidden")
-            } else {
-                Modifier
-            },
+            modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Percentage hidden"),
         )
     }
 }

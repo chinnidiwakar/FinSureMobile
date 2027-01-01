@@ -101,6 +101,27 @@ fun TransactionsScreen(
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var swipeHint by remember { mutableStateOf<String?>(null) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var bulkCategory by rememberSaveable { mutableStateOf("") }
+    var bulkMerchant by rememberSaveable { mutableStateOf("") }
+    var bulkNotes by rememberSaveable { mutableStateOf("") }
+    var bulkTagId by rememberSaveable { mutableStateOf("") }
+    var receiptTxnId by rememberSaveable { mutableStateOf<String?>(null) }
+    val receiptContext = androidx.compose.ui.platform.LocalContext.current
+    val receiptPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val txnId = receiptTxnId
+        receiptTxnId = null
+        if (uri != null && txnId != null) {
+            val bytes = receiptContext.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@rememberLauncherForActivityResult
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "receipt"
+            viewModel.uploadReceipt(txnId, name, receiptContext.contentResolver.getType(uri) ?: "application/octet-stream", bytes)
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(receiptTxnId) {
+        if (receiptTxnId != null) receiptPicker.launch("*/*")
+    }
 
     val selected = state.items.firstOrNull { it.id == selectedId }
     LaunchedEffect(selectedId) {
@@ -243,6 +264,16 @@ fun TransactionsScreen(
                         }
                         item {
                             FinPillChip(
+                                label = if (selecting) "Done" else "Select",
+                                selected = selecting,
+                                onClick = {
+                                    selecting = !selecting
+                                    if (!selecting) viewModel.clearSelection()
+                                },
+                            )
+                        }
+                        item {
+                            FinPillChip(
                                 label = "Transfers",
                                 selected = state.txnType == "transfer",
                                 onClick = {
@@ -263,6 +294,40 @@ fun TransactionsScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+
+                if (state.accounts.isNotEmpty()) {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(state.accounts, key = { it.id }) { account ->
+                                FinPillChip(
+                                    label = account.nickname,
+                                    selected = state.accountId == account.id,
+                                    onClick = {
+                                        haptics.selection()
+                                        viewModel.setAccountId(account.id)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (state.allCategories.isNotEmpty()) {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(state.allCategories, key = { it }) { category ->
+                                FinPillChip(
+                                    label = category,
+                                    selected = state.category == category,
+                                    onClick = {
+                                        haptics.selection()
+                                        viewModel.setCategory(category)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
 
                 item {
@@ -304,6 +369,38 @@ fun TransactionsScreen(
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+
+                if (selecting && state.selectedIds.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("${state.selectedIds.size} selected", style = FinLabelSmall, color = colors.textSecondary)
+                            OutlinedTextField(bulkCategory, { bulkCategory = it }, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(bulkMerchant, { bulkMerchant = it }, label = { Text("Merchant, blank clears") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(bulkNotes, { bulkNotes = it }, label = { Text("Notes") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            if (state.tags.isNotEmpty()) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    items(state.tags, key = { it.id }) { tag ->
+                                        FinPillChip(
+                                            label = "#${tag.name}",
+                                            selected = bulkTagId == tag.id,
+                                            onClick = { bulkTagId = if (bulkTagId == tag.id) "" else tag.id },
+                                        )
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { viewModel.bulkEditSelected(bulkCategory, bulkMerchant, bulkNotes, false, tagIds = bulkTagId.takeIf { it.isNotBlank() }?.let(::listOf)) }) { Text("Apply") }
+                                TextButton(onClick = { viewModel.bulkEditSelected("", "", "", false, clearMerchant = true) }) { Text("Clear merchant") }
+                                TextButton(onClick = { viewModel.bulkEditSelected("", "", "", true) }) { Text("Clear tags") }
+                                TextButton(onClick = viewModel::bulkDeleteSelected, enabled = state.manualDeleteIds.isNotEmpty()) { Text("Delete") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = viewModel::linkSelected, enabled = state.selectedIds.size == 2) { Text("Link transfer") }
+                                TextButton(onClick = viewModel::unlinkSelected, enabled = state.selectedIds.size == 1) { Text("Unlink") }
+                            }
+                        }
                     }
                 }
 
@@ -508,7 +605,7 @@ fun TransactionsScreen(
                                                 isMasked = isMasked,
                                                 onClick = {
                                                     haptics.softImpact()
-                                                    selectedId = txn.id
+                                                    if (selecting) viewModel.toggleSelected(txn.id) else selectedId = txn.id
                                                 },
                                             )
                                         }
@@ -575,7 +672,15 @@ fun TransactionsScreen(
                                     viewModel.setNotes(selected.id, notes)
                                 },
                                 tags = state.detailTags,
+                                availableTags = state.tags,
                                 attachments = state.detailAttachments,
+                                splits = state.detailSplits,
+                                onClearTags = { viewModel.clearTags(selected.id) },
+                                onToggleTag = { tagId -> viewModel.toggleTag(selected.id, tagId) },
+                                onSaveSplits = { drafts -> viewModel.saveSplits(selected.id, drafts, selected.amount) },
+                                onClearSplits = { viewModel.clearSplits(selected.id) },
+                                onUploadReceipt = { receiptTxnId = selected.id },
+                                onDeleteReceipt = { attachmentId -> viewModel.deleteReceipt(selected.id, attachmentId) },
                                 onDelete = if (selected.source == "manual") {
                                     {
                                         haptics.warning()
@@ -652,7 +757,15 @@ fun TransactionsScreen(
                 viewModel.setNotes(selected.id, notes)
             },
             tags = state.detailTags,
+            availableTags = state.tags,
             attachments = state.detailAttachments,
+            splits = state.detailSplits,
+            onClearTags = { viewModel.clearTags(selected.id) },
+            onToggleTag = { tagId -> viewModel.toggleTag(selected.id, tagId) },
+            onSaveSplits = { drafts -> viewModel.saveSplits(selected.id, drafts, selected.amount) },
+            onClearSplits = { viewModel.clearSplits(selected.id) },
+            onUploadReceipt = { receiptTxnId = selected.id },
+            onDeleteReceipt = { attachmentId -> viewModel.deleteReceipt(selected.id, attachmentId) },
             // The backend only deletes manual rows; offering it otherwise is a guaranteed 4xx.
             onDelete = if (selected.source == "manual") {
                 {

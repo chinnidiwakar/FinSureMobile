@@ -41,6 +41,7 @@ import com.finsure.mobile.core.designsystem.FinMotion
 import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.LocalReducedMotion
+import com.finsure.mobile.core.designsystem.privacyMaskText
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.NetWorthPointDto
 import kotlin.math.roundToInt
@@ -320,17 +321,19 @@ fun MonthlyCashFlowBar(
             Column {
                 Text("SPENT THIS MONTH", style = FinLabelSmall, color = colors.textMuted)
                 Text(
-                    text = if (isMasked) "\u20B9\u2022\u2022\u2022\u2022\u2022" else CurrencyFormatter.formatInr(spend),
+                    text = CurrencyFormatter.formatInr(spend),
                     style = FinBodyMedium,
                     color = colors.textPrimary,
+                    modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Balance hidden"),
                 )
             }
             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                 Text("INCOME", style = FinLabelSmall, color = colors.textMuted)
                 Text(
-                    text = if (isMasked) "\u20B9\u2022\u2022\u2022\u2022\u2022" else CurrencyFormatter.formatInr(income),
+                    text = CurrencyFormatter.formatInr(income),
                     style = FinBodyMedium,
                     color = colors.gain,
+                    modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Balance hidden"),
                 )
             }
         }

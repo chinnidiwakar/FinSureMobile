@@ -30,19 +30,23 @@ data class QuickAddState(
     val fromAccountId: String? = null,
     val toAccountId: String? = null,
     val availableAccounts: List<QuickAddAccount> = emptyList(),
+    val date: String = "",
+    val merchant: String = "",
+    val notes: String = "",
 ) {
     val amount: Double? get() = amountInput.trim().toDoubleOrNull()
 
     /** First problem with the form, or null when it can be submitted. */
     fun validate(): String? {
         val parsed = amount
-        if (parsed == null || parsed <= 0.0) return "Enter an amount"
+        if (parsed == null || !parsed.isFinite() || parsed <= 0.0) return "Enter an amount"
 
         val trimmed = description.trim()
         if (trimmed.isEmpty()) return "Add a short description"
         if (trimmed.length > MAX_DESCRIPTION) return "Description is too long"
 
         if (fromAccountId.isNullOrBlank()) return "Choose an account"
+        if (date.isNotBlank() && runCatching { LocalDate.parse(date) }.isFailure) return "Use a real date"
 
         if (mode == QuickAddMode.TRANSFER) {
             if (toAccountId.isNullOrBlank()) return "Choose where the money goes"
@@ -57,10 +61,12 @@ data class QuickAddState(
      */
     fun toRequest(today: LocalDate = LocalDate.now()): ManualTransactionRequest = ManualTransactionRequest(
         accountId = fromAccountId.orEmpty(),
-        txnDate = today.toString(),
+        txnDate = date.ifBlank { today.toString() },
         amount = amount ?: 0.0,
         direction = if (mode == QuickAddMode.INCOME) "credit" else "debit",
         description = description.trim().take(MAX_DESCRIPTION),
+        merchant = merchant.trim().takeIf { it.isNotEmpty() },
+        notes = notes.trim().takeIf { it.isNotEmpty() },
         category = category?.trim()?.takeIf { it.isNotEmpty() },
         txnType = if (mode == QuickAddMode.TRANSFER) "transfer" else "standard",
         counterAccountId = if (mode == QuickAddMode.TRANSFER) toAccountId else null,

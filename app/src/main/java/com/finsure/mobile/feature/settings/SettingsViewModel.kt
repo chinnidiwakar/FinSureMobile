@@ -410,12 +410,13 @@ class SettingsViewModel @Inject constructor(
         patternType: String,
         amountMin: String = "",
         amountMax: String = "",
+        merchantClean: String = "",
         onDone: () -> Unit,
         onError: (String) -> Unit,
     ) {
         viewModelScope.launch {
             categoriesRepository.createRule(
-                pattern, category, patternType, amountMin = amountMin, amountMax = amountMax,
+                pattern, category, patternType, merchantClean = merchantClean, amountMin = amountMin, amountMax = amountMax,
             ).fold(
                 onSuccess = {
                     _uiState.update { it.copy(feedbackMessage = "Rule added") }
@@ -442,10 +443,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun applyCategorization() {
+    fun applyCategorization(fromDate: String = "", toDate: String = "") {
+        if (!com.finsure.mobile.feature.settings.validWindow(fromDate, toDate)) {
+            _uiState.update { it.copy(errorMessage = "Use real dates, and keep the start on or before the end.") }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isApplyingRules = true, errorMessage = null) }
-            categoriesRepository.applyRules().fold(
+            categoriesRepository.applyRules(useLlm = false, fromDate = fromDate, toDate = toDate).fold(
                 onSuccess = { res: ApplyCategorizationResultDto ->
                     _uiState.update {
                         it.copy(
@@ -564,9 +569,18 @@ class SettingsViewModel @Inject constructor(
         patternType: String,
         onResult: (RulePreviewResultDto) -> Unit,
         onError: (String) -> Unit,
+        merchantClean: String = "",
+        amountMin: String = "",
+        amountMax: String = "",
     ) {
         viewModelScope.launch {
-            categoriesRepository.previewRule(pattern, patternType).fold(
+            categoriesRepository.previewRule(
+                pattern,
+                patternType,
+                merchantClean = merchantClean,
+                amountMin = amountMin,
+                amountMax = amountMax,
+            ).fold(
                 onSuccess = onResult,
                 onFailure = { err -> onError(err.userMessage()) },
             )

@@ -69,6 +69,8 @@ fun CategoryRulesScreen(
     val adaptive = com.finsure.mobile.core.adaptive.LocalFinAdaptive.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
+    var fromDate by rememberSaveable { mutableStateOf("") }
+    var toDate by rememberSaveable { mutableStateOf("") }
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -145,9 +147,30 @@ fun CategoryRulesScreen(
             }
 
             item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = fromDate,
+                        onValueChange = { fromDate = it },
+                        label = { Text("From") },
+                        placeholder = { Text("YYYY-MM-DD") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = toDate,
+                        onValueChange = { toDate = it },
+                        label = { Text("To") },
+                        placeholder = { Text("YYYY-MM-DD") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            item {
                 Button(
-                    onClick = viewModel::applyCategorization,
-                    enabled = !state.isApplyingRules,
+                    onClick = { viewModel.applyCategorization(fromDate, toDate) },
+                    enabled = !state.isApplyingRules && validWindow(fromDate, toDate),
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                 ) {
@@ -195,6 +218,7 @@ fun CategoryRulesScreen(
             listOf("Food & Dining", "Groceries", "Transport", "Shopping", "Utilities", "Subscription", "Other")
         }
         var pattern by remember { mutableStateOf("") }
+        var merchant by remember { mutableStateOf("") }
         var patternType by remember { mutableStateOf("contains") }
         var amountMin by remember { mutableStateOf("") }
         var amountMax by remember { mutableStateOf("") }
@@ -219,6 +243,13 @@ fun CategoryRulesScreen(
                     value = pattern,
                     onValueChange = { pattern = it; error = null },
                     label = { Text("Merchant / description pattern") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = merchant,
+                    onValueChange = { merchant = it },
+                    label = { Text("Merchant (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -295,6 +326,9 @@ fun CategoryRulesScreen(
                             viewModel.previewCategoryRule(
                                 pattern = pattern,
                                 patternType = patternType,
+                                merchantClean = merchant,
+                                amountMin = amountMin,
+                                amountMax = amountMax,
                                 onResult = {
                                     previewing = false
                                     preview = it
@@ -320,6 +354,7 @@ fun CategoryRulesScreen(
                                     patternType = patternType,
                                     amountMin = amountMin,
                                     amountMax = amountMax,
+                                    merchantClean = merchant,
                                     onDone = { showAddSheet = false },
                                     onError = { msg -> error = msg },
                                 )

@@ -125,6 +125,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenConnections: () -> Unit,
     onOpenCategoryRules: () -> Unit,
+    onOpenImportCatalog: () -> Unit = {},
     onOpenSmsActivity: () -> Unit = {},
     onOpenInviteCodes: () -> Unit = {},
     onChangeServer: (String) -> Unit,
@@ -659,6 +660,18 @@ fun SettingsScreen(
                         title = "Category Rules",
                         subtitle = "${state.rules.size} rule(s) active",
                         onClick = onOpenCategoryRules,
+                    )
+
+                    HorizontalDivider(
+                        color = colors.borderSubtle,
+                        modifier = Modifier.padding(vertical = FinSpacing.sm),
+                    )
+
+                    SettingsNavRow(
+                        icon = Icons.Rounded.Category,
+                        title = "Import and merchants",
+                        subtitle = "CSV review, merchant history, and custom categories",
+                        onClick = onOpenImportCatalog,
                     )
 
                     HorizontalDivider(

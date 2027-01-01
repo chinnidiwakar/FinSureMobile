@@ -11,6 +11,7 @@ object Routes {
     const val ACCOUNT_SETTINGS = "account_settings"
     const val CONNECTIONS = "connections"
     const val CATEGORY_RULES = "category_rules"
+    const val IMPORT_CATALOG = "import_catalog"
     const val SMS_ACTIVITY = "sms_activity"
     const val INVITE_CODES = "invite_codes"
 

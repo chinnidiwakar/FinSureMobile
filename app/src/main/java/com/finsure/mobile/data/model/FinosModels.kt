@@ -231,7 +231,7 @@ data class HoldingDto(
     val openingDate: String? get() = metadata?.text("opening_date")
     val metal: String? get() = metadata?.text("metal")
     val platform: String? get() = metadata?.text("platform")
-    val quantityGrams: Double? get() = metadata?.number("quantity_grams")
+    val quantityGrams: Double? get() = metadata?.number("quantity_grams") ?: metadata?.number("quantity")
     val purity: String? get() = metadata?.text("purity")
     val goldForm: String? get() = metadata?.text("form")
     val purchaseDate: String? get() = metadata?.text("purchase_date")
@@ -291,6 +291,7 @@ data class TransactionDto(
     @SerialName("txn_type") val txnType: String = "standard",
     @SerialName("description_raw") val descriptionRaw: String = "",
     @SerialName("merchant_clean") val merchantClean: String? = null,
+    @SerialName("merchant_id") val merchantId: String? = null,
     @SerialName("txn_ref") val txnRef: String? = null,
     @SerialName("transfer_pair_id") val transferPairId: String? = null,
     val category: String? = null,
@@ -857,6 +858,8 @@ data class RulePreviewRequest(
     val pattern: String,
     @SerialName("pattern_type") val patternType: String = "contains",
     @SerialName("merchant_clean") val merchantClean: String? = null,
+    @SerialName("amount_min") val amountMin: String? = null,
+    @SerialName("amount_max") val amountMax: String? = null,
     val limit: Int = 10,
 )
 

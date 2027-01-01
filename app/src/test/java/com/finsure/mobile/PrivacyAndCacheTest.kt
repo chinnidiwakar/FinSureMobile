@@ -14,6 +14,74 @@ class PrivacyAndCacheTest {
     }
 
     @Test
+    fun heldPrivacyRevealUnmasksOnlyWhilePrivacyIsOn() {
+        assertEquals(true, com.finsure.mobile.core.designsystem.privacyEffectivelyMasked(privacyOn = true, revealed = false))
+        assertEquals(false, com.finsure.mobile.core.designsystem.privacyEffectivelyMasked(privacyOn = true, revealed = true))
+        assertEquals(false, com.finsure.mobile.core.designsystem.privacyEffectivelyMasked(privacyOn = false, revealed = false))
+        assertEquals(false, com.finsure.mobile.core.designsystem.privacyEffectivelyMasked(privacyOn = false, revealed = true))
+        assertEquals(30_000L, com.finsure.mobile.core.designsystem.PRIVACY_REVEAL_MS)
+    }
+
+    @Test
+    fun privacyRevealRemasksAfterThirtySecondTimeout() {
+        assertEquals(false, com.finsure.mobile.core.designsystem.privacyRevealTimedOut(29_999L))
+        assertEquals(true, com.finsure.mobile.core.designsystem.privacyRevealTimedOut(30_000L))
+        assertEquals(true, com.finsure.mobile.core.designsystem.privacyRevealTimedOut(30_001L))
+    }
+
+    @Test
+    fun turningPrivacyOffClearsHeldReveal() {
+        assertEquals(false, com.finsure.mobile.core.designsystem.privacyRevealedAfterPrivacyChange(privacyOn = false, revealed = true))
+        assertEquals(false, com.finsure.mobile.core.designsystem.privacyRevealedAfterPrivacyChange(privacyOn = false, revealed = false))
+        assertEquals(true, com.finsure.mobile.core.designsystem.privacyRevealedAfterPrivacyChange(privacyOn = true, revealed = true))
+        assertEquals(false, com.finsure.mobile.core.designsystem.privacyRevealedAfterPrivacyChange(privacyOn = true, revealed = false))
+    }
+
+    @Test
+    fun cancelledOrReleasedGestureDoesNotCountAsHold() {
+        assertEquals(
+            true,
+            com.finsure.mobile.core.designsystem.privacyHoldShouldReveal(
+                longPressTimedOut = true,
+                gestureCancelled = false,
+                pointerStillPressed = true,
+            ),
+        )
+        assertEquals(
+            false,
+            com.finsure.mobile.core.designsystem.privacyHoldShouldReveal(
+                longPressTimedOut = false,
+                gestureCancelled = true,
+                pointerStillPressed = false,
+            ),
+        )
+        assertEquals(
+            false,
+            com.finsure.mobile.core.designsystem.privacyHoldShouldReveal(
+                longPressTimedOut = true,
+                gestureCancelled = true,
+                pointerStillPressed = true,
+            ),
+        )
+        assertEquals(
+            false,
+            com.finsure.mobile.core.designsystem.privacyHoldShouldReveal(
+                longPressTimedOut = true,
+                gestureCancelled = false,
+                pointerStillPressed = false,
+            ),
+        )
+        assertEquals(
+            false,
+            com.finsure.mobile.core.designsystem.privacyHoldShouldReveal(
+                longPressTimedOut = false,
+                gestureCancelled = false,
+                pointerStillPressed = true,
+            ),
+        )
+    }
+
+    @Test
     fun serverUrlCacheSnapshotIsNonBlockingAndUpdatedExplicitly() {
         val cache = com.finsure.mobile.core.network.ServerUrlCache()
         assertEquals("", cache.snapshot())

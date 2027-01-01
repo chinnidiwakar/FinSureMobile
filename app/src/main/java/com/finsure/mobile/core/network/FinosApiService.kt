@@ -78,7 +78,7 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-interface FinosApiService {
+interface FinosApiService : ImportCatalogApi {
 
     // ── Auth ────────────────────────────────────────────────────────────────
 
@@ -261,6 +261,56 @@ interface FinosApiService {
         @Query("from_date") fromDate: String? = null,
         @Query("to_date") toDate: String? = null,
     ): ApplyCategorizationResultDto
+
+    @POST("/v1/transactions/bulk")
+    suspend fun bulkUpdateTransactions(@Body request: com.finsure.mobile.data.model.BulkEditRequest): com.finsure.mobile.data.model.BulkCountDto
+
+    @POST("/v1/transactions/bulk-delete")
+    suspend fun bulkDeleteTransactions(@Body request: com.finsure.mobile.data.model.BulkDeleteRequest): com.finsure.mobile.data.model.BulkCountDto
+
+    @GET("/v1/transactions/{id}/transfer-candidates")
+    suspend fun getTransferCandidates(@Path("id") id: String): List<TransactionDto>
+
+    @POST("/v1/transactions/link-transfer")
+    suspend fun linkTransfer(@Body request: com.finsure.mobile.data.model.LinkTransferRequest): TransactionDto
+
+    @POST("/v1/transactions/unlink-transfer")
+    suspend fun unlinkTransfer(@Body request: com.finsure.mobile.data.model.UnlinkTransferRequest): TransactionDto
+
+    @GET("/v1/transactions/{id}/splits")
+    suspend fun getSplits(@Path("id") id: String): List<com.finsure.mobile.data.model.SplitItemDto>
+
+    @PUT("/v1/transactions/{id}/splits")
+    suspend fun replaceSplits(
+        @Path("id") id: String,
+        @Body request: com.finsure.mobile.data.model.ReplaceSplitsRequest,
+    ): List<com.finsure.mobile.data.model.SplitItemDto>
+
+    @DELETE("/v1/transactions/{id}/splits")
+    suspend fun clearSplits(@Path("id") id: String): Response<Unit>
+
+    @PUT("/v1/tags/transactions/{id}")
+    suspend fun setTransactionTags(
+        @Path("id") id: String,
+        @Body request: com.finsure.mobile.data.model.TagIdsRequest,
+    ): List<TagDto>
+
+    @Multipart
+    @POST("/v1/transactions/{id}/attachments")
+    suspend fun uploadAttachment(@Path("id") id: String, @Part file: MultipartBody.Part): AttachmentDto
+
+    @Streaming
+    @GET("/v1/transactions/{id}/attachments/{attachmentId}/download")
+    suspend fun downloadAttachment(
+        @Path("id") id: String,
+        @Path("attachmentId") attachmentId: String,
+    ): Response<ResponseBody>
+
+    @DELETE("/v1/transactions/{id}/attachments/{attachmentId}")
+    suspend fun deleteAttachment(
+        @Path("id") id: String,
+        @Path("attachmentId") attachmentId: String,
+    ): Response<Unit>
 
     @GET("/v1/tags")
     suspend fun getTags(): List<TagDto>

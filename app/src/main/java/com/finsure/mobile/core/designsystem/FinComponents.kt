@@ -57,6 +57,14 @@ fun Modifier.privacyBlur(
     isMasked: Boolean,
     blurRadius: Dp = 10.dp,
 ): Modifier = composed {
+    val hold = rememberPrivacyHoldReveal(isMasked)
+    privacyBlurVisual(hold.effectivelyMasked, blurRadius).then(hold.holdModifier)
+}
+
+private fun Modifier.privacyBlurVisual(
+    isMasked: Boolean,
+    blurRadius: Dp,
+): Modifier = composed {
     // Masking ON takes effect in the same composition frame — never animated in —
     // so a screen switch cannot expose the real figure even briefly. Only turning
     // the mask OFF (revealing) animates back to clear.
@@ -106,15 +114,19 @@ fun Modifier.privacyMaskText(
     isMasked: Boolean,
     spokenWhenMasked: String = "Value hidden",
     blurRadius: Dp = 6.dp,
-): Modifier = this
-    .privacyBlur(isMasked, blurRadius)
-    .then(
-        if (isMasked) {
-            Modifier.clearAndSetSemantics { contentDescription = spokenWhenMasked }
-        } else {
-            Modifier
-        },
-    )
+): Modifier = composed {
+    val hold = rememberPrivacyHoldReveal(isMasked)
+    this
+        .privacyBlurVisual(hold.effectivelyMasked, blurRadius)
+        .then(hold.holdModifier)
+        .then(
+            if (hold.effectivelyMasked) {
+                Modifier.clearAndSetSemantics { contentDescription = spokenWhenMasked }
+            } else {
+                Modifier
+            },
+        )
+}
 
 @Composable
 fun FinAmountText(
@@ -142,7 +154,8 @@ fun FinAmountText(
             showPlusSign = showPlusSign,
         )
     }
-    val spokenText = if (isMasked) "Balance hidden" else displayText
+    val hold = rememberPrivacyHoldReveal(isMasked)
+    val spokenText = if (hold.effectivelyMasked) "Balance hidden" else displayText
     Column(modifier = modifier, horizontalAlignment = Alignment.End) {
         Text(
             text = displayText,
@@ -151,10 +164,11 @@ fun FinAmountText(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .privacyBlur(isMasked)
+                .privacyBlurVisual(hold.effectivelyMasked, 10.dp)
+                .then(hold.holdModifier)
                 // When masked the visible text is still the real figure: replace semantics entirely
                 // so TalkBack never reads the balance aloud. Otherwise leave the text as-is.
-                .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spokenText } else Modifier),
+                .then(if (hold.effectivelyMasked) Modifier.clearAndSetSemantics { contentDescription = spokenText } else Modifier),
         )
         if (foreign && settled) {
             val secondaryText = CurrencyFormatter.formatFxSecondary(fxText.orEmpty(), fxCurrency.orEmpty())
@@ -230,7 +244,8 @@ fun DeltaPill(
         }
     }
 
-    val spoken = if (isMasked) {
+    val hold = rememberPrivacyHoldReveal(isMasked)
+    val spoken = if (hold.effectivelyMasked) {
         "Change hidden"
     } else {
         val dir = if (isPositive) "Up" else "Down"
@@ -244,7 +259,15 @@ fun DeltaPill(
             .clip(RoundedCornerShape(8.dp))
             .background(bg)
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .then(if (isMasked) Modifier.clearAndSetSemantics { contentDescription = spoken } else Modifier),
+            .privacyBlurVisual(hold.effectivelyMasked, 7.dp)
+            .then(hold.holdModifier)
+            .then(
+                if (hold.effectivelyMasked) {
+                    Modifier.clearAndSetSemantics { contentDescription = spoken }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Icon(
             imageVector = if (isPositive) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
@@ -257,7 +280,6 @@ fun DeltaPill(
             style = FinLabelSmall,
             color = fg,
             maxLines = 1,
-            modifier = Modifier.privacyBlur(isMasked, blurRadius = 7.dp),
         )
     }
 }

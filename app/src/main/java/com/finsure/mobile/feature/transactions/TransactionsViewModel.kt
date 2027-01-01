@@ -6,6 +6,7 @@ import com.finsure.mobile.core.network.userMessage
 import com.finsure.mobile.data.model.DuplicatePairDto
 import com.finsure.mobile.data.model.TransactionDto
 import com.finsure.mobile.data.repository.CategoriesRepository
+import com.finsure.mobile.data.repository.HoldingsRepository
 import com.finsure.mobile.data.repository.PreferencesRepository
 import com.finsure.mobile.data.repository.SmsIngestRepository
 import com.finsure.mobile.data.repository.TransactionsRepository
@@ -53,9 +54,13 @@ data class TransactionsUiState(
     val customFrom: String = "",
     val customTo: String = "",
     val tagId: String = "",
+    val accountId: String = "",
+    val selectedIds: Set<String> = emptySet(),
     val tags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
+    val accounts: List<com.finsure.mobile.data.model.HoldingDto> = emptyList(),
     val detailTags: List<com.finsure.mobile.data.model.TagDto> = emptyList(),
     val detailAttachments: List<com.finsure.mobile.data.model.AttachmentDto> = emptyList(),
+    val detailSplits: List<com.finsure.mobile.data.model.SplitItemDto> = emptyList(),
     val items: List<TransactionDto> = emptyList(),
     val total: Int = 0,
     val page: Int = 1,
@@ -74,12 +79,48 @@ data class TransactionsUiState(
         get() = items.groupBy { it.txnDate }.toList().sortedByDescending { it.first }
     val allCategories: List<String>
         get() = (usedCategories + standardCategories).distinct()
+
+    val manualDeleteIds: List<String>
+        get() {
+            if (selectedIds.isEmpty()) return emptyList()
+            val chosen = selectedIds.map { id -> items.find { it.id == id } ?: return emptyList() }
+            if (chosen.any { it.source != "manual" }) return emptyList()
+            val seen = mutableSetOf<String>()
+            return chosen.mapNotNull { txn ->
+                val key = txn.txnRef?.takeIf { it.startsWith("manual_xfer:") } ?: txn.id
+                if (seen.add(key)) txn.id else null
+            }
+        }
+
+    suspend fun fetchPage(repo: TransactionsRepository, page: Int): Result<com.finsure.mobile.data.model.PaginatedTransactionsDto> {
+        val periodRange = period.range()
+        val from = customFrom.ifBlank { periodRange.first }
+        val to = customTo.ifBlank { periodRange.second }
+        return repo.list(
+            page = page,
+            search = search,
+            fromDate = from,
+            toDate = to,
+            needsReview = needsReviewOnly,
+            accountId = accountId.ifBlank { null },
+            txnType = txnType,
+            merchant = merchant.trim(),
+            amountMin = amountMin,
+            amountMax = amountMax,
+            category = category,
+            tagId = tagId,
+        )
+    }
 }
+
+val TransactionDto.canLink: Boolean
+    get() = transferPairId.isNullOrBlank() && txnRef?.startsWith("manual_xfer:") != true
 
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
     private val repository: TransactionsRepository,
     private val categoriesRepository: CategoriesRepository,
+    private val holdingsRepository: HoldingsRepository,
     private val preferences: PreferencesRepository,
     private val smsIngest: SmsIngestRepository,
 ) : ViewModel() {
@@ -108,11 +149,13 @@ class TransactionsViewModel @Inject constructor(
             val custom = categoriesRepository.custom().getOrDefault(emptyList())
             val standard = categoriesRepository.standard().getOrDefault(emptyList())
             val tags = repository.tags().getOrDefault(emptyList())
+            val accounts = holdingsRepository.accounts().getOrDefault(emptyList())
             _uiState.update {
                 it.copy(
                     usedCategories = (used + custom).distinct(),
                     standardCategories = standard,
                     tags = tags,
+                    accounts = accounts,
                 )
             }
         }
@@ -189,7 +232,8 @@ class TransactionsViewModel @Inject constructor(
         viewModelScope.launch {
             val tags = repository.transactionTags(txnId).getOrDefault(emptyList())
             val attachments = repository.attachments(txnId).getOrDefault(emptyList())
-            _uiState.update { it.copy(detailTags = tags, detailAttachments = attachments) }
+            val splits = repository.splits(txnId).getOrDefault(emptyList())
+            _uiState.update { it.copy(detailTags = tags, detailAttachments = attachments, detailSplits = splits) }
         }
     }
 
@@ -221,6 +265,7 @@ class TransactionsViewModel @Inject constructor(
                 fromDate = range.first,
                 toDate = range.second,
                 needsReview = snapshot.needsReviewOnly,
+                accountId = snapshot.accountId.ifBlank { null },
                 txnType = snapshot.txnType,
                 merchant = snapshot.merchant,
                 category = snapshot.category,
@@ -268,6 +313,7 @@ class TransactionsViewModel @Inject constructor(
                 fromDate = range.first,
                 toDate = range.second,
                 needsReview = state.needsReviewOnly,
+                accountId = state.accountId.ifBlank { null },
                 txnType = state.txnType,
                 merchant = state.merchant,
                 category = state.category,
@@ -400,6 +446,142 @@ class TransactionsViewModel @Inject constructor(
                         )
                     }
                 },
+            )
+        }
+    }
+
+    fun setAccountId(value: String) {
+        _uiState.update { it.copy(accountId = if (it.accountId == value) "" else value) }
+        refresh()
+    }
+
+    fun toggleSelected(id: String) {
+        _uiState.update {
+            it.copy(selectedIds = if (id in it.selectedIds) it.selectedIds - id else it.selectedIds + id)
+        }
+    }
+
+    fun clearSelection() {
+        _uiState.update { it.copy(selectedIds = emptySet()) }
+    }
+
+    fun bulkEditSelected(
+        category: String,
+        merchant: String,
+        notes: String,
+        clearTags: Boolean,
+        clearMerchant: Boolean = false,
+        tagIds: List<String>? = null,
+    ) {
+        val ids = _uiState.value.selectedIds.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.bulkEdit(
+                com.finsure.mobile.data.model.BulkEditRequest(
+                    ids = ids,
+                    userCategory = category.trim().takeIf { it.isNotEmpty() },
+                    merchant = merchant.takeIf { it.isNotEmpty() || clearMerchant },
+                    notes = notes.trim().takeIf { it.isNotEmpty() },
+                    tagIds = when {
+                        clearTags -> emptyList()
+                        tagIds != null -> tagIds
+                        else -> null
+                    },
+                ),
+            ).fold(
+                onSuccess = { clearSelection(); refresh() },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun bulkDeleteSelected() {
+        val ids = _uiState.value.manualDeleteIds
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            repository.bulkDelete(ids).fold(
+                onSuccess = { clearSelection(); refresh() },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun linkSelected() {
+        val ids = _uiState.value.selectedIds.toList()
+        if (ids.size != 2) return
+        viewModelScope.launch {
+            repository.link(ids[0], ids[1]).fold(
+                onSuccess = { clearSelection(); refresh() },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun unlinkSelected() {
+        val id = _uiState.value.selectedIds.singleOrNull() ?: return
+        viewModelScope.launch {
+            repository.unlink(id).fold(
+                onSuccess = { clearSelection(); refresh() },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun saveSplits(id: String, drafts: List<SplitDraft>, total: Double) {
+        val request = drafts.splitRequest(total) ?: run {
+            _uiState.update { it.copy(actionError = "Splits need two positive amounts that add up to the transaction.") }
+            return
+        }
+        viewModelScope.launch {
+            repository.replaceSplits(id, request).fold(
+                onSuccess = { loadDetailExtras(id) },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun clearSplits(id: String) {
+        viewModelScope.launch {
+            repository.clearSplits(id).fold(
+                onSuccess = { loadDetailExtras(id) },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun clearTags(id: String) {
+        setTags(id, emptyList())
+    }
+
+    fun toggleTag(id: String, tagId: String) {
+        val current = _uiState.value.detailTags.map { it.id }.toMutableSet()
+        if (!current.add(tagId)) current.remove(tagId)
+        setTags(id, current.toList())
+    }
+
+    private fun setTags(id: String, tagIds: List<String>) {
+        viewModelScope.launch {
+            repository.setTags(id, tagIds).fold(
+                onSuccess = { loadDetailExtras(id) },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun uploadReceipt(id: String, filename: String, contentType: String, bytes: ByteArray) {
+        viewModelScope.launch {
+            repository.uploadReceipt(id, filename, contentType, bytes.inputStream()).fold(
+                onSuccess = { loadDetailExtras(id) },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
+            )
+        }
+    }
+
+    fun deleteReceipt(id: String, attachmentId: String) {
+        viewModelScope.launch {
+            repository.deleteReceipt(id, attachmentId).fold(
+                onSuccess = { loadDetailExtras(id) },
+                onFailure = { err -> _uiState.update { it.copy(actionError = err.userMessage()) } },
             )
         }
     }

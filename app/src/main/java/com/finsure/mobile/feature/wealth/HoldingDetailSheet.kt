@@ -21,8 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.finsure.mobile.core.designsystem.FinAmountText
@@ -32,7 +30,7 @@ import com.finsure.mobile.core.designsystem.FinSpacing
 import com.finsure.mobile.core.designsystem.FinTheme
 import com.finsure.mobile.core.designsystem.FinTitleLarge
 import com.finsure.mobile.core.designsystem.FinTitleMedium
-import com.finsure.mobile.core.designsystem.privacyBlur
+import com.finsure.mobile.core.designsystem.privacyMaskText
 import com.finsure.mobile.core.util.CurrencyFormatter
 import com.finsure.mobile.data.model.HoldingDto
 import com.finsure.mobile.data.model.InvestmentHoldingDto
@@ -97,7 +95,7 @@ fun InvestmentHoldingContent(
                             text = CurrencyFormatter.formatPercent(holding.pnlPct ?: 0.0),
                             style = FinTitleMedium,
                             color = if (holding.pnl >= 0.0) colors.gain else colors.loss,
-                            modifier = Modifier.privacyBlur(isMasked),
+                            modifier = Modifier.privacyMaskText(isMasked, spokenWhenMasked = "Percentage hidden"),
                         )
                     }
                 }
@@ -236,15 +234,7 @@ private fun DetailRow(label: String, value: String, isMasked: Boolean = false) {
             color = colors.textPrimary,
             modifier = Modifier
                 .weight(1f)
-                .then(
-                    if (isMasked) {
-                        Modifier
-                            .privacyBlur(true)
-                            .clearAndSetSemantics { contentDescription = "Amount hidden" }
-                    } else {
-                        Modifier
-                    }
-                ),
+                .privacyMaskText(isMasked, spokenWhenMasked = "Amount hidden"),
         )
     }
 }
