@@ -5,6 +5,8 @@ import com.finsure.mobile.core.network.ApiException
 import com.finsure.mobile.core.network.FinosApiService
 import com.finsure.mobile.core.network.safeApiCall
 import com.finsure.mobile.data.model.ManualTransactionRequest
+import com.finsure.mobile.data.model.MonteCarloRequestDto
+import com.finsure.mobile.data.model.RetirementPlanDto
 import com.finsure.mobile.data.repository.TransactionsRepository
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -124,5 +126,59 @@ class ApiContractTest {
         assertTrue(result.isFailure)
         val error = (result.exceptionOrNull() as ApiException).error
         assertTrue(error is ApiError.Http && error.code == 403)
+    }
+
+    @Test
+    fun monteCarloPostsPlanAndDecodesResponse() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """
+                {
+                  "plan": {"current_age": 30, "return_volatility_pct": "12.0"},
+                  "simulations": 500,
+                  "seed": 7,
+                  "success_probability_pct": 78.4,
+                  "median_corpus_at_retirement": "4500000.00",
+                  "projection": [],
+                  "assumptions_note": "seeded"
+                }
+                """.trimIndent(),
+            ),
+        )
+        val response = api.runMonteCarlo(
+            MonteCarloRequestDto(
+                plan = RetirementPlanDto(
+                    currentAge = 30,
+                    returnVolatilityPct = 14.0,
+                ),
+                simulations = 500,
+                seed = 7,
+            ),
+        )
+        val recorded = server.takeRequest()
+        assertEquals("POST", recorded.method)
+        assertEquals("/v1/reports/monte-carlo", recorded.path)
+        val body = recorded.body.readUtf8()
+        assertTrue(body.contains("\"return_volatility_pct\":14.0"))
+        assertTrue(body.contains("\"simulations\":500"))
+        assertTrue(body.contains("\"seed\":7"))
+        assertEquals(78.4, response.successProbabilityPct, 0.01)
+        assertEquals(4500000.0, response.medianCorpusAtRetirement, 0.01)
+    }
+
+    @Test
+    fun saveRetirementPlanPutsVolatility() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"plan":{"current_age":31,"return_volatility_pct":"15.0"},"years_to_retirement":25}""",
+            ),
+        )
+        val saved = api.saveRetirementPlan(RetirementPlanDto(currentAge = 31, returnVolatilityPct = 15.0))
+        val recorded = server.takeRequest()
+        assertEquals("PUT", recorded.method)
+        assertEquals("/v1/retirement/plan", recorded.path)
+        assertTrue(recorded.body.readUtf8().contains("\"return_volatility_pct\":15.0"))
+        assertEquals(31, saved.plan.currentAge)
+        assertEquals(15.0, saved.plan.returnVolatilityPct, 0.01)
     }
 }

@@ -1,7 +1,11 @@
 package com.finsure.mobile
 
 import com.finsure.mobile.core.report.ReportHtml
+import com.finsure.mobile.data.model.CategorySpendDto
 import com.finsure.mobile.data.model.CategoryVsNormalDto
+import com.finsure.mobile.data.model.MonteCarloPointDto
+import com.finsure.mobile.data.model.MonteCarloResponseDto
+import com.finsure.mobile.data.model.RetirementPlanDto
 import com.finsure.mobile.data.model.SpendSummaryDto
 import com.finsure.mobile.data.model.SpendingVsNormalDto
 import com.finsure.mobile.data.model.TransactionDto
@@ -79,5 +83,78 @@ class ReportHtmlTest {
         assertFalse(html.contains("\u20B91,500"))
         assertFalse(html.contains("+114.3%"))
         assertTrue(html.contains("Shopping"))
+    }
+
+    private val flowSummary = SpendSummaryDto(
+        month = "2027-01",
+        totalSpend = 45000.0,
+        totalIncome = 120000.0,
+        incomeCategories = listOf(CategorySpendDto(category = "Salary", total = 120000.0)),
+        categories = listOf(CategorySpendDto(category = "Rent <script>alert(1)</script>", total = 45000.0)),
+    )
+
+    private val monteCarlo = MonteCarloResponseDto(
+        plan = RetirementPlanDto(currentAge = 30, retirementAge = 55, lifeExpectancy = 85),
+        simulations = 2000,
+        seed = 42,
+        yearsToRetirement = 25,
+        fireNumber = 5150000.0,
+        successProbabilityPct = 78.4,
+        medianCorpusAtRetirement = 4500000.0,
+        p10CorpusAtRetirement = 2000000.0,
+        p90CorpusAtRetirement = 8000000.0,
+        probabilityReachingFireTargetPct = 46.8,
+        medianYearsCorpusLasts = 27,
+        onTrackMedian = false,
+        projection = listOf(
+            MonteCarloPointDto(
+                age = 30, phase = "accumulation", p10 = 0.0, p50 = 0.0, p90 = 0.0, fireTarget = 1200000.0,
+            ),
+            MonteCarloPointDto(
+                age = 55, phase = "retirement", p10 = 2000000.0, p50 = 4500000.0, p90 = 8000000.0, fireTarget = 5150000.0,
+            ),
+        ),
+        assumptionsNote = "2,000 seeded simulations with 10% return and 6% inflation — <script>alert(1)</script>",
+    )
+
+    @Test
+    fun reportsHtmlRendersSankeyAndMonteCarloWhenUnmasked() {
+        val html = ReportHtml.buildReports(
+            month = YearMonth.of(2027, 1),
+            summary = flowSummary,
+            monteCarlo = monteCarlo,
+            masked = false,
+            generatedOn = LocalDate.of(2027, 1, 2),
+        )
+        assertTrue(html.contains("FinSure \u2014 Reports"))
+        assertTrue(html.contains("Cash flow"))
+        assertTrue(html.contains("Salary"))
+        assertTrue(html.contains("Saved"))
+        assertTrue(html.contains("Monte Carlo"))
+        assertTrue(html.contains("78.4%"))
+        assertTrue(html.contains("46.8%"))
+        assertTrue(html.contains("\u20B91,20,000"))
+        assertTrue(html.contains("\u20B945,00,000"))
+        assertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"))
+        assertFalse(html.contains("<script>alert(1)</script>"))
+    }
+
+    @Test
+    fun reportsHtmlMasksAllMonetaryAndPercentageValuesWhenPrivacyIsOn() {
+        val html = ReportHtml.buildReports(
+            month = YearMonth.of(2027, 1),
+            summary = flowSummary,
+            monteCarlo = monteCarlo,
+            masked = true,
+            generatedOn = LocalDate.of(2027, 1, 2),
+        )
+        assertTrue(html.contains(ReportHtml.MASK))
+        assertFalse(html.contains("\u20B9"))
+        assertFalse(html.contains("78.4%"))
+        assertFalse(html.contains("46.8%"))
+        assertFalse(html.contains("1,20,000"))
+        assertFalse(html.contains("45,00,000"))
+        assertFalse(html.contains("<script>alert(1)</script>"))
+        assertTrue(html.contains("Salary"))
     }
 }

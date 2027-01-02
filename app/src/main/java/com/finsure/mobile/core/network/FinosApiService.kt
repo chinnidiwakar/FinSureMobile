@@ -35,6 +35,9 @@ import com.finsure.mobile.data.model.LoanDto
 import com.finsure.mobile.data.model.LoansSummaryDto
 import com.finsure.mobile.data.model.LoginRequest
 import com.finsure.mobile.data.model.ManualTransactionRequest
+import com.finsure.mobile.data.model.MonteCarloRequestDto
+import com.finsure.mobile.data.model.MonteCarloResponseDto
+import com.finsure.mobile.data.model.RetirementPlanDto
 import com.finsure.mobile.data.model.MfaVerifyLoginRequest
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
@@ -116,6 +119,12 @@ interface FinosApiService : ImportCatalogApi {
 
     @GET("/v1/retirement/plan")
     suspend fun getRetirementPlan(): RetirementProjectionDto
+
+    @PUT("/v1/retirement/plan")
+    suspend fun saveRetirementPlan(@Body request: RetirementPlanDto): RetirementProjectionDto
+
+    @POST("/v1/reports/monte-carlo")
+    suspend fun runMonteCarlo(@Body request: MonteCarloRequestDto): MonteCarloResponseDto
 
     /** The backend answers 200 with a literal `null` body when unauthenticated. */
     @GET("/v1/auth/me")

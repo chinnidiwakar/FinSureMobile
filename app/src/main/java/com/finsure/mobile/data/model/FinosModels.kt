@@ -98,7 +98,36 @@ data class LoansSummaryDto(
 )
 
 @Serializable
+data class RetirementPlanDto(
+    @SerialName("current_age") val currentAge: Int = 30,
+    @SerialName("retirement_age") val retirementAge: Int = 55,
+    @SerialName("life_expectancy") val lifeExpectancy: Int = 85,
+    @SerialName("current_corpus")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val currentCorpus: Double = 0.0,
+    @SerialName("monthly_contribution")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val monthlyContribution: Double = 0.0,
+    @SerialName("monthly_expense_today")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val monthlyExpenseToday: Double = 50000.0,
+    @SerialName("expected_return_pct")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val expectedReturnPct: Double = 10.0,
+    @SerialName("return_volatility_pct")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val returnVolatilityPct: Double = 12.0,
+    @SerialName("inflation_pct")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val inflationPct: Double = 6.0,
+    @SerialName("safe_withdrawal_pct")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val safeWithdrawalPct: Double = 4.0,
+)
+
+@Serializable
 data class RetirementProjectionDto(
+    val plan: RetirementPlanDto = RetirementPlanDto(),
     @SerialName("years_to_retirement") val yearsToRetirement: Int = 0,
     @SerialName("fire_number")
     @Serializable(with = FlexibleDoubleSerializer::class)
@@ -111,6 +140,64 @@ data class RetirementProjectionDto(
     val surplusOrShortfall: Double = 0.0,
     @SerialName("years_corpus_lasts") val yearsCorpusLasts: Int = 0,
     @SerialName("on_track") val onTrack: Boolean = false,
+)
+
+@Serializable
+data class MonteCarloRequestDto(
+    val plan: RetirementPlanDto,
+    val simulations: Int = 2000,
+    val seed: Int = 42,
+)
+
+@Serializable
+data class MonteCarloPointDto(
+    val age: Int = 0,
+    val year: Int = 0,
+    val phase: String = "accumulation",
+    @Serializable(with = FlexibleDoubleSerializer::class) val p10: Double = 0.0,
+    @Serializable(with = FlexibleDoubleSerializer::class) val p25: Double = 0.0,
+    @Serializable(with = FlexibleDoubleSerializer::class) val p50: Double = 0.0,
+    @Serializable(with = FlexibleDoubleSerializer::class) val p75: Double = 0.0,
+    @Serializable(with = FlexibleDoubleSerializer::class) val p90: Double = 0.0,
+    @SerialName("fire_target")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val fireTarget: Double = 0.0,
+    @SerialName("annual_contribution")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val annualContribution: Double = 0.0,
+    @SerialName("annual_expense_nominal")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val annualExpenseNominal: Double = 0.0,
+)
+
+@Serializable
+data class MonteCarloResponseDto(
+    val plan: RetirementPlanDto = RetirementPlanDto(),
+    val simulations: Int = 0,
+    val seed: Int = 42,
+    @SerialName("years_to_retirement") val yearsToRetirement: Int = 0,
+    @SerialName("fire_number")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val fireNumber: Double = 0.0,
+    @SerialName("success_probability_pct")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val successProbabilityPct: Double = 0.0,
+    @SerialName("median_corpus_at_retirement")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val medianCorpusAtRetirement: Double = 0.0,
+    @SerialName("p10_corpus_at_retirement")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val p10CorpusAtRetirement: Double = 0.0,
+    @SerialName("p90_corpus_at_retirement")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val p90CorpusAtRetirement: Double = 0.0,
+    @SerialName("probability_reaching_fire_target_pct")
+    @Serializable(with = FlexibleDoubleSerializer::class)
+    val probabilityReachingFireTargetPct: Double = 0.0,
+    @SerialName("median_years_corpus_lasts") val medianYearsCorpusLasts: Int = 0,
+    @SerialName("on_track_median") val onTrackMedian: Boolean = false,
+    val projection: List<MonteCarloPointDto> = emptyList(),
+    @SerialName("assumptions_note") val assumptionsNote: String = "",
 )
 
 // ── Dashboard ────────────────────────────────────────────────────────────────

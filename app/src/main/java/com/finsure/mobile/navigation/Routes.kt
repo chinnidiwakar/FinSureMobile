@@ -8,6 +8,7 @@ object Routes {
     const val BILLS_CALENDAR = "bills_calendar"
     const val WEALTH = "wealth"
     const val WEALTH_ANALYTICS = "wealth_analytics"
+    const val REPORTS = "reports"
     const val ACCOUNTS = "accounts"
     const val SETTINGS = "settings"
     const val ACCOUNT_SETTINGS = "account_settings"

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Visibility
@@ -101,6 +102,7 @@ fun DashboardScreen(
     onToggleDarkTheme: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onNavigate: (String) -> Unit,
+    onOpenReports: () -> Unit = {},
     externalSavedVersion: Int = 0,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
@@ -145,6 +147,7 @@ fun DashboardScreen(
                     onToggleDarkTheme = onToggleDarkTheme,
                     onOpenSettings = onOpenSettings,
                     onNavigate = onNavigate,
+                    onOpenReports = onOpenReports,
                     onToggleGross = {
                         haptics.lightTap()
                         viewModel.toggleGrossNetWorth()
@@ -186,6 +189,7 @@ fun DashboardScreen(
                         isDarkTheme = isDarkTheme,
                         showThemeToggle = themeSwitchingEnabled,
                         onOpenSettings = onOpenSettings,
+                        onOpenReports = onOpenReports,
                         onToggleTheme = {
                             val next = !isDarkTheme
                             haptics.toggle(next)
@@ -367,6 +371,7 @@ private fun DashboardTabletContent(
     onToggleDarkTheme: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onNavigate: (String) -> Unit,
+    onOpenReports: () -> Unit,
     onToggleGross: () -> Unit,
     onSelectTimeframe: (com.finsure.mobile.core.util.NetWorthTimeframe) -> Unit,
     onTogglePrivacy: () -> Unit,
@@ -390,6 +395,7 @@ private fun DashboardTabletContent(
             isDarkTheme = isDarkTheme,
             showThemeToggle = themeSwitchingEnabled,
             onOpenSettings = onOpenSettings,
+            onOpenReports = onOpenReports,
             onToggleTheme = { onToggleDarkTheme(!isDarkTheme) },
             onTogglePrivacy = onTogglePrivacy,
         )
@@ -643,6 +649,7 @@ private fun DashboardHeader(
     isDarkTheme: Boolean,
     showThemeToggle: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenReports: () -> Unit,
     onToggleTheme: () -> Unit,
     onTogglePrivacy: () -> Unit,
 ) {
@@ -690,6 +697,12 @@ private fun DashboardHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            SubtleHeaderIcon(
+                icon = Icons.Rounded.BarChart,
+                contentDescription = "Reports",
+                tint = colors.textSecondary,
+                onClick = onOpenReports,
+            )
             if (showThemeToggle) {
                 SubtleHeaderIcon(
                     icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,

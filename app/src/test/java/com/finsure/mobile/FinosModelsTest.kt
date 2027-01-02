@@ -3,9 +3,11 @@ package com.finsure.mobile
 import com.finsure.mobile.data.model.BillDto
 import com.finsure.mobile.data.model.DashboardSummaryDto
 import com.finsure.mobile.data.model.HoldingDto
+import com.finsure.mobile.data.model.MonteCarloResponseDto
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.PortfolioSummaryDto
+import com.finsure.mobile.data.model.RetirementProjectionDto
 import com.finsure.mobile.data.model.SpendSummaryDto
 import com.finsure.mobile.data.model.TransactionDto
 import kotlinx.serialization.json.Json
@@ -245,5 +247,75 @@ class FinosModelsTest {
         assertEquals(790.0, bill.minDue ?: 0.0, 0.01)
         assertTrue(bill.isOpen)
         assertEquals(-4, bill.daysUntilDue)
+    }
+
+    @Test
+    fun decodesRetirementPlanWithVolatilityAndMonteCarloResponse() {
+        val projectionPayload = """
+            {
+              "plan": {
+                "current_age": 31,
+                "retirement_age": 56,
+                "life_expectancy": 86,
+                "current_corpus": "2500000.00",
+                "monthly_contribution": "30000.00",
+                "monthly_expense_today": "50000.00",
+                "expected_return_pct": "10.0",
+                "return_volatility_pct": "12.5",
+                "inflation_pct": "6.0",
+                "safe_withdrawal_pct": "4.0"
+              },
+              "years_to_retirement": 25,
+              "fire_number": "5150000.00",
+              "projected_corpus_at_retirement": "4500000.00",
+              "surplus_or_shortfall": "-650000.00",
+              "years_corpus_lasts": 27,
+              "on_track": false
+            }
+        """.trimIndent()
+        val projection = json.decodeFromString<RetirementProjectionDto>(projectionPayload)
+        assertEquals(12.5, projection.plan.returnVolatilityPct, 0.01)
+        assertEquals(31, projection.plan.currentAge)
+        assertEquals(5150000.0, projection.fireNumber, 0.01)
+
+        val monteCarloPayload = """
+            {
+              "plan": {"return_volatility_pct": "14.0", "current_age": 30},
+              "simulations": 2000,
+              "seed": 42,
+              "years_to_retirement": 25,
+              "fire_number": "5150000",
+              "success_probability_pct": "78.4",
+              "median_corpus_at_retirement": 4500000.0,
+              "p10_corpus_at_retirement": "2000000.00",
+              "p90_corpus_at_retirement": "8000000.00",
+              "probability_reaching_fire_target_pct": 46.8,
+              "median_years_corpus_lasts": 27,
+              "on_track_median": false,
+              "projection": [
+                {
+                  "age": 55,
+                  "year": 2052,
+                  "phase": "retirement",
+                  "p10": "2000000",
+                  "p25": 3000000,
+                  "p50": "4500000",
+                  "p75": "6000000",
+                  "p90": "8000000",
+                  "fire_target": "5150000",
+                  "annual_contribution": "0",
+                  "annual_expense_nominal": "2580000"
+                }
+              ],
+              "assumptions_note": "seeded simulation"
+            }
+        """.trimIndent()
+        val mc = json.decodeFromString<MonteCarloResponseDto>(monteCarloPayload)
+        assertEquals(14.0, mc.plan.returnVolatilityPct, 0.01)
+        assertEquals(78.4, mc.successProbabilityPct, 0.01)
+        assertEquals(4500000.0, mc.medianCorpusAtRetirement, 0.01)
+        assertEquals(1, mc.projection.size)
+        assertEquals(55, mc.projection.first().age)
+        assertEquals(8000000.0, mc.projection.first().p90, 0.01)
     }
 }

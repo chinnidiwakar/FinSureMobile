@@ -90,6 +90,7 @@ import com.finsure.mobile.core.adaptive.AdaptiveSheet
 fun SpendScreen(
     userName: String,
     onOpenSettings: () -> Unit,
+    onOpenReports: () -> Unit = {},
     viewModel: SpendViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -115,6 +116,7 @@ fun SpendScreen(
                     adaptive = adaptive,
                     userName = userName,
                     onOpenSettings = onOpenSettings,
+                    onOpenReports = onOpenReports,
                     onPrevious = viewModel::previousMonth,
                     onNext = viewModel::nextMonth,
                     onRetry = { viewModel.refresh() },
@@ -145,6 +147,9 @@ fun SpendScreen(
                         userName = userName,
                         onOpenSettings = onOpenSettings,
                         trailing = {
+                            TextButton(onClick = onOpenReports) {
+                                Text("Reports", style = FinLabelSmall, color = colors.brandPrimary)
+                            }
                             IconButton(onClick = {
                                 val html = ReportHtml.build(
                                     month = state.month,
@@ -268,6 +273,7 @@ private fun SpendTabletContent(
     adaptive: FinAdaptiveLayout,
     userName: String,
     onOpenSettings: () -> Unit,
+    onOpenReports: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onRetry: () -> Unit,
@@ -291,6 +297,9 @@ private fun SpendTabletContent(
             userName = userName,
             onOpenSettings = onOpenSettings,
             trailing = {
+                TextButton(onClick = onOpenReports) {
+                    Text("Reports", style = FinLabelSmall, color = colors.brandPrimary)
+                }
                 IconButton(onClick = {
                     val html = ReportHtml.build(
                         month = state.month,

@@ -77,6 +77,7 @@ fun WealthScreen(
     onOpenSettings: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenAnalytics: () -> Unit = {},
+    onOpenReports: () -> Unit = {},
     viewModel: WealthViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -113,6 +114,7 @@ fun WealthScreen(
                     onOpenSettings = onOpenSettings,
                     onOpenAccounts = onOpenAccounts,
                     onOpenAnalytics = onOpenAnalytics,
+                    onOpenReports = onOpenReports,
                     onSelectTimeframe = viewModel::selectTimeframe,
                     onSelectType = viewModel::selectType,
                     selectedInvestment = selectedInvestment,
@@ -143,6 +145,9 @@ fun WealthScreen(
                         trailing = {
                             TextButton(onClick = onOpenAnalytics) {
                                 Text("Analytics", style = FinLabelSmall, color = colors.brandPrimary)
+                            }
+                            TextButton(onClick = onOpenReports) {
+                                Text("Reports", style = FinLabelSmall, color = colors.brandPrimary)
                             }
                             TextButton(onClick = onOpenAccounts) {
                                 Text("Accounts", style = FinLabelSmall, color = colors.brandPrimary)
@@ -261,6 +266,7 @@ private fun WealthTabletContent(
     onOpenSettings: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenAnalytics: () -> Unit,
+    onOpenReports: () -> Unit,
     onSelectTimeframe: (NetWorthTimeframe) -> Unit,
     onSelectType: (String) -> Unit,
     selectedInvestment: InvestmentHoldingDto?,
@@ -285,6 +291,9 @@ private fun WealthTabletContent(
             trailing = {
                 TextButton(onClick = onOpenAnalytics) {
                     Text("Analytics", style = FinLabelSmall, color = colors.brandPrimary)
+                }
+                TextButton(onClick = onOpenReports) {
+                    Text("Reports", style = FinLabelSmall, color = colors.brandPrimary)
                 }
                 TextButton(onClick = onOpenAccounts) {
                     Text("Accounts", style = FinLabelSmall, color = colors.brandPrimary)

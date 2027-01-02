@@ -73,6 +73,7 @@ import com.finsure.mobile.feature.settings.SmsActivityScreen
 import com.finsure.mobile.feature.settings.StatementVaultScreen
 import com.finsure.mobile.feature.spend.SpendScreen
 import com.finsure.mobile.feature.bills.BillsCalendarScreen
+import com.finsure.mobile.feature.reports.ReportsScreen
 import com.finsure.mobile.feature.wealth.PortfolioAnalyticsScreen
 import com.finsure.mobile.feature.transactions.TransactionsScreen
 import com.finsure.mobile.feature.wealth.WealthScreen
@@ -275,6 +276,7 @@ fun FinSureShell(
                 SpendScreen(
                     userName = userName,
                     onOpenSettings = openSettings,
+                    onOpenReports = { navController.navigate(Routes.REPORTS) },
                 )
             }
             composable(Routes.DASHBOARD) {
@@ -285,6 +287,7 @@ fun FinSureShell(
                     onToggleDarkTheme = onToggleDarkTheme,
                     onOpenSettings = openSettings,
                     onNavigate = navigateToRoute,
+                    onOpenReports = { navController.navigate(Routes.REPORTS) },
                     externalSavedVersion = quickAddSavedVersion,
                 )
             }
@@ -304,10 +307,18 @@ fun FinSureShell(
                     onOpenSettings = openSettings,
                     onOpenAccounts = { navController.navigate(Routes.ACCOUNTS) },
                     onOpenAnalytics = { navController.navigate(Routes.WEALTH_ANALYTICS) },
+                    onOpenReports = { navController.navigate(Routes.REPORTS) },
                 )
             }
             composable(Routes.WEALTH_ANALYTICS) {
                 PortfolioAnalyticsScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.REPORTS) {
+                ReportsScreen(
+                    userName = userName,
+                    onOpenSettings = openSettings,
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(Routes.ACCOUNTS) {
                 AccountsScreen(
