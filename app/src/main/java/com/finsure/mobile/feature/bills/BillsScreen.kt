@@ -858,6 +858,7 @@ private fun RecurringRow(
     actions: @Composable () -> Unit,
 ) {
     val colors = FinTheme.colors
+    val isIncome = series.direction == "income"
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -870,6 +871,7 @@ private fun RecurringRow(
             Text(
                 text = listOfNotNull(
                     series.cadence,
+                    if (isIncome) "income" else null,
                     series.nextExpected?.let { "next ${CurrencyFormatter.formatShortDate(it)}" },
                 ).joinToString(" · "),
                 style = FinBodyMedium,
@@ -880,7 +882,7 @@ private fun RecurringRow(
             amount = series.typicalAmount,
             isMasked = isMasked,
             style = FinBodyMedium,
-            color = colors.textPrimary,
+            color = if (isIncome) colors.gain else colors.textPrimary,
         )
         if (pending) {
             CircularProgressIndicator(

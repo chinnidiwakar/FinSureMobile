@@ -865,6 +865,7 @@ data class TargetsUpdateRequest(
 data class RecurringSeriesDto(
     val id: String,
     @SerialName("merchant_label") val merchantLabel: String,
+    val direction: String = "expense",
     val kind: String = "OTHER",
     val cadence: String = "monthly",
     val confidence: String = "medium",

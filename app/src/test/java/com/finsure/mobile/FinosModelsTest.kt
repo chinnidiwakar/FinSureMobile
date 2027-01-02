@@ -7,6 +7,7 @@ import com.finsure.mobile.data.model.MonteCarloResponseDto
 import com.finsure.mobile.data.model.NetWorthPointDto
 import com.finsure.mobile.data.model.PaginatedTransactionsDto
 import com.finsure.mobile.data.model.PortfolioSummaryDto
+import com.finsure.mobile.data.model.RecurringListDto
 import com.finsure.mobile.data.model.RetirementProjectionDto
 import com.finsure.mobile.data.model.SpendSummaryDto
 import com.finsure.mobile.data.model.TransactionDto
@@ -317,5 +318,25 @@ class FinosModelsTest {
         assertEquals(1, mc.projection.size)
         assertEquals(55, mc.projection.first().age)
         assertEquals(8000000.0, mc.projection.first().p90, 0.01)
+    }
+
+    @Test
+    fun decodesRecurringSeriesDirectionAndDefaults() {
+        val payload = """
+            {
+              "active": [
+                {"id": "s1", "merchant_label": "IDBI Bank credit ••6953", "direction": "income",
+                 "cadence": "monthly", "typical_amount": "84800.00", "occurrences": 3, "months_seen": 3},
+                {"id": "s2", "merchant_label": "Netflix", "cadence": "monthly",
+                 "typical_amount": "649.00", "occurrences": 12, "months_seen": 12}
+              ],
+              "candidates": []
+            }
+        """.trimIndent()
+        val list = json.decodeFromString<RecurringListDto>(payload)
+        assertEquals(2, list.active.size)
+        assertEquals("income", list.active[0].direction)
+        assertEquals(84800.0, list.active[0].typicalAmount, 0.01)
+        assertEquals("expense", list.active[1].direction)
     }
 }
