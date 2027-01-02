@@ -1188,7 +1188,8 @@ fun SettingsScreen(
                 Text(
                     "• Axis Bank: Savings (PDF/CSV), Credit Card (XLSX)\n" +
                         "• HDFC Bank: Savings (TXT/PDF), CC (CSV), PPF (PDF)\n" +
-                        "• SBI, Kotak, IDBI, UCO: Savings (PDF)\n" +
+                        "• SBI, Kotak, UCO: Savings (PDF)\n" +
+                        "• IDBI Bank: Savings (PDF) — password is your Customer ID\n" +
                         "• YES Bank & Federal OneCard: CC Statement (PDF)\n" +
                         "• Protean NPS (PDF) & MMTC-PAMP Gold/Silver (PDF)\n" +
                         "• HDFC ERGO & LIC policy PDFs\n\n" +
@@ -1425,7 +1426,7 @@ private fun StatementDobSheet(
         ) {
             Text("Statement Password DOB", style = FinTitleMedium, color = colors.textPrimary)
             Text(
-                text = "Stored encrypted on FinOS to auto-unlock bank and credit card statement PDFs. Raw values are never sent back to clients.",
+                text = "Stored encrypted on FinOS to auto-unlock bank and credit card statement PDFs. Raw values are never sent back to clients. Per-account password overrides (e.g. IDBI Bank Customer ID) are set in FinSureUI web → Settings.",
                 style = FinBodyMedium,
                 color = colors.textSecondary,
             )
