@@ -660,84 +660,90 @@ fun FloatingBottomNav(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .navigationBarsPadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        val navMetrics = bottomNavMetrics(maxWidth, isCompact)
+        Box(
             modifier = Modifier
-                .widthIn(max = 620.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(horizontal = navMetrics.horizontalPadding, vertical = 10.dp),
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            val accountInteraction = remember { MutableInteractionSource() }
-            Box(
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .padding(end = 8.dp)
-                    .size(if (isCompact) 52.dp else 64.dp)
-                    .tactilePress(interactionSource = accountInteraction, pressedScale = 0.90f)
-                    .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = CircleShape)
-                    .clickable(
-                        interactionSource = accountInteraction,
-                        indication = null,
-                    ) {
-                        haptics.lightTap()
-                        onOpenAccount()
-                    },
+                    .widthIn(max = 620.dp)
+                    .fillMaxWidth(),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Person,
-                    contentDescription = "You",
-                    tint = contentColor,
-                    modifier = Modifier.size(if (isCompact) 22.dp else 26.dp),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(if (isCompact) 56.dp else 64.dp)
-                    .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = pillShape),
-            ) {
-                if (isCompact) {
-                    val item = items.getOrNull(safeSelected) ?: items.firstOrNull()
-                    if (item != null) {
-                        val interaction = remember { MutableInteractionSource() }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .tactilePress(interactionSource = interaction, pressedScale = 0.94f)
-                                .clickable(
-                                    interactionSource = interaction,
-                                    indication = null,
-                                ) {
-                                    haptics.lightTap()
-                                    onExpandRequest()
-                                }
-                                .padding(horizontal = 18.dp),
+                val accountInteraction = remember { MutableInteractionSource() }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .padding(end = navMetrics.sideGap)
+                        .size(navMetrics.sideButtonSize)
+                        .tactilePress(interactionSource = accountInteraction, pressedScale = 0.90f)
+                        .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = CircleShape)
+                        .clickable(
+                            interactionSource = accountInteraction,
+                            indication = null,
                         ) {
-                            Icon(
-                                imageVector = item.selectedIcon,
-                                contentDescription = item.label,
-                                tint = contentColor,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = item.label,
-                                style = FinLabelSmall,
-                                color = contentColor,
-                                maxLines = 1,
-                            )
+                            haptics.lightTap()
+                            onOpenAccount()
+                        },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = "You",
+                        tint = contentColor,
+                        modifier = Modifier.size(navMetrics.sideIconSize),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(navMetrics.capsuleHeight)
+                        .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = pillShape),
+                ) {
+                    if (isCompact) {
+                        val item = items.getOrNull(safeSelected) ?: items.firstOrNull()
+                        if (item != null) {
+                            val interaction = remember { MutableInteractionSource() }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .tactilePress(interactionSource = interaction, pressedScale = 0.94f)
+                                    .clickable(
+                                        interactionSource = interaction,
+                                        indication = null,
+                                    ) {
+                                        haptics.lightTap()
+                                        onExpandRequest()
+                                    }
+                                    .padding(horizontal = navMetrics.activeTabPadding),
+                            ) {
+                                Icon(
+                                    imageVector = item.selectedIcon,
+                                    contentDescription = item.label,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(navMetrics.sideIconSize),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = item.label,
+                                    style = FinLabelSmall,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                )
+                            }
                         }
-                    }
-                } else {
+                    } else {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (items.isNotEmpty() && rowSize.width > 0) {
                             val stepPx = rowSize.width.toFloat() / items.size
@@ -841,7 +847,7 @@ fun FloatingBottomNav(
                                         contentDescription = item.label,
                                         tint = tint,
                                         modifier = Modifier
-                                            .size(21.dp)
+                                            .size(navMetrics.tabIconSize)
                                             .graphicsLayer {
                                                 scaleX = iconScale
                                                 scaleY = iconScale
@@ -880,11 +886,11 @@ fun FloatingBottomNav(
             ) {
                 val fabInteraction = remember { MutableInteractionSource() }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(navMetrics.sideGap))
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(if (isCompact) 52.dp else 64.dp)
+                            .size(navMetrics.sideButtonSize)
                             .tactilePress(interactionSource = fabInteraction, pressedScale = 0.90f)
                             .liquidGlass(hazeState = hazeState, isDark = colors.isDark, shape = CircleShape)
                             .clickable(
@@ -899,10 +905,11 @@ fun FloatingBottomNav(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = "Add transaction",
                             tint = contentColor,
-                            modifier = Modifier.size(if (isCompact) 22.dp else 26.dp),
+                            modifier = Modifier.size(navMetrics.sideIconSize),
                         )
                     }
                 }
+            }
             }
         }
     }
