@@ -43,8 +43,8 @@ private data class PositionedSankeyNode(
 )
 
 private fun sankeyNodeColor(node: SankeyNodeModel, colors: FinColors): Color = when (node.kind) {
-    "saved" -> colors.gain
-    "deficit" -> colors.warning
+    "saved", "cashflow" -> colors.gain
+    "deficit" -> colors.loss
     "other-income", "other-spend" -> colors.textMuted
     else -> CategoryColors.colorFor(node.label)
 }
@@ -52,20 +52,64 @@ private fun sankeyNodeColor(node: SankeyNodeModel, colors: FinColors): Color = w
 internal fun sankeyNodeColorForTest(label: String, kind: String, colors: FinColors): Color =
     sankeyNodeColor(SankeyNodeModel(label = label, value = 0.0, kind = kind), colors)
 
-private fun ribbonPath(x1: Float, y1: Float, h1: Float, x2: Float, y2: Float, h2: Float): Path {
+private fun sankeyNodePath(
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float,
+    side: String,
+    radius: Float,
+): Path {
+    val x0 = x
+    val x1 = x + w
+    val y0 = y
+    val y1 = y + h
+    val r = radius.coerceAtMost(h / 2f).coerceAtLeast(0f)
+    return Path().apply {
+        if (h < r * 2f || side == "center") {
+            moveTo(x0, y0)
+            lineTo(x1, y0)
+            lineTo(x1, y1)
+            lineTo(x0, y1)
+            close()
+            return@apply
+        }
+        when (side) {
+            "left" -> {
+                moveTo(x0 + r, y0)
+                lineTo(x1, y0)
+                lineTo(x1, y1)
+                lineTo(x0 + r, y1)
+                quadraticTo(x0, y1, x0, y1 - r)
+                lineTo(x0, y0 + r)
+                quadraticTo(x0, y0, x0 + r, y0)
+                close()
+            }
+            else -> {
+                moveTo(x0, y0)
+                lineTo(x1 - r, y0)
+                quadraticTo(x1, y0, x1, y0 + r)
+                lineTo(x1, y1 - r)
+                quadraticTo(x1, y1, x1 - r, y1)
+                lineTo(x0, y1)
+                close()
+            }
+        }
+    }
+}
+
+private fun sankeyLinkPath(x1: Float, y1: Float, x2: Float, y2: Float): Path {
     val cx = (x1 + x2) / 2f
     return Path().apply {
         moveTo(x1, y1)
         cubicTo(cx, y1, cx, y2, x2, y2)
-        lineTo(x2, y2 + h2)
-        cubicTo(cx, y2 + h2, cx, y1 + h1, x1, y1 + h1)
-        close()
     }
 }
 
 /**
- * Hand-drawn cash-flow Sankey: income sources → cash pool → spending + saved.
- * Uses a single px-per-rupee scale across both sides so ribbons never flare.
+ * Hand-drawn cash-flow Sankey in sure's visual idiom: 13dp outer-rounded bars,
+ * thin 10%-opacity gradient link strokes through a green Cash Flow spine, and
+ * one shared px-per-rupee scale so ribbons never flare.
  */
 @Composable
 internal fun SankeyFlowDiagram(
@@ -90,30 +134,28 @@ internal fun SankeyFlowDiagram(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(178.dp)
+            .height(186.dp)
             .clearAndSetSemantics {
                 contentDescription = "Cash flow Sankey diagram with ${model.left.size} income sources and ${model.right.size} outflows"
             },
     ) {
-        val padX = 8.dp.toPx()
-        val padY = 10.dp.toPx()
-        val barW = 8.dp.toPx()
-        val poolW = 8.dp.toPx()
-        val gap = 12.dp.toPx()
-        val leftX = padX
-        val rightX = size.width - padX - barW
-        val midX = size.width / 2f - poolW / 2f
-        val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
+        val margin = 10.dp.toPx()
+        val barW = 13.dp.toPx()
+        val gap = 14.dp.toPx()
+        val leftX = margin
+        val rightX = size.width - margin - barW
+        val centerX = size.width / 2f - barW / 2f
+        val usableH = (size.height - margin * 2f).coerceAtLeast(1f)
         val nodeCount = maxOf(model.left.size, model.right.size, 1)
         val totalGaps = (nodeCount - 1).coerceAtLeast(0) * gap
         val scale = ((usableH - totalGaps) / model.totalFlow.toFloat().coerceAtLeast(0.01f)).coerceAtLeast(0f)
-        val poolH = (model.totalFlow.toFloat() * scale).coerceAtLeast(0f)
-        val poolTop = padY + (usableH - poolH) / 2f
+        val centerH = (model.totalFlow.toFloat() * scale).coerceAtLeast(0f)
+        val centerY = margin + (usableH - centerH) / 2f
 
         fun layoutSide(nodes: List<SankeyNodeModel>, x: Float): List<PositionedSankeyNode> {
             if (nodes.isEmpty()) return emptyList()
             val sideHeight = model.totalFlow.toFloat() * scale + (nodes.size - 1) * gap
-            var y = padY + (usableH - sideHeight) / 2f
+            var y = margin + (usableH - sideHeight) / 2f
             return nodes.map { node ->
                 val h = (node.value.toFloat() * scale).coerceAtLeast(0f)
                 val placed = PositionedSankeyNode(node = node, x = x, y = y, h = h)
@@ -124,71 +166,86 @@ internal fun SankeyFlowDiagram(
 
         val left = layoutSide(model.left, leftX)
         val right = layoutSide(model.right, rightX)
+        val centerColor = colors.gain
 
-        var poolYLeft = poolTop
+        fun drawFlowLink(
+            x1: Float,
+            y1: Float,
+            x2: Float,
+            y2: Float,
+            width: Float,
+            startColor: Color,
+            endColor: Color,
+            dim: Boolean,
+        ) {
+            val alpha = if (dim) 0.05f else 0.1f
+            drawPath(
+                path = sankeyLinkPath(x1, y1, x2, y2),
+                brush = Brush.horizontalGradient(
+                    colors = listOf(startColor.copy(alpha = alpha), endColor.copy(alpha = alpha)),
+                    startX = x1,
+                    endX = x2,
+                ),
+                style = Stroke(width = width.coerceAtLeast(1f), cap = StrokeCap.Butt),
+            )
+        }
+
+        var poolYLeft = centerY
         left.forEach { placed ->
             val base = sankeyNodeColor(placed.node, colors)
             val dim = selectedKey != null && selectedKey != placed.node.key
-            val alphaStart = if (dim) 0.12f else 0.42f
-            val alphaEnd = if (dim) 0.06f else 0.16f
-            val path = ribbonPath(placed.x + barW, placed.y, placed.h, midX, poolYLeft, placed.h)
-            drawPath(
-                path = path,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        base.copy(alpha = alphaStart),
-                        base.copy(alpha = alphaEnd),
-                    ),
-                    startX = placed.x + barW,
-                    endX = midX,
-                ),
+            drawFlowLink(
+                x1 = placed.x + barW,
+                y1 = placed.y + placed.h / 2f,
+                x2 = centerX,
+                y2 = poolYLeft + placed.h / 2f,
+                width = placed.h,
+                startColor = base,
+                endColor = centerColor,
+                dim = dim,
             )
             poolYLeft += placed.h
         }
 
-        var poolYRight = poolTop
+        var poolYRight = centerY
         right.forEach { placed ->
             val base = sankeyNodeColor(placed.node, colors)
             val dim = selectedKey != null && selectedKey != placed.node.key
-            val alphaStart = if (dim) 0.12f else 0.42f
-            val alphaEnd = if (dim) 0.06f else 0.16f
-            val path = ribbonPath(midX + poolW, poolYRight, placed.h, placed.x, placed.y, placed.h)
-            drawPath(
-                path = path,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        base.copy(alpha = alphaStart),
-                        base.copy(alpha = alphaEnd),
-                    ),
-                    startX = midX + poolW,
-                    endX = placed.x,
-                ),
+            drawFlowLink(
+                x1 = centerX + barW,
+                y1 = poolYRight + placed.h / 2f,
+                x2 = placed.x,
+                y2 = placed.y + placed.h / 2f,
+                width = placed.h,
+                startColor = centerColor,
+                endColor = base,
+                dim = dim,
             )
             poolYRight += placed.h
         }
 
-        drawRoundRect(
-            color = colors.textMuted.copy(alpha = 0.35f),
-            topLeft = Offset(midX, poolTop),
-            size = Size(poolW, poolH),
-            cornerRadius = CornerRadius(poolW / 2f, poolW / 2f),
+        // Green central Cash Flow spine, matching the sure chart's structural node.
+        drawPath(
+            path = sankeyNodePath(centerX, centerY, barW, centerH.coerceAtLeast(2.dp.toPx()), "center", 0f),
+            color = centerColor,
         )
 
         (left + right).forEach { placed ->
             val color = sankeyNodeColor(placed.node, colors)
             val dim = selectedKey != null && selectedKey != placed.node.key
-            drawRoundRect(
-                color = color.copy(alpha = if (dim) 0.35f else 1f),
-                topLeft = Offset(placed.x, placed.y),
-                size = Size(barW, placed.h.coerceAtLeast(2.dp.toPx())),
-                cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+            val shape = sankeyNodePath(
+                placed.x,
+                placed.y,
+                barW,
+                placed.h.coerceAtLeast(2.dp.toPx()),
+                if (placed.x < size.width / 2f) "left" else "right",
+                8.dp.toPx(),
             )
+            drawPath(path = shape, color = color.copy(alpha = if (dim) 0.4f else 1f))
             if (selectedKey == placed.node.key) {
-                drawRoundRect(
+                drawPath(
+                    path = shape,
                     color = colors.textPrimary,
-                    topLeft = Offset(placed.x - 1.5.dp.toPx(), placed.y - 1.5.dp.toPx()),
-                    size = Size(barW + 3.dp.toPx(), placed.h.coerceAtLeast(2.dp.toPx()) + 3.dp.toPx()),
-                    cornerRadius = CornerRadius(barW / 2f, barW / 2f),
                     style = Stroke(width = 1.5.dp.toPx()),
                 )
             }
